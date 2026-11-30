@@ -1,0 +1,61 @@
+import ProfileMenu from 'components/ProfileMenu';
+// import { Search } from 'lucide-react';
+import NotificationBell from 'components/NotificationBell';
+import React from 'react';
+import TicketSearchDropdown from './HeaderSearch';
+import { Menu, ArrowLeftToLine, ArrowRightToLine } from 'lucide-react';
+interface HeaderProps {
+  onToggleSidebar?: () => void;
+  onToggleCollapse?: () => void; // desktop collapse
+  isCollapsed?: boolean;
+}
+
+const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onToggleCollapse, isCollapsed }) => {
+  return (
+    <header className="bg-white shadow-sm border-b border-gray-200 h-16 fixed inset-x-0 top-0 z-40">
+      <div className=" mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+        {/* Left: hamburger + brand */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onToggleSidebar}
+            aria-label="Toggle menu"
+            className="p-2 rounded-md text-gray-600 hover:bg-gray-100 md:hidden"
+          >
+            <Menu size={18} />
+          </button>
+
+          <div className="flex items-center">
+            <div className="gradient-bg text-white px-3 py-2 rounded-lg font-bold text-lg">DC</div>
+            <div className="ml-2 hidden sm:block">
+              <h1 className="text-base md:text-lg font-semibold text-gray-900">DoubleClick IT Support</h1>
+              <p className="text-xs md:text-sm text-gray-500">Ticketing System</p>
+            </div>
+          </div>
+          {/* Desktop Collapse Button */}
+          <button className="hidden md:block p-2 rounded-md hover:bg-gray-100 text-gray-600" onClick={onToggleCollapse}>
+            {isCollapsed ? (
+              <ArrowRightToLine size={20} className="!font-bold" />
+            ) : (
+              <ArrowLeftToLine size={20} className="!font-bold" />
+            )}
+          </button>
+        </div>
+
+        {/* Middle: search - show only on sm+; mobile can use a separate search UX */}
+        <div className="flex-1 mx-4 min-w-0">
+          <div className="hidden sm:block">
+            <TicketSearchDropdown />
+          </div>
+        </div>
+
+        {/* Right: notifications + profile */}
+        <div className="flex items-center space-x-2 sm:space-x-4">
+          <NotificationBell />
+          <ProfileMenu />
+        </div>
+      </div>
+    </header>
+  );
+};
+
+export default Header;

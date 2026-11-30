@@ -1,0 +1,301 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+@import url('tailwindcss/base');
+@import url('tailwindcss/components');
+@import url('tailwindcss/utilities');
+
+.hide-scroller {
+  /* Hide scrollbar for Chrome, Safari and Opera */
+  -webkit-scrollbar-width: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+/* .html-content br {
+  display: hidden !important;
+}
+div br {
+  display: hidden !important;
+} */
+.whitespace-pre-wrap {
+  white-space: normal !important;
+}
+.hide-scroller::-webkit-scrollbar {
+  display: none;
+}
+/* Scrollbar width and height */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+/* Scrollbar track (background) */
+::-webkit-scrollbar-track {
+  background-color: #f3f4f6;
+  /* Light gray background */
+}
+
+/* Scrollbar thumb (the draggable part) */
+::-webkit-scrollbar-thumb {
+  background-color: #d1d5db;
+  /* Gray color for the thumb */
+  border-radius: 4px;
+}
+
+/* Optional: Hover effect for the thumb */
+::-webkit-scrollbar-thumb:hover {
+  background-color: #9ca3af;
+  /* Darker gray on hover */
+}
+
+/* Optional: Active state for the thumb */
+::-webkit-scrollbar-thumb:active {
+  background-color: #6b7280;
+  /* Even darker gray when clicked */
+}
+
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: #f8fafc;
+  color: #1e293b;
+  line-height: 1.6;
+}
+
+.gradient-bg {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.ql-editor a {
+  display: inline-block !important;
+}
+.card-shadow {
+  box-shadow:
+    0 4px 6px -1px rgba(0, 0, 0, 0.1),
+    0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+.card-shadow-lg {
+  box-shadow:
+    0 10px 15px -3px rgba(0, 0, 0, 0.1),
+    0 4px 6px -2px rgba(0, 0, 0, 0.05);
+}
+
+.animate-pulse-slow {
+  animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.slide-in {
+  animation: slideIn 0.3s ease-out;
+}
+
+.priority-high {
+  @apply bg-red-50 border-red-200 text-red-800;
+}
+
+.priority-medium {
+  @apply bg-yellow-50 border-yellow-200 text-yellow-800;
+}
+
+.priority-low {
+  @apply bg-green-50 border-green-200 text-green-800;
+}
+
+.status-open {
+  @apply bg-blue-50 border-blue-200 text-blue-800;
+}
+
+.status-in-progress {
+  @apply bg-orange-50 border-orange-200 text-orange-800;
+}
+
+.status-resolved {
+  @apply bg-green-50 border-green-200 text-green-800;
+}
+
+.status-closed {
+  @apply bg-gray-50 border-gray-200 text-gray-800;
+}
+
+img {
+  display: inherit;
+}
+.mail-description {
+  overflow-x: auto;
+  overflow-y: visible;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+  color: #334155;
+}
+.mail-description img {
+  max-width: 100% !important;
+  height: auto;
+  object-fit: contain;
+  margin: 10px 0;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+.mail-description a {
+  color: #2563eb;
+  text-decoration: underline;
+  word-break: break-all;
+}
+.mail-description blockquote,
+.mail-description .gmail_quote {
+  border-left: 3px solid #cbd5e1;
+  padding-left: 12px;
+  margin: 10px 0;
+  color: #64748b;
+}
+.mail-description ul,
+.mail-description ol {
+  padding-left: 1.25rem;
+  margin: 0.5rem 0;
+}
+.mail-description ul {
+  list-style-type: disc;
+}
+.mail-description ol {
+  list-style-type: decimal;
+}
+/* Reset Word / Outlook styles */
+.mail-description table {
+  width: 100% !important;
+  max-width: 100% !important;
+  table-layout: auto !important;
+  border-collapse: collapse;
+}
+.mail-description table table {
+  max-width: 100% !important;
+  /* table-layout: fixed !important; */
+  border-collapse: collapse;
+}
+.mail-description table table table {
+  max-width: 100% !important;
+  /* table-layout: fixed !important; */
+  border-collapse: collapse;
+}
+
+.mail-description td,
+.mail-description th {
+  /* width: auto !important; */
+  max-width: 100%;
+  white-space: normal !important;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  padding: 6px;
+}
+.mail-description td {
+  padding-left: 4px !important;
+  padding-right: 4px !important;
+}
+/* Remove nowrap forcing */
+.mail-description td[nowrap],
+.mail-description th[nowrap] {
+  white-space: normal !important;
+}
+
+/* Fix fonts & sizing */
+.mail-description p,
+.mail-description span,
+.mail-description td {
+  font-size: 13px !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+}
+
+/* Prevent Outlook page width issues */
+.mail-description .WordSection1 {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+@media print {
+  body {
+    background: white;
+  }
+
+  .break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+}
+
+/* Prevent html2canvas artifacts */
+.pdf-safe * {
+  box-shadow: none !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+}
+/* Custom date range picker styling */
+.rdrCalendarWrapper {
+  font-size: 14px;
+}
+
+.rdrDateDisplayWrapper {
+  background-color: #f9fafb;
+}
+
+.rdrDayToday .rdrDayNumber span:after {
+  background: #3b82f6;
+}
+
+.rdrSelected,
+.rdrInRange,
+.rdrStartEdge,
+.rdrEndEdge {
+  background: #3b82f6 !important;
+}
+@keyframes bounce-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) translateY(20px);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-bounce-in {
+  animation: bounce-in 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+}
+
+@keyframes slide-in {
+  0% {
+    opacity: 0;
+    transform: translateX(100px) scale(0.5) rotate(45deg);
+  }
+  60% {
+    transform: translateX(-10px) scale(1.05) rotate(-5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1) rotate(0);
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.group:hover .animate-float {
+  animation: float 2s ease-in-out infinite;
+}

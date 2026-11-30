@@ -1,0 +1,36 @@
+/* hide print content on screen */
+#print-only {
+  display: none;
+}
+
+/* PRINT MODE */
+@media print {
+  @page {
+    size: A4;
+    margin: 5mm;
+  }
+  body * {
+    visibility: hidden !important;
+  }
+  .main-wrapper {
+    visibility: hidden !important;
+  }
+
+  #print-only,
+  #print-only * {
+    visibility: visible !important;
+  }
+
+  #print-only {
+    display: block;
+    position: absolute;
+    inset: 0;
+    /* padding: 20px; */
+    background: white;
+    /* page-break-after: auto;
+    page-break-before: auto; */
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-sizing: border-box;
+  }
+}
