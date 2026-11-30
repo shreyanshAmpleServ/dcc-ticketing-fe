@@ -12,8 +12,8 @@ interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onToggleCollapse, isCollapsed }) => {
   return (
-    <header className="bg-white shadow-sm border-b border-gray-200 h-16 fixed inset-x-0 top-0 z-40">
-      <div className=" mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <header className="bg-white shadow-sm border-b border-gray-200 h-16 fixed inset-x-0 top-0 z-50">
+      <div className="mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
         {/* Left: hamburger + brand */}
         <div className="flex items-center gap-3">
           <button

@@ -133,8 +133,11 @@ const Login: React.FC = () => {
           </div>
         </div>
 
-        <div className="mt-8 text-center">
+        <div className="mt-8 text-center space-y-1.5">
           <p className="text-xs text-gray-500">Protected by enterprise security • Support Portal v2.1</p>
+          <p className="text-xs text-gray-500">
+            &copy; {new Date().getFullYear()} DoubleClick (DCC). All rights reserved.
+          </p>
         </div>
       </div>
     </div>

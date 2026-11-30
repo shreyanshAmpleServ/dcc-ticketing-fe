@@ -205,11 +205,20 @@ img {
 }
 
 /* Fix fonts & sizing */
+.mail-description pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  margin: 0;
+  background: transparent;
+}
 .mail-description p,
 .mail-description span,
 .mail-description td {
-  font-size: 13px !important;
-  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 0.875rem;
+  line-height: 1.6;
 }
 
 /* Prevent Outlook page width issues */

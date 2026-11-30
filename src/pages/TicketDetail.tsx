@@ -84,9 +84,8 @@ const PriorityBadge: React.FC<PriorityBadgeProps> = ({ priority = '' }) => {
 
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${
-        colors[priority] || 'bg-slate-100 text-slate-700 border-slate-200'
-      }`}
+      className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${colors[priority] || 'bg-slate-100 text-slate-700 border-slate-200'
+        }`}
     >
       {priority || '—'}
     </span>
@@ -759,11 +758,10 @@ export default function TicketDetail() {
       {/* PINNED TOP WORKSPACE COMMAND BAR */}
       <div
         ref={headerBarRef}
-        className={`fixed top-16 right-0 left-0 ${
-          sidebarCollapsed ? 'md:left-16' : 'md:left-64'
-        } z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm transition-all duration-300`}
+        className={`fixed top-16 right-0 left-0 ${sidebarCollapsed ? 'md:left-16' : 'md:left-64'
+          } z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm transition-all duration-300`}
       >
-        <div className="px-4 sm:px-6 py-2.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+        <div className="px-4 sm:px-6 py-2.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2">
           {/* Left: Navigation, Ticket # & Subject */}
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
@@ -790,14 +788,14 @@ export default function TicketDetail() {
               )}
             </button>
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[140px] flex-1">
               <h1 className="text-sm sm:text-base font-semibold text-slate-900 truncate" title={ticket?.subject}>
                 {ticket?.subject || 'Untitled Ticket'}
               </h1>
             </div>
 
-            {/* Mobile quick edit & print */}
-            <div className="flex lg:hidden items-center gap-1.5 shrink-0">
+            {/* Mobile & Tablet quick edit & print */}
+            <div className="flex xl:hidden items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowPrintModal(true)}
@@ -811,7 +809,7 @@ export default function TicketDetail() {
           </div>
 
           {/* Right: Inline Status/Priority, SLA Countdown & Primary Workflow Actions */}
-          <div className="flex items-center justify-between lg:justify-end flex-wrap gap-2">
+          <div className="flex items-center justify-between xl:justify-end flex-wrap gap-2 shrink-0">
             <div className="flex items-center flex-wrap gap-1.5">
               <InlineSelectBadge
                 value={ticket?.status}
@@ -880,16 +878,16 @@ export default function TicketDetail() {
                   {(ticket?.status === 'Open' ||
                     ticket?.status === 'Waiting for Customer Response' ||
                     ticket?.status === 'Waiting for Technical Team Response') && (
-                    <button
-                      type="button"
-                      disabled={isUpdatingProgress || isFetching}
-                      onClick={() => handleStatusChange('In Progress', '')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-sm whitespace-nowrap"
-                    >
-                      <Play className="h-3.5 w-3.5" />
-                      <span>{ticket?.status === 'Open' ? 'Start Work' : 'Resume Work'}</span>
-                    </button>
-                  )}
+                      <button
+                        type="button"
+                        disabled={isUpdatingProgress || isFetching}
+                        onClick={() => handleStatusChange('In Progress', '')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-sm whitespace-nowrap"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        <span>{ticket?.status === 'Open' ? 'Start Work' : 'Resume Work'}</span>
+                      </button>
+                    )}
 
                   {ticket?.status === 'In Progress' && (
                     <>
@@ -938,7 +936,7 @@ export default function TicketDetail() {
                 </>
               )}
 
-              <div className="hidden lg:flex items-center gap-1.5 pl-1 border-l border-slate-200">
+              <div className="hidden xl:flex items-center gap-1.5 pl-1 border-l border-slate-200">
                 <button
                   type="button"
                   onClick={() => setShowPrintModal(true)}
@@ -998,9 +996,9 @@ export default function TicketDetail() {
       </div>
 
       {/* MAIN 12-COLUMN ZENDESK WORKSPACE */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* PRIMARY THREAD & COMPOSER COLUMN */}
-        <div className="xl:col-span-8 space-y-5 min-w-0">
+        <div className="lg:col-span-8 space-y-5 min-w-0">
           {/* 1. TICKET SUBJECT & ORIGINAL REQUEST CARD */}
           <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
             {/* Subject Header */}
@@ -1206,11 +1204,10 @@ export default function TicketDetail() {
                       key={tab.key}
                       type="button"
                       onClick={() => setCommentFilter(tab.key)}
-                      className={`px-2.5 py-1 rounded-md font-medium transition-all ${
-                        commentFilter === tab.key
-                          ? 'bg-white text-slate-900 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                      }`}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-all ${commentFilter === tab.key
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                        }`}
                     >
                       {tab.label}
                     </button>
@@ -1268,25 +1265,23 @@ export default function TicketDetail() {
                 filteredComments.map((response: any) => {
                   const commentAttachments = parseAttachmentUrls(response?.attachment_urls);
                   const authorName = response?.ticket_comment_customers?.first_name
-                    ? `${response.ticket_comment_customers.first_name} ${
-                        response.ticket_comment_customers.last_name || ''
+                    ? `${response.ticket_comment_customers.first_name} ${response.ticket_comment_customers.last_name || ''
                       }`.trim()
                     : response?.ticket_comment_users?.first_name
-                    ? `${response.ticket_comment_users.first_name} ${
-                        response.ticket_comment_users.last_name || ''
-                      }`.trim()
-                    : response?._kind === 'customer'
-                    ? requesterName
-                    : 'System';
+                      ? `${response.ticket_comment_users.first_name} ${response.ticket_comment_users.last_name || ''
+                        }`.trim()
+                      : response?._kind === 'customer'
+                        ? requesterName
+                        : 'System';
                   const authorEmail =
                     response?.ticket_comment_customers?.email || response?.ticket_comment_users?.email || '';
                   const formattedDate = response?.created_at
                     ? moment(response.created_at).calendar(null, {
-                        sameDay: '[Today] hh:mm A',
-                        lastDay: '[Yesterday] hh:mm A',
-                        lastWeek: 'DD/MM/YYYY hh:mm A',
-                        sameElse: 'DD/MM/YYYY hh:mm A'
-                      })
+                      sameDay: '[Today] hh:mm A',
+                      lastDay: '[Yesterday] hh:mm A',
+                      lastWeek: 'DD/MM/YYYY hh:mm A',
+                      sameElse: 'DD/MM/YYYY hh:mm A'
+                    })
                     : '—';
 
                   // Compact System Audit Timeline Row
@@ -1325,13 +1320,12 @@ export default function TicketDetail() {
                   return (
                     <article
                       key={response.id}
-                      className={`rounded-xl border p-4 sm:p-5 transition-all ${
-                        isNoteMsg
-                          ? 'bg-amber-50/75 border-amber-200 border-l-4 border-l-amber-400'
-                          : isCustomerMsg
+                      className={`rounded-xl border p-4 sm:p-5 transition-all ${isNoteMsg
+                        ? 'bg-amber-50/75 border-amber-200 border-l-4 border-l-amber-400'
+                        : isCustomerMsg
                           ? 'bg-white border-slate-200 border-l-4 border-l-blue-500 shadow-sm'
                           : 'bg-white border-slate-200 border-l-4 border-l-emerald-500 shadow-sm'
-                      }`}
+                        }`}
                     >
                       {/* Message Header */}
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/60">
@@ -1344,13 +1338,12 @@ export default function TicketDetail() {
                             />
                           ) : (
                             <div
-                              className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                                isCustomerMsg
-                                  ? 'bg-blue-100 text-blue-700'
-                                  : isNoteMsg
+                              className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${isCustomerMsg
+                                ? 'bg-blue-100 text-blue-700'
+                                : isNoteMsg
                                   ? 'bg-amber-200/80 text-amber-900'
                                   : 'bg-emerald-100 text-emerald-700'
-                              }`}
+                                }`}
                             >
                               {getInitials(authorName)}
                             </div>
@@ -1502,9 +1495,8 @@ export default function TicketDetail() {
                   }}
                   onDragLeave={() => setIsDraggingFiles(false)}
                   onDrop={handleComposerDrop}
-                  className={`p-4 sm:p-5 border-t border-slate-200 transition-colors ${
-                    isInternal ? 'bg-amber-50/40' : 'bg-white'
-                  } ${isDraggingFiles ? 'ring-2 ring-blue-400 ring-inset bg-blue-50/40' : ''}`}
+                  className={`p-4 sm:p-5 border-t border-slate-200 transition-colors ${isInternal ? 'bg-amber-50/40' : 'bg-white'
+                    } ${isDraggingFiles ? 'ring-2 ring-blue-400 ring-inset bg-blue-50/40' : ''}`}
                 >
                   {/* Public Reply vs Internal Note Tab Switcher */}
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
@@ -1512,11 +1504,10 @@ export default function TicketDetail() {
                       <button
                         type="button"
                         onClick={() => setIsInternal(false)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                          !isInternal
-                            ? 'bg-white text-blue-700 shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${!isInternal
+                          ? 'bg-white text-blue-700 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                          }`}
                       >
                         <Mail className="h-3.5 w-3.5" />
                         <span>Public Reply</span>
@@ -1525,11 +1516,10 @@ export default function TicketDetail() {
                       <button
                         type="button"
                         onClick={() => setIsInternal(true)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${
-                          isInternal
-                            ? 'bg-amber-400 text-amber-950 shadow-sm'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${isInternal
+                          ? 'bg-amber-400 text-amber-950 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                          }`}
                       >
                         <Lock className="h-3.5 w-3.5" />
                         <span>Internal Note</span>
@@ -1651,11 +1641,10 @@ export default function TicketDetail() {
                         type="button"
                         onClick={handleSendMessage}
                         disabled={!hasComposerContent || isCreating}
-                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${
-                          isInternal
-                            ? 'bg-amber-600 hover:bg-amber-700'
-                            : 'bg-blue-600 hover:bg-blue-700'
-                        }`}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${isInternal
+                          ? 'bg-amber-600 hover:bg-amber-700'
+                          : 'bg-blue-600 hover:bg-blue-700'
+                          }`}
                       >
                         {isCreating ? (
                           <>
@@ -1699,7 +1688,7 @@ export default function TicketDetail() {
         </div>
 
         {/* RIGHT INSPECTOR SIDEBAR */}
-        <aside className="xl:col-span-4 space-y-4">
+        <aside className="lg:col-span-4 space-y-4">
           {/* 1. Quick Actions */}
           <TicketActions
             ticket={ticket}
@@ -2024,9 +2013,8 @@ export default function TicketDetail() {
                     {[1, 2, 3, 4, 5].map(star => (
                       <Star
                         key={star}
-                        className={`h-4 w-4 ${
-                          star <= Number(csRating || 0) ? 'text-amber-400 fill-current' : 'text-slate-300'
-                        }`}
+                        className={`h-4 w-4 ${star <= Number(csRating || 0) ? 'text-amber-400 fill-current' : 'text-slate-300'
+                          }`}
                       />
                     ))}
                     <span className="ml-2 text-xs font-semibold text-slate-700">{csRating}/5</span>
@@ -2050,7 +2038,7 @@ export default function TicketDetail() {
       {/* IMAGE PREVIEW LIGHTBOX MODAL */}
       {previewImage && (
         <div
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-[70] p-4"
           onClick={() => setPreviewImage(null)}
         >
           <div

@@ -20,9 +20,9 @@ const TicketDetailSkeleton = () => {
       </div>
 
       {/* Main 12-column Workspace */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 pt-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2">
         {/* Left Thread Column */}
-        <div className="xl:col-span-8 space-y-5">
+        <div className="lg:col-span-8 space-y-5">
           {/* Original Request Card */}
           <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
             <div className="flex items-center gap-2">
@@ -87,7 +87,7 @@ const TicketDetailSkeleton = () => {
         </div>
 
         {/* Right Inspector Sidebar */}
-        <div className="xl:col-span-4 space-y-4">
+        <div className="lg:col-span-4 space-y-4">
           {[...Array(4)].map((_, idx) => (
             <div key={idx} className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
               <div className="w-32 h-4 bg-slate-200 rounded" />

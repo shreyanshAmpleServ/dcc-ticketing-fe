@@ -47,7 +47,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
   return (
     <>
       <nav
-        className={`hidden md:block h-[calc(100vh-64px)] overflow-auto border-r border-gray-200 fixed left-0 top-16 
+        className={`hidden md:block h-[calc(100vh-64px)] overflow-auto border-r border-gray-200 fixed left-0 top-16 z-40
     bg-white shadow-sm transition-all duration-300
     ${isCollapsed ? 'w-16' : 'w-64'}
   `}
@@ -91,7 +91,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
 
       {/* Mobile sidebar overlay */}
       <div
-        className={`fixed inset-0 z-50 transition-opacity ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
+        className={`fixed inset-0 z-[60] transition-opacity ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
         aria-hidden={!isOpen}
       >
         <div

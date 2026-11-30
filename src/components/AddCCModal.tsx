@@ -298,7 +298,7 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
 
       {/* Confirmation Modal */}
       {showConfirmModal && userToRemove && (
-        <div className="fixed top-0 inset-0 bg-black bg-opacity-50 flex items-center justify-center !mt-0 z-50 p-4">
+        <div className="fixed top-0 inset-0 bg-black bg-opacity-50 flex items-center justify-center !mt-0 z-[70] p-4">
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden">
             {/* Confirmation Header */}
             <div className="px-6 py-4 border-b border-gray-200">
@@ -363,7 +363,7 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
 
       {/* Add CC Users Modal (unchanged) */}
       {showAllocateModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center !mt-0 z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center !mt-0 z-[70] p-4">
           <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
             {/* Modal Header */}
             <div className="px-6 py-4 border-b border-gray-200">

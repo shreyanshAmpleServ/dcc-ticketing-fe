@@ -104,7 +104,7 @@ const TicketSearchDropdown: React.FC = () => {
       </div>
 
       {isOpen && search && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg max-h-96 overflow-y-auto z-50">
+        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg max-h-96 overflow-y-auto z-[60]">
           {isLoading ? (
             <div className="flex items-center justify-center py-8 px-4">
               <Loader2 className="w-5 h-5 text-indigo-600 animate-spin mr-2" />

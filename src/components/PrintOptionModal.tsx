@@ -12,7 +12,7 @@ const PrintOptionsModal: React.FC<PrintOptionsModalProps> = ({ open, includeInte
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40">
       <div className="bg-white rounded-xl shadow-xl w-[320px] p-5">
         <h3 className="text-lg font-semibold text-gray-900 mb-3">Print Ticket</h3>
 

@@ -1,6 +1,6 @@
 // ProfileMenu.tsx
-import { useState } from 'react';
-import { UserIcon, Lock, LogOut, Settings, UserCircle, Eye, EyeOff } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, Eye, EyeOff, Lock, LogOut, Settings, UserCircle } from 'lucide-react';
 import {
   Button,
   DialogContent,
@@ -31,7 +31,36 @@ export default function ProfileMenu() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const { user } = useAuth();
+
+  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() || 'User';
+  const roleName = user?.user_role?.name || '';
+  const initials =
+    fullName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((s: string) => s[0]?.toUpperCase())
+      .join('') || 'U';
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
 
   const { mutate: changePassword, isPending: isUpdatingUser } = useMutation({
     mutationFn: changeUserPasswordFn,
@@ -87,73 +116,91 @@ export default function ProfileMenu() {
   };
 
   return (
-    <div className="relative">
-      <div
-        style={{ borderRadius: '10px' }}
-        className="flex items-center space-x-3 cursor-pointer p-1 px-2 hover:bg-slate-100"
-        onClick={() => setIsOpen(!isOpen)}
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setIsOpen(prev => !prev)}
+        aria-expanded={isOpen}
+        aria-haspopup="menu"
+        className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-xl hover:bg-slate-100 transition-colors text-left"
       >
         {user?.avatar ? (
-          <img className="h-8 w-8 rounded-full" src={user.avatar} alt={user.first_name + ' ' + user.last_name} />
+          <img
+            className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
+            src={user.avatar}
+            alt={fullName}
+          />
         ) : (
-          <div className="h-8 w-8 rounded-full bg-gray-300 flex items-center justify-center">
-            <UserIcon className="h-5 w-5 text-gray-600" />
+          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
+            {initials}
           </div>
         )}
-        <div className="hidden md:block">
-          <p className="text-sm font-medium capitalize text-gray-900">{user?.first_name + ' ' + user?.last_name}</p>
-          <p className="text-xs text-gray-500 capitalize">{user?.user_role?.name}</p>
+        <div className="hidden md:block leading-tight">
+          <p className="text-sm font-semibold capitalize text-slate-900 max-w-[140px] truncate">{fullName}</p>
+          {roleName && <p className="text-[11px] text-slate-500 capitalize">{roleName}</p>}
         </div>
-      </div>
+        <ChevronDown
+          size={15}
+          className={`hidden sm:block text-slate-400 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+        />
+      </button>
 
-      {/* Menu */}
+      {/* Dropdown Menu */}
       {isOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-          <div className="absolute -right-5 mt-3.5 w-56 bg-white rounded-lg shadow-lg border border-gray-200 z-50 max-h-96 overflow-hidden">
-            <div className="max-h-80 overflow-y-auto">
-              <List sx={{ '--List-padding': '5px', '--ListItem-radius': '8px' } as any}>
-                <ListItemButton
-                  sx={{ gap: 1.5 } as any}
-                  onClick={() => {
-                    navigate('/profile');
-                    setIsOpen(false);
-                  }}
-                >
-                  <UserCircle size={18} />
-                  Profile
-                </ListItemButton>
-                <ListItemButton
-                  sx={{ gap: 1.5 } as any}
-                  onClick={() => {
-                    navigate('/settings');
-                    setIsOpen(false);
-                  }}
-                >
-                  <Settings size={18} />
-                  Settings
-                </ListItemButton>
-                <ListItemButton onClick={openPasswordModal} sx={{ gap: 1.5 } as any}>
-                  <Lock size={18} />
-                  Change Password
-                </ListItemButton>
-                <ListItemButton
-                  onClick={openLogoutModal}
-                  sx={
-                    {
-                      gap: 1.5,
-                      color: 'danger.500',
-                      '&:hover': { bgcolor: 'danger.50' }
-                    } as any
-                  }
-                >
-                  <LogOut size={18} />
-                  Logout
-                </ListItemButton>
-              </List>
-            </div>
+        <div
+          role="menu"
+          className="absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-xl border border-slate-200 z-[60] overflow-hidden"
+        >
+          {/* User Identity Header */}
+          <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-100">
+            <p className="text-sm font-semibold text-slate-900 capitalize truncate">{fullName}</p>
+            {user?.email && <p className="text-xs text-slate-500 truncate">{user.email}</p>}
           </div>
-        </>
+
+          <div className="max-h-80 overflow-y-auto p-1">
+            <List sx={{ '--List-padding': '2px', '--ListItem-radius': '8px' } as any}>
+              <ListItemButton
+                sx={{ gap: 1.5, fontSize: '0.875rem' } as any}
+                onClick={() => {
+                  navigate('/profile');
+                  setIsOpen(false);
+                }}
+              >
+                <UserCircle size={17} />
+                Profile
+              </ListItemButton>
+              <ListItemButton
+                sx={{ gap: 1.5, fontSize: '0.875rem' } as any}
+                onClick={() => {
+                  navigate('/settings');
+                  setIsOpen(false);
+                }}
+              >
+                <Settings size={17} />
+                Settings
+              </ListItemButton>
+              <ListItemButton onClick={openPasswordModal} sx={{ gap: 1.5, fontSize: '0.875rem' } as any}>
+                <Lock size={17} />
+                Change Password
+              </ListItemButton>
+              <div className="my-1 border-t border-slate-100" />
+              <ListItemButton
+                onClick={openLogoutModal}
+                sx={
+                  {
+                    gap: 1.5,
+                    fontSize: '0.875rem',
+                    color: 'danger.500',
+                    '&:hover': { bgcolor: 'danger.50' }
+                  } as any
+                }
+              >
+                <LogOut size={17} />
+                Logout
+              </ListItemButton>
+            </List>
+          </div>
+        </div>
       )}
 
       {/* Change Password Modal */}
