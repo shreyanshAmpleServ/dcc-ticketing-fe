@@ -10,6 +10,8 @@ import ManageUsers from './ManageUsers';
 import PopConfirm from 'components/PopConfirm';
 import { rolesFn } from 'services/Roles';
 import moment from 'moment';
+import { useAuth } from 'context/AuthContext';
+import { isAdminUser } from 'utils/isAdminUser';
 
 const UserManagement = () => {
   const [search, setSearch] = useState('');
@@ -19,11 +21,8 @@ const UserManagement = () => {
   const [selectedUserKeys, setSelectedUserKeys] = useState<React.Key[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(7);
-  const { user }: any = localStorage.getItem('user');
-
-  const parsedUser = JSON.parse(user || '{}');
-
-  const isAdmin = parsedUser?.role_name?.toLowerCase()?.includes('admin') || false;
+  const { user: authUser } = useAuth();
+  const isAdmin = isAdminUser(authUser);
   const { data: usersData, isLoading } = useQuery({
     queryKey: ['users', currentPage, pageSize, search, roleFilter],
     queryFn: () =>
@@ -212,18 +211,16 @@ const UserManagement = () => {
           <h1 className="text-2xl font-bold text-gray-900">User Management</h1>
           <p className="text-gray-600">Manage system users and their permissions</p>
         </div>
-        {isAdmin && (
-          <Button
-            onClick={() => {
-              setSelected(null);
-              setOpen(true);
-            }}
-            startDecorator={<Plus size={16} />}
-            size="md"
-          >
-            Add User
-          </Button>
-        )}
+        <Button
+          onClick={() => {
+            setSelected(null);
+            setOpen(true);
+          }}
+          startDecorator={<Plus size={16} />}
+          size="md"
+        >
+          Add User
+        </Button>
       </div>
 
       {/* Filters */}
@@ -266,14 +263,16 @@ const UserManagement = () => {
         rowKey="id"
         loading={isLoading}
         rowSelection={
-          isAdmin && {
-            type: 'checkbox',
-            selectedRowKeys: selectedUserKeys,
-            onChange: selectedKeys => setSelectedUserKeys(selectedKeys),
-            getCheckboxProps: record => ({
-              disabled: record.user_role?.name?.toLowerCase() === 'admin'
-            })
-          }
+          isAdmin
+            ? {
+                type: 'checkbox',
+                selectedRowKeys: selectedUserKeys,
+                onChange: selectedKeys => setSelectedUserKeys(selectedKeys),
+                getCheckboxProps: record => ({
+                  disabled: record.user_role?.name?.toLowerCase() === 'admin'
+                })
+              }
+            : undefined
         }
         toolbar={{
           title: `Users (${pagination?.total_count || 0})`,

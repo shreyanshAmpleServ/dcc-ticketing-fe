@@ -10,6 +10,8 @@ import CustomTable, { CustomTableColumn } from 'shared/CustomTable';
 import { Category } from 'types/Category';
 import { Customer } from 'types/Customers';
 import ManageCustomers from './ManageCustomers';
+import { useAuth } from 'context/AuthContext';
+import { isAdminUser } from 'utils/isAdminUser';
 
 const CustomersManagement = () => {
   const [search, setSearch] = useState('');
@@ -19,11 +21,8 @@ const CustomersManagement = () => {
   const [selectedCustomersKeys, setSelectedCustomersKeys] = useState<React.Key[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
-  const { user }: any = localStorage.getItem('user');
-
-  const parsedUser = JSON.parse(user || '{}');
-
-  const isAdmin = parsedUser?.role_name?.toLowerCase()?.includes('admin') || false;
+  const { user: authUser } = useAuth();
+  const isAdmin = isAdminUser(authUser);
   const { data: customersData, isLoading } = useQuery({
     queryKey: ['customers', currentPage, pageSize, search],
     queryFn: () =>
@@ -217,51 +216,55 @@ const CustomersManagement = () => {
       sortable: true,
       render: (createdAt: string) => <Typography level="body-sm">{moment(createdAt).format('DD/MM/YYYY')}</Typography>
     },
-    isAdmin && {
-      key: 'actions',
-      dataIndex: 'id',
-      title: 'ACTIONS',
-      render: (_: any, record: Customer) => (
-        <Stack direction="row" spacing={0.5}>
-          <IconButton
-            size="sm"
-            variant="plain"
-            color="primary"
-            onClick={e => {
-              e.stopPropagation();
-              setSelected(record);
-              setOpen(true);
-            }}
-          >
-            <Edit size={16} />
-          </IconButton>
-          {/* <IconButton
-            size="sm"
-            variant="plain"
-            color={record.is_active ? 'danger' : 'success'}
-            onClick={e => {
-              e.stopPropagation();
-              handleToggleCustomerStatus(record);
-            }}
-          >
-            {record.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
-          </IconButton> */}
-          <PopConfirm
-            title="Delete Customer"
-            description={`Are you sure you want to delete ${record.first_name} ${record.last_name}?`}
-            okText="Delete"
-            cancelText="Cancel"
-            placement="top"
-            onConfirm={() => handleDeleteCustomer(record)}
-          >
-            <IconButton size="sm" variant="plain" color="danger" loading={deleteIds?.includes(record?.id) && deleting}>
-              <Trash2 size={16} />
-            </IconButton>
-          </PopConfirm>
-        </Stack>
-      )
-    }
-  ].filter(Boolean);
+    ...(isAdmin
+      ? [
+          {
+            key: 'actions',
+            dataIndex: 'id' as const,
+            title: 'ACTIONS',
+            render: (_: any, record: Customer) => (
+              <Stack direction="row" spacing={0.5}>
+                <IconButton
+                  size="sm"
+                  variant="plain"
+                  color="primary"
+                  onClick={e => {
+                    e.stopPropagation();
+                    setSelected(record);
+                    setOpen(true);
+                  }}
+                >
+                  <Edit size={16} />
+                </IconButton>
+                {/* <IconButton
+                  size="sm"
+                  variant="plain"
+                  color={record.is_active ? 'danger' : 'success'}
+                  onClick={e => {
+                    e.stopPropagation();
+                    handleToggleCustomerStatus(record);
+                  }}
+                >
+                  {record.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
+                </IconButton> */}
+                <PopConfirm
+                  title="Delete Customer"
+                  description={`Are you sure you want to delete ${record.first_name} ${record.last_name}?`}
+                  okText="Delete"
+                  cancelText="Cancel"
+                  placement="top"
+                  onConfirm={() => handleDeleteCustomer(record)}
+                >
+                  <IconButton size="sm" variant="plain" color="danger" loading={deleteIds?.includes(record?.id) && deleting}>
+                    <Trash2 size={16} />
+                  </IconButton>
+                </PopConfirm>
+              </Stack>
+            )
+          }
+        ]
+      : [])
+  ];
   console.log('Selected IDs for deletion:', deleteIds);
   return (
     <div className="space-y-3">
@@ -271,18 +274,16 @@ const CustomersManagement = () => {
           <h1 className="text-2xl font-bold text-gray-900">Customer Management</h1>
           <p className="text-gray-600">Manage system customers and their details</p>
         </div>
-        {isAdmin && (
-          <Button
-            onClick={() => {
-              setSelected(null);
-              setOpen(true);
-            }}
-            startDecorator={<Plus size={16} />}
-            size="md"
-          >
-            Add Customer
-          </Button>
-        )}
+        <Button
+          onClick={() => {
+            setSelected(null);
+            setOpen(true);
+          }}
+          startDecorator={<Plus size={16} />}
+          size="md"
+        >
+          Add Customer
+        </Button>
       </div>
 
       {/* Filters */}
@@ -308,14 +309,16 @@ const CustomersManagement = () => {
         rowKey="id"
         loading={isLoading}
         rowSelection={
-          isAdmin && {
-            type: 'checkbox',
-            selectedRowKeys: selectedCustomersKeys,
-            onChange: setSelectedCustomersKeys
-            // getCheckboxProps: record => ({
-            //   disabled: record.is_active === true && Number(record.id) === 1
-            // })
-          }
+          isAdmin
+            ? {
+                type: 'checkbox',
+                selectedRowKeys: selectedCustomersKeys,
+                onChange: setSelectedCustomersKeys
+                // getCheckboxProps: record => ({
+                //   disabled: record.is_active === true && Number(record.id) === 1
+                // })
+              }
+            : undefined
         }
         toolbar={{
           title: `Customers (${pagination?.total_count || 0})`,

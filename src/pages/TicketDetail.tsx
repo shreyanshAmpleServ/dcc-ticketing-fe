@@ -403,12 +403,19 @@ export default function TicketDetail() {
     const comments = Array.isArray(ticket?.ticket_comments) ? ticket.ticket_comments : [];
     const mapped = comments.map((c: any) => {
       const cType = (c?.comment_type || '').toLowerCase();
+      const explicitInternal =
+        typeof c?.is_internal === 'boolean'
+          ? c.is_internal
+          : c?.is_internal == null
+            ? null
+            : Boolean(c.is_internal);
+
       let kind: 'system' | 'internal' | 'customer' | 'agent' = 'agent';
       if (cType === 'system') {
         kind = 'system';
       } else if (cType === 'email' || cType === 'email_reply' || Boolean(c?.ticket_comment_customers?.id || c?.customer_id)) {
         kind = 'customer';
-      } else if (c?.is_internal || cType === 'internal') {
+      } else if (explicitInternal === true || (explicitInternal === null && cType === 'internal')) {
         kind = 'internal';
       }
       return { ...c, _kind: kind };
@@ -632,6 +639,7 @@ export default function TicketDetail() {
     const formData = new FormData();
     formData.append('ticket_id', ticket?.id || '');
     formData.append('is_internal', isInternal ? 'true' : 'false');
+    formData.append('comment_type', isInternal ? 'internal' : 'public');
     if (mentionedUserIds.length > 0) {
       formData.append('mentioned_users', JSON.stringify(mentionedUserIds));
     }

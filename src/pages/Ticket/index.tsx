@@ -25,14 +25,14 @@ import { customerOptionsFn } from 'services/Customers/index.ts';
 import { Autocomplete, TextField } from '@mui/material';
 import { PrintRounded } from '@mui/icons-material';
 import TicketPrintTable from 'components/PrintCustomerTicket.tsx';
+import { useAuth } from 'context/AuthContext';
+import { isAdminUser } from 'utils/isAdminUser';
 // import { DateRangePicker } from '@mui/x-date-pickers-pro/DateRangePicker';
 
 const TicketManagement = () => {
   const { state }: any = useLocation();
-  const { user }: any = localStorage.getItem('user');
-  const parsedUser = JSON.parse(user || '{}');
-
-  const isAdmin = parsedUser?.role_name?.toLowerCase()?.includes('admin') || false;
+  const { user: authUser } = useAuth();
+  const isAdmin = isAdminUser(authUser);
   // const [hoveredTicket, setHoveredTicket] = useState<Ticket | null>(null);
   // const [popupPosition, setPopupPosition] = useState({ x: 0, y: 0 });
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -976,11 +976,13 @@ const TicketManagement = () => {
           rowKey="id"
           loading={isLoading}
           rowSelection={
-            isAdmin && {
-              type: 'checkbox',
-              selectedRowKeys: selectedTicketKeys,
-              onChange: setSelectedTicketKeys
-            }
+            isAdmin
+              ? {
+                  type: 'checkbox',
+                  selectedRowKeys: selectedTicketKeys,
+                  onChange: setSelectedTicketKeys
+                }
+              : undefined
           }
           toolbar={
             selectedTicketKeys.length > 0
