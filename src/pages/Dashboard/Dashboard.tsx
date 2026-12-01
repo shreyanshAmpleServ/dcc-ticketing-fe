@@ -25,31 +25,30 @@ const Dashboard: React.FC = () => {
 
   // Fetch tickets from dashboard API
   useEffect(() => {
-    if (didFetch.current) return;
-    didFetch.current = true;
+      const fetchDashboard = async (silent = false) => {
+        try {
+          if (!silent) setLoading(true);
+          const data = await dashboardFn();
+          setStats(data.stats);
+        } catch (error) {
+          if (!silent) {
+            toast.error('Failed to load dashboard data!');
+          }
+          console.error(error);
+        } finally {
+          if (!silent) setLoading(false);
+        }
+      };
 
-    const fetchDashboard = async () => {
-      try {
-        setLoading(true);
-        const data = await dashboardFn();
-        setStats(data.stats);
-
-        // Pagination setup for tickets
-        // setTickets(data.tickets);
-        // setPagination({
-        //   current_page: 1,
-        //   total_count: data.tickets.length
-        // });
-      } catch (error) {
-        toast.error('Failed to load dashboard data!');
-        console.error(error);
-      } finally {
-        setLoading(false);
+      if (!didFetch.current) {
+        didFetch.current = true;
+        fetchDashboard(false);
       }
-    };
 
-    fetchDashboard();
-  }, []);
+      const handleRealtime = () => fetchDashboard(true);
+      window.addEventListener('ticket:realtime', handleRealtime);
+      return () => window.removeEventListener('ticket:realtime', handleRealtime);
+    }, []);
 
   // const handleDeleteTicket = (ticket: TicketType) => {
   //   //console.log('Delete ticket', ticket.id);
@@ -155,10 +154,10 @@ const Dashboard: React.FC = () => {
           <h2 className="text-xl font-semibold text-gray-900 mb-4">Recent Tickets</h2>
           <TicketTable
             fetchTickets={true}
-            // pageSize={5}
-            // pagination={null}
-            // setPageSize={() => {}}
-            // setCurrentPage={() => {}}
+          // pageSize={5}
+          // pagination={null}
+          // setPageSize={() => {}}
+          // setCurrentPage={() => {}}
           />
         </div>
 

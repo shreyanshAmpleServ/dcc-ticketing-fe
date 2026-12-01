@@ -9,21 +9,27 @@ const QuickStats: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        setLoading(true);
-        const data = await dashboardFn();
-        setStats(data.stats);
-      } catch (error) {
-        toast.error('Failed to load quick stats');
-        console.error(error);
-      } finally {
-        setLoading(false);
-      }
-    };
+      const fetchStats = async (silent = false) => {
+        try {
+          if (!silent) setLoading(true);
+          const data = await dashboardFn();
+          setStats(data.stats);
+        } catch (error) {
+          if (!silent) {
+            toast.error('Failed to load quick stats');
+          }
+          console.error(error);
+        } finally {
+          if (!silent) setLoading(false);
+        }
+      };
 
-    fetchStats();
-  }, []);
+      fetchStats(false);
+
+      const handleRealtime = () => fetchStats(true);
+      window.addEventListener('ticket:realtime', handleRealtime);
+      return () => window.removeEventListener('ticket:realtime', handleRealtime);
+    }, []);
 
   if (loading) return <Loader text="Loading Quick Stats..." />;
   if (!stats) return <p className="text-center text-red-500">No stats available</p>;

@@ -9,9 +9,9 @@ const ContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 60 * 1000,
-        refetchOnWindowFocus: false,
-        refetchOnMount: false,
+        staleTime: 10 * 1000,
+        refetchOnWindowFocus: true,
+        refetchOnMount: true,
         refetchInterval: false,
         gcTime: 60 * 1000
       }

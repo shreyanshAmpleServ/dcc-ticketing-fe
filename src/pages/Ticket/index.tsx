@@ -26,12 +26,14 @@ import { Autocomplete, TextField } from '@mui/material';
 import { PrintRounded } from '@mui/icons-material';
 import TicketPrintTable from 'components/PrintCustomerTicket.tsx';
 import { useAuth } from 'context/AuthContext';
+import { useNotifications } from 'context/NotificationContext';
 import { isAdminUser } from 'utils/isAdminUser';
 // import { DateRangePicker } from '@mui/x-date-pickers-pro/DateRangePicker';
 
 const TicketManagement = () => {
   const { state }: any = useLocation();
   const { user: authUser } = useAuth();
+  const { isLiveConnected } = useNotifications();
   const isAdmin = isAdminUser(authUser);
   // const [hoveredTicket, setHoveredTicket] = useState<Ticket | null>(null);
   // const [popupPosition, setPopupPosition] = useState({ x: 0, y: 0 });
@@ -112,7 +114,7 @@ const TicketManagement = () => {
           ? state.assigned_agent_id
           : showOwn
             ? // : showOwn && AgentData?.role_name?.toLowerCase() !== 'admin'
-              AgentData.id
+            AgentData.id
             : agentFilter
               ? agentFilter
               : undefined,
@@ -520,100 +522,111 @@ const TicketManagement = () => {
   return (
     <div className="space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">Ticket Management</h1>
-          {/* <p className="text-gray-600">Manage system tickets and their status</p> */}
+          <div className="flex items-center gap-2.5">
+            <h1 className="text-2xl font-bold text-gray-900">Ticket Management</h1>
+            <span
+              title={isLiveConnected ? 'Real-time updates active' : 'Auto-sync polling active'}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${isLiveConnected
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${isLiveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+                  }`}
+              />
+              {isLiveConnected ? 'Live' : 'Auto-Sync'}
+            </span>
+          </div>
+          <div className="flex gap-2 items-center w-full sm:w-auto">
+            <Button
+              startDecorator={<Plus size={16} />}
+              onClick={() => {
+                setSelected(null);
+                setOpen(true);
+              }}
+              className="w-full sm:w-auto"
+            >
+              Add Ticket
+            </Button>
+            {/* {customerFilter && ( */}
+            <PrintRounded
+              className="cursor-pointer !text-primary-700 hover:scale-105 transition"
+              onClick={() => setShowPrintModal(true)}
+            />
+            {/* )} */}
+          </div>
         </div>
-        <div className="flex gap-2 items-center w-full sm:w-auto">
-          <Button
-            startDecorator={<Plus size={16} />}
-            onClick={() => {
-              setSelected(null);
-              setOpen(true);
-            }}
-            className="w-full sm:w-auto"
-          >
-            Add Ticket
-          </Button>
-          {/* {customerFilter && ( */}
-          <PrintRounded
-            className="cursor-pointer !text-primary-700 hover:scale-105 transition"
-            onClick={() => setShowPrintModal(true)}
-          />
-          {/* )} */}
-        </div>
-      </div>
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-        <div className="flex  gap-2">
-          <div className=" grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-3">
-            {/* Search Input */}
-            <div className="w-full">
-              <Input
-                placeholder="Search Tickets..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                sx={{ width: '100%' }}
-                fullWidth
-              />
-            </div>
-            {/* Agent Filter */}
-            <div className="w-full">
-              <AgentFilter
-                agentFilter={showOwn}
-                onChange={(id: any) => {
-                  setAgentFilter(id);
-                  setShowOwn(false);
-                }}
-              />
-            </div>
-            {/* Status Filter */}
-            <div className="w-full">
-              <Select
-                value={statusFilter}
-                placeholder="Select Status"
-                onChange={(_, value) => setStatusFilter(value || 'all')}
-                sx={{ width: '100%' }}
-              >
-                <Option value="all">All Status</Option>
-                {(AgentData?.role_name === 'Admin' ? adminStatuses : statuses).map(s => (
-                  <Option key={s} value={s}>
-                    {s}
-                  </Option>
-                ))}
-              </Select>
-            </div>
-            {/* Customer Filter */}
-            <div className="w-full">
-              <Autocomplete
-                options={customers}
-                className="w-full !py-0 -pt-1"
-                value={customerFilter}
-                getOptionLabel={option => option.label}
-                isOptionEqualToValue={(opt, val) => opt.value === val.value}
-                onChange={(_, newValue) => setCustomerFilter(newValue)}
-                onInputChange={(_, inputValue) => setSearchCustomer(inputValue)}
-                renderInput={params => <TextField {...params} placeholder="Customer" size="small" className="" />}
-              />
-            </div>
-            {/* Assign To Me Button */}
-            {/* {!state?.assigned_agent_id && */}
-            <div className="w-full flex items-center">
-              <button
-                onClick={() => {
-                  setShowOwn(!showOwn);
-                  setAgentFilter('');
-                }}
-                className={`w-full py-1.5 px-4 rounded border transition-all duration-200 ${
-                  showOwn
-                    ? 'border-blue-400 bg-blue-500 bg-opacity-30 text-blue-700'
-                    : 'border-gray-300 bg-white hover:bg-gray-50'
-                } shadow hover:shadow-md cursor-pointer text-center font-medium`}
-              >
-                Assign To Me
-              </button>
-            </div>
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+          <div className="flex  gap-2">
+            <div className=" grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mb-3">
+              {/* Search Input */}
+              <div className="w-full">
+                <Input
+                  placeholder="Search Tickets..."
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  sx={{ width: '100%' }}
+                  fullWidth
+                />
+              </div>
+              {/* Agent Filter */}
+              <div className="w-full">
+                <AgentFilter
+                  agentFilter={showOwn}
+                  onChange={(id: any) => {
+                    setAgentFilter(id);
+                    setShowOwn(false);
+                  }}
+                />
+              </div>
+              {/* Status Filter */}
+              <div className="w-full">
+                <Select
+                  value={statusFilter}
+                  placeholder="Select Status"
+                  onChange={(_, value) => setStatusFilter(value || 'all')}
+                  sx={{ width: '100%' }}
+                >
+                  <Option value="all">All Status</Option>
+                  {(AgentData?.role_name === 'Admin' ? adminStatuses : statuses).map(s => (
+                    <Option key={s} value={s}>
+                      {s}
+                    </Option>
+                  ))}
+                </Select>
+              </div>
+              {/* Customer Filter */}
+              <div className="w-full">
+                <Autocomplete
+                  options={customers}
+                  className="w-full !py-0 -pt-1"
+                  value={customerFilter}
+                  getOptionLabel={option => option.label}
+                  isOptionEqualToValue={(opt, val) => opt.value === val.value}
+                  onChange={(_, newValue) => setCustomerFilter(newValue)}
+                  onInputChange={(_, inputValue) => setSearchCustomer(inputValue)}
+                  renderInput={params => <TextField {...params} placeholder="Customer" size="small" className="" />}
+                />
+              </div>
+              {/* Assign To Me Button */}
+              {/* {!state?.assigned_agent_id && */}
+              <div className="w-full flex items-center">
+                <button
+                  onClick={() => {
+                    setShowOwn(!showOwn);
+                    setAgentFilter('');
+                  }}
+                  className={`w-full py-1.5 px-4 rounded border transition-all duration-200 ${showOwn
+                      ? 'border-blue-400 bg-blue-500 bg-opacity-30 text-blue-700'
+                      : 'border-gray-300 bg-white hover:bg-gray-50'
+                    } shadow hover:shadow-md cursor-pointer text-center font-medium`}
+                >
+                  Assign To Me
+                </button>
+              </div>
 
-            {/* {isDateFilter && (
+              {/* {isDateFilter && (
               <>
                 <div className="w-full flex col-span-2">
                   <DateRangePicker
@@ -640,198 +653,198 @@ const TicketManagement = () => {
                 </div>
               </>
             )} */}
-          </div>
-          <Button
-            onClick={e => setDateMenuAnchor(e.currentTarget)}
-            // onClick={() => {
+            </div>
+            <Button
+              onClick={e => setDateMenuAnchor(e.currentTarget)}
+              // onClick={() => {
 
-            //   setIsDateFilter(!isDateFilter);
-            // }}
-            className=" h-fit"
-          >
-            {' '}
-            <Filter />
-          </Button>
-          <Menu
-            anchorEl={dateMenuAnchor}
-            open={openDateMenu}
-            onClose={() => setDateMenuAnchor(null)}
-            anchorOrigin={{
-              vertical: 'bottom',
-              horizontal: 'right'
-            }}
-            transformOrigin={{
-              vertical: 'top',
-              horizontal: 'right'
-            }}
-          >
-            <MenuItem
-              onClick={() => {
-                setDateRange([dayjs().startOf('day'), dayjs().endOf('day')]);
-                setDateMenuAnchor(null);
+              //   setIsDateFilter(!isDateFilter);
+              // }}
+              className=" h-fit"
+            >
+              {' '}
+              <Filter />
+            </Button>
+            <Menu
+              anchorEl={dateMenuAnchor}
+              open={openDateMenu}
+              onClose={() => setDateMenuAnchor(null)}
+              anchorOrigin={{
+                vertical: 'bottom',
+                horizontal: 'right'
+              }}
+              transformOrigin={{
+                vertical: 'top',
+                horizontal: 'right'
               }}
             >
-              Today
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setDateRange([dayjs().startOf('day'), dayjs().endOf('day')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                Today
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                const yesterday = dayjs().subtract(1, 'day');
-                setDateRange([yesterday.startOf('day'), yesterday.endOf('day')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              Yesterday
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  const yesterday = dayjs().subtract(1, 'day');
+                  setDateRange([yesterday.startOf('day'), yesterday.endOf('day')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                Yesterday
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                setDateRange([dayjs().subtract(6, 'day').startOf('day'), dayjs().endOf('day')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              Last 7 Days
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setDateRange([dayjs().subtract(6, 'day').startOf('day'), dayjs().endOf('day')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                Last 7 Days
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                setDateRange([dayjs().subtract(29, 'day').startOf('day'), dayjs().endOf('day')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              Last 30 Days
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setDateRange([dayjs().subtract(29, 'day').startOf('day'), dayjs().endOf('day')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                Last 30 Days
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                setDateRange([dayjs().startOf('month'), dayjs().endOf('month')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              This Month
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setDateRange([dayjs().startOf('month'), dayjs().endOf('month')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                This Month
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                const lastMonth = dayjs().subtract(1, 'month');
-                setDateRange([lastMonth.startOf('month'), lastMonth.endOf('month')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              Last Month
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  const lastMonth = dayjs().subtract(1, 'month');
+                  setDateRange([lastMonth.startOf('month'), lastMonth.endOf('month')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                Last Month
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                setDateRange([dayjs().subtract(89, 'day').startOf('day'), dayjs().endOf('day')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              Last 90 Days
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setDateRange([dayjs().subtract(89, 'day').startOf('day'), dayjs().endOf('day')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                Last 90 Days
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                setDateRange([dayjs().startOf('year'), dayjs().endOf('year')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              This Year
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setDateRange([dayjs().startOf('year'), dayjs().endOf('year')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                This Year
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                const lastYear = dayjs().subtract(1, 'year');
-                setDateRange([lastYear.startOf('year'), lastYear.endOf('year')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              Last Year
-            </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  const lastYear = dayjs().subtract(1, 'year');
+                  setDateRange([lastYear.startOf('year'), lastYear.endOf('year')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                Last Year
+              </MenuItem>
 
-            <MenuItem
-              onClick={() => {
-                setDateRange([dayjs().startOf('year'), dayjs().endOf('day')]);
-                setDateMenuAnchor(null);
-              }}
-            >
-              Year to Date (YTD)
-            </MenuItem>
-          </Menu>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
-            {search && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
-                Search: {search}
-                <button onClick={() => setSearch('')} className="hover:text-blue-900">
-                  ×
-                </button>
-              </span>
-            )}
-            {formatDateDisplay() && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-100 text-indigo-700 rounded-full text-sm font-medium">
-                <Calendar className="w-3.5 h-3.5" />
-                {formatDateDisplay()}
-                <button onClick={() => setDateRange([null, null])} className="hover:text-indigo-900 ml-1">
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </span>
-            )}
-            {agentFilter && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm">
-                Agent Filter
-                <button onClick={() => setAgentFilter('')} className="hover:text-purple-900">
-                  ×
-                </button>
-              </span>
-            )}
-            {isReOpened && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm">
-                ReOpened ticket
-                <button onClick={() => setIsReOpened('')} className="hover:text-purple-900">
-                  ×
-                </button>
-              </span>
-            )}
-            {statusFilter !== 'all' && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm">
-                Status: {statusFilter}
-                <button onClick={() => setStatusFilter('all')} className="hover:text-green-900">
-                  ×
-                </button>
-              </span>
-            )}
-            {customerFilter && (
-              <span className="inline-flex items-center gap-1 px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm">
-                Customer: {customerFilter.label}
-                <button onClick={() => setCustomerFilter(null)} className="hover:text-orange-900">
-                  ×
-                </button>
-              </span>
-            )}
+              <MenuItem
+                onClick={() => {
+                  setDateRange([dayjs().startOf('year'), dayjs().endOf('day')]);
+                  setDateMenuAnchor(null);
+                }}
+              >
+                Year to Date (YTD)
+              </MenuItem>
+            </Menu>
           </div>
 
-          {/* Delete Selected Button */}
-          {selectedTicketKeys.length > 0 && (
-            <PopConfirm
-              title="Delete Selected Tickets"
-              description={`Delete ${selectedTicketKeys.length} selected tickets?`}
-              okText="Delete"
-              cancelText="Cancel"
-              placement="top"
-              onConfirm={() => handleDeleteSelected(selectedTicketKeys)}
-            >
-              <Button color="danger" size="sm">
-                Delete Selected ({selectedTicketKeys.length})
-              </Button>
-            </PopConfirm>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              {search && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
+                  Search: {search}
+                  <button onClick={() => setSearch('')} className="hover:text-blue-900">
+                    ×
+                  </button>
+                </span>
+              )}
+              {formatDateDisplay() && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-100 text-indigo-700 rounded-full text-sm font-medium">
+                  <Calendar className="w-3.5 h-3.5" />
+                  {formatDateDisplay()}
+                  <button onClick={() => setDateRange([null, null])} className="hover:text-indigo-900 ml-1">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </span>
+              )}
+              {agentFilter && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm">
+                  Agent Filter
+                  <button onClick={() => setAgentFilter('')} className="hover:text-purple-900">
+                    ×
+                  </button>
+                </span>
+              )}
+              {isReOpened && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 text-purple-700 rounded-full text-sm">
+                  ReOpened ticket
+                  <button onClick={() => setIsReOpened('')} className="hover:text-purple-900">
+                    ×
+                  </button>
+                </span>
+              )}
+              {statusFilter !== 'all' && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm">
+                  Status: {statusFilter}
+                  <button onClick={() => setStatusFilter('all')} className="hover:text-green-900">
+                    ×
+                  </button>
+                </span>
+              )}
+              {customerFilter && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-orange-100 text-orange-700 rounded-full text-sm">
+                  Customer: {customerFilter.label}
+                  <button onClick={() => setCustomerFilter(null)} className="hover:text-orange-900">
+                    ×
+                  </button>
+                </span>
+              )}
+            </div>
+
+            {/* Delete Selected Button */}
+            {selectedTicketKeys.length > 0 && (
+              <PopConfirm
+                title="Delete Selected Tickets"
+                description={`Delete ${selectedTicketKeys.length} selected tickets?`}
+                okText="Delete"
+                cancelText="Cancel"
+                placement="top"
+                onConfirm={() => handleDeleteSelected(selectedTicketKeys)}
+              >
+                <Button color="danger" size="sm">
+                  Delete Selected ({selectedTicketKeys.length})
+                </Button>
+              </PopConfirm>
+            )}
+          </div>
         </div>
-      </div>
-      {/* Filters area: responsive grid (UI only) */}
-      {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3 items-center">
+        {/* Filters area: responsive grid (UI only) */}
+        {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3 items-center">
         <div className="w-full">
           <Input
             placeholder="Search Tickets..."
@@ -968,143 +981,143 @@ const TicketManagement = () => {
         </div>
       </div> */}
 
-      {/* Desktop table (unchanged behavior) */}
-      <div className="hidden md:block ">
-        <CustomTable
-          columns={columns}
-          dataSource={tickets}
-          rowKey="id"
-          loading={isLoading}
-          rowSelection={
-            isAdmin
-              ? {
+        {/* Desktop table (unchanged behavior) */}
+        <div className="hidden md:block ">
+          <CustomTable
+            columns={columns}
+            dataSource={tickets}
+            rowKey="id"
+            loading={isLoading}
+            rowSelection={
+              isAdmin
+                ? {
                   type: 'checkbox',
                   selectedRowKeys: selectedTicketKeys,
                   onChange: setSelectedTicketKeys
                 }
-              : undefined
-          }
-          toolbar={
-            selectedTicketKeys.length > 0
-              ? {
+                : undefined
+            }
+            toolbar={
+              selectedTicketKeys.length > 0
+                ? {
                   title: `Tickets (${pagination?.total_count || 0})`,
                   showFilter: true,
                   onDelete: selectedTicketKeys.length > 0 ? () => handleDeleteSelected(selectedTicketKeys) : undefined
                 }
-              : undefined
-          }
-          pagination={{
-            current: pagination?.current_page || 1,
-            pageSize: pageSize,
-            total: pagination?.total_count || 0,
-            showSizeChanger: true,
-            pageSizeOptions: [7, 14, 21, 28, 50, 100],
-            onChange: (page, size) => {
-              setCurrentPage(page);
-              setPageSize(size);
-              setSearchParams({
-                page: String(page),
-                size: String(size)
-              });
+                : undefined
             }
-          }}
-          size="md"
-        />
-      </div>
+            pagination={{
+              current: pagination?.current_page || 1,
+              pageSize: pageSize,
+              total: pagination?.total_count || 0,
+              showSizeChanger: true,
+              pageSizeOptions: [7, 14, 21, 28, 50, 100],
+              onChange: (page, size) => {
+                setCurrentPage(page);
+                setPageSize(size);
+                setSearchParams({
+                  page: String(page),
+                  size: String(size)
+                });
+              }
+            }}
+            size="md"
+          />
+        </div>
 
-      {/* Mobile list: UI-only rendering of cards, same data */}
-      <div className="block md:hidden space-y-3">
-        {isLoading ? (
-          <div className="text-center py-12">Loading...</div>
-        ) : tickets.length === 0 ? (
-          <></>
-        ) : (
-          // <div className="text-center py-12">
-          //   <Users className="mx-auto h-12 w-12 text-gray-400" />
-          //   <h3 className="mt-2 text-sm font-medium text-gray-900">No tickets found</h3>
-          //   <p className="mt-1 text-sm text-gray-500">
-          //     {search || statusFilter !== 'all'
-          //       ? 'Try adjusting your search or filter criteria.'
-          //       : 'Get started by adding your first ticket.'}
-          //   </p>
-          // </div>
-          <>
-            <div className="grid grid-cols-1 gap-3">
-              {tickets.map((ticket: any) => (
-                <MobileTicketCard key={ticket.id} ticket={ticket} />
-              ))}
-            </div>
+        {/* Mobile list: UI-only rendering of cards, same data */}
+        <div className="block md:hidden space-y-3">
+          {isLoading ? (
+            <div className="text-center py-12">Loading...</div>
+          ) : tickets.length === 0 ? (
+            <></>
+          ) : (
+            // <div className="text-center py-12">
+            //   <Users className="mx-auto h-12 w-12 text-gray-400" />
+            //   <h3 className="mt-2 text-sm font-medium text-gray-900">No tickets found</h3>
+            //   <p className="mt-1 text-sm text-gray-500">
+            //     {search || statusFilter !== 'all'
+            //       ? 'Try adjusting your search or filter criteria.'
+            //       : 'Get started by adding your first ticket.'}
+            //   </p>
+            // </div>
+            <>
+              <div className="grid grid-cols-1 gap-3">
+                {tickets.map((ticket: any) => (
+                  <MobileTicketCard key={ticket.id} ticket={ticket} />
+                ))}
+              </div>
 
-            <MobilePaginationControls />
-          </>
-        )}
-      </div>
+              <MobilePaginationControls />
+            </>
+          )}
+        </div>
 
-      <Popper
-        open={openPopover}
-        anchorEl={anchorEl}
-        sx={{
-          zIndex: 1500
-        }}
-        placement="top"
-        modifiers={[
-          {
-            name: 'offset',
-            options: {
-              offset: [0, 8]
-            }
-          }
-        ]}
-      >
-        <Box
-          onMouseEnter={() => {
-            hoverTimer.current = setTimeout(() => {
-              setOpenPopover(false);
-              setHoveredTicket(null);
-            }, 150);
-          }}
-          // onMouseEnter={() => {
-          //   if (hoverTimer.current) clearTimeout(hoverTimer.current);
-          // }}
-          onMouseLeave={() => {
-            hoverTimer.current = setTimeout(() => {
-              setOpenPopover(false);
-              setHoveredTicket(null);
-            }, 150);
-          }}
+        <Popper
+          open={openPopover}
+          anchorEl={anchorEl}
           sx={{
-            // maxWidth: 420,
-            // p: 2,
-            bgcolor: 'background.paper',
-            borderRadius: 2,
-            boxShadow: 6,
             zIndex: 1500
           }}
+          placement="top"
+          modifiers={[
+            {
+              name: 'offset',
+              options: {
+                offset: [0, 8]
+              }
+            }
+          ]}
         >
-          <TicketPreviewPopover ticket={hoveredTicket} />
-        </Box>
-      </Popper>
-      <TicketPrintTable
-        customerFilter={customerFilter}
-        showPrintModal={showPrintModal}
-        onClose={() => setShowPrintModal(false)}
-        dateRange={dateRange}
-        statusFilter={statusFilter}
-        agentFilter={
-          state?.assigned_agent_id
-            ? state.assigned_agent_id
-            : showOwn
-              ? // : showOwn && AgentData?.role_name?.toLowerCase() !== 'admin'
+          <Box
+            onMouseEnter={() => {
+              hoverTimer.current = setTimeout(() => {
+                setOpenPopover(false);
+                setHoveredTicket(null);
+              }, 150);
+            }}
+            // onMouseEnter={() => {
+            //   if (hoverTimer.current) clearTimeout(hoverTimer.current);
+            // }}
+            onMouseLeave={() => {
+              hoverTimer.current = setTimeout(() => {
+                setOpenPopover(false);
+                setHoveredTicket(null);
+              }, 150);
+            }}
+            sx={{
+              // maxWidth: 420,
+              // p: 2,
+              bgcolor: 'background.paper',
+              borderRadius: 2,
+              boxShadow: 6,
+              zIndex: 1500
+            }}
+          >
+            <TicketPreviewPopover ticket={hoveredTicket} />
+          </Box>
+        </Popper>
+        <TicketPrintTable
+          customerFilter={customerFilter}
+          showPrintModal={showPrintModal}
+          onClose={() => setShowPrintModal(false)}
+          dateRange={dateRange}
+          statusFilter={statusFilter}
+          agentFilter={
+            state?.assigned_agent_id
+              ? state.assigned_agent_id
+              : showOwn
+                ? // : showOwn && AgentData?.role_name?.toLowerCase() !== 'admin'
                 AgentData.id
-              : agentFilter
-                ? agentFilter
-                : undefined
-        }
-        isReOpened={isReOpened}
-      />
-      <ManageTickets open={open} setOpen={setOpen} selected={selected} setSelected={setSelected} />
-    </div>
-  );
+                : agentFilter
+                  ? agentFilter
+                  : undefined
+          }
+          isReOpened={isReOpened}
+        />
+        <ManageTickets open={open} setOpen={setOpen} selected={selected} setSelected={setSelected} />
+      </div>
+      );
 };
 
-export default TicketManagement;
+      export default TicketManagement;

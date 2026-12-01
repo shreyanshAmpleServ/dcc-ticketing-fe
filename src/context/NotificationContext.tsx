@@ -1,9 +1,11 @@
 // context/NotificationContext.tsx
 import axiosInstance from 'configs/axios';
 import { createContext, ReactNode, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
+import { io, Socket } from 'socket.io-client';
 import { useAuth } from './AuthContext';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 // Types
 interface Notification {
@@ -24,11 +26,11 @@ interface NotificationContextType {
   markAsRead: (id: number) => Promise<void>;
   fetchNotifications: () => Promise<void>;
   isPolling: boolean;
+  isLiveConnected: boolean;
 }
 
 interface NotificationProviderProps {
   children: ReactNode;
-  // userId: number | null | undefined;
 }
 
 interface NotificationResponse {
@@ -41,194 +43,41 @@ interface NotificationResponse {
   unreadCount?: number;
 }
 
-// API Configuration
-const API_BASE_URL = 'https://ticketing_app_api.dcctz.com/api/v1';
-// const API_BASE_URL = 'http://localhost:4000/api/v1';
-const POLLING_INTERVAL = 30000; // Poll every 10 seconds
+const RAW_API_URL =
+  axiosInstance.defaults.baseURL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  'https://ticketing_app_api.dcctz.com/api/v1/';
+const getSocketOrigin = (apiUrl: string): string => {
+  try {
+    return new URL(apiUrl).origin;
+  } catch {
+    return 'https://ticketing_app_api.dcctz.com';
+  }
+};
+const SOCKET_URL = getSocketOrigin(RAW_API_URL);
+const FALLBACK_POLL_INTERVAL = 15000;
+const CONNECTED_NOTIFICATION_POLL_INTERVAL = 30000;
 
-// Create context
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider = ({ children }: NotificationProviderProps) => {
   const { user } = useAuth();
   const userId = user?.id;
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isLogin = pathname.includes('/login');
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [isPolling, setIsPolling] = useState<boolean>(false);
-  const [lastNotificationId, setLastNotificationId] = useState<number>(0);
-
+  const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
+  const lastNotificationIdRef = useRef<number>(0);
   const pollingIntervalRef = useRef<any>(null);
+  const socketRef = useRef<Socket | null>(null);
+  const seenCreatedTicketIdsRef = useRef<Set<number>>(new Set());
   const isMountedRef = useRef<boolean>(true);
 
-  // Fetch notifications from API
-  const fetchNotifications = useCallback(async (): Promise<void> => {
-    if (!userId) return;
-
-    try {
-      const res = await axiosInstance.get(`${API_BASE_URL}/notifications/${userId}`);
-      // const res = await fetch(`${API_BASE_URL}/notifications/${userId}`, {
-      //   headers: {
-      //     'Content-Type': 'application/json'
-      //   },
-      //   credentials: 'include' // Include cookies if needed
-      // });
-
-      if (!res.data) {
-        throw new Error(`HTTP error! status: ${res.status}`);
-      }
-
-      const data: NotificationResponse = await res.data;
-
-      if (!isMountedRef.current) return;
-
-      // Handle different response formats
-      if (data.success && data.data) {
-        const newNotifications = data.data.notifications;
-        const newUnreadCount = data.data.unreadCount;
-
-        // Check for new notifications
-        if (newNotifications.length > 0) {
-          const latestId = newNotifications[0].id;
-
-          // If there are new notifications since last check
-          if (lastNotificationId > 0 && latestId > lastNotificationId) {
-            // Find notifications that are new
-            const newerNotifications = newNotifications.filter(n => n.id > lastNotificationId && !n.read);
-
-            // Show toast for each new notification
-            newerNotifications.forEach(notification => {
-              toast.success(notification.title, {
-                duration: 4000,
-                icon: getNotificationIcon(notification.type)
-              });
-            });
-          }
-
-          setLastNotificationId(latestId);
-        }
-
-        setNotifications(newNotifications);
-        setUnreadCount(newUnreadCount);
-      } else if (data.notifications && typeof data.unreadCount === 'number') {
-        const newNotifications = data.notifications;
-        const newUnreadCount = data.unreadCount;
-
-        if (newNotifications.length > 0) {
-          const latestId = newNotifications[0].id;
-
-          if (lastNotificationId > 0 && latestId > lastNotificationId) {
-            const newerNotifications = newNotifications.filter(n => n.id > lastNotificationId && !n.read);
-
-            newerNotifications.forEach(notification => {
-              toast.success(notification.title, {
-                duration: 4000,
-                icon: getNotificationIcon(notification.type)
-              });
-            });
-          }
-
-          setLastNotificationId(latestId);
-        }
-
-        setNotifications(newNotifications);
-        setUnreadCount(newUnreadCount);
-      }
-    } catch (error) {
-      console.error('❌ Error fetching notifications:', error);
-    }
-  }, [userId, lastNotificationId]);
-
-  // Start polling
-  const startPolling = useCallback(() => {
-    if (pollingIntervalRef.current) return;
-    if (isLogin) return;
-
-    setIsPolling(true);
-    fetchNotifications();
-
-    pollingIntervalRef.current = setInterval(() => {
-      fetchNotifications();
-    }, POLLING_INTERVAL);
-  }, [fetchNotifications]);
-
-  // Stop polling
-  const stopPolling = useCallback(() => {
-    if (pollingIntervalRef.current) {
-      clearInterval(pollingIntervalRef.current);
-      pollingIntervalRef.current = null;
-      setIsPolling(false);
-      // console.log('⏹️ Stopped notification polling');
-    }
-  }, []);
-
-  // Initialize polling when userId changes
-  useEffect(() => {
-    isMountedRef.current = true;
-
-    if (!userId) {
-      stopPolling();
-      return;
-    }
-
-    startPolling();
-
-    // Cleanup on unmount
-    return () => {
-      isMountedRef.current = false;
-      stopPolling();
-    };
-  }, [userId, startPolling, stopPolling]);
-
-  // Handle visibility change (pause polling when tab is hidden)
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        // console.log('📴 Tab hidden, stopping polling');
-        stopPolling();
-      } else {
-        // console.log('📱 Tab visible, resuming polling');
-        startPolling();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-    };
-  }, [startPolling, stopPolling]);
-
-  // Mark notification as read
-  const markAsRead = async (id: number): Promise<void> => {
-    try {
-      const res = await axiosInstance.put(`${API_BASE_URL}/notifications/${id}/read`);
-      // const res = await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
-      //   method: 'PUT',
-      //   headers: {
-      //     'Content-Type': 'application/json'
-      //   },
-      //   credentials: 'include'
-      // });
-
-      if (!res.data) {
-        throw new Error(`HTTP error! status: ${res.status}`);
-      }
-
-      // Update local state immediately
-      setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
-      setUnreadCount(prev => Math.max(0, prev - 1));
-
-      console.log('✅ Notification marked as read:', id);
-    } catch (error) {
-      console.error('❌ Error marking as read:', error);
-      toast.error('Failed to mark notification as read');
-    }
-  };
-
-  // Helper function to get icon based on notification type
   const getNotificationIcon = (type: string): string => {
     const icons: Record<string, string> = {
       new_ticket: '🎫',
@@ -242,15 +91,275 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
     return icons[type] || '🔔';
   };
 
-  const value: NotificationContextType = {
-    notifications,
-    unreadCount,
-    markAsRead,
-    fetchNotifications,
-    isPolling
+  const refreshTicketCaches = useCallback(
+    (ticketId?: number) => {
+      queryClient.invalidateQueries({ queryKey: ['ticket'] });
+      queryClient.invalidateQueries({ queryKey: ['tickets'] });
+      queryClient.invalidateQueries({ queryKey: ['ticket-list'] });
+      queryClient.invalidateQueries({ queryKey: ['ticket-search'] });
+      queryClient.invalidateQueries({ queryKey: ['tickets-details'] });
+      if (ticketId) {
+        queryClient.invalidateQueries({ queryKey: ['tickets-details', String(ticketId)] });
+      }
+      window.dispatchEvent(new CustomEvent('ticket:realtime', { detail: { ticketId } }));
+    },
+    [queryClient]
+  );
+
+  const fetchNotifications = useCallback(async (): Promise<void> => {
+    if (!userId) return;
+
+    try {
+      const res = await axiosInstance.get(`/notifications/${userId}`);
+      if (!res.data) {
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+
+      const data: NotificationResponse = await res.data;
+      if (!isMountedRef.current) return;
+
+        const newNotifications =
+          data.success && data.data ? data.data.notifications : data.notifications || [];
+        const newUnreadCount =
+          data.success && data.data
+            ? data.data.unreadCount
+            : typeof data.unreadCount === 'number'
+              ? data.unreadCount
+              : 0;
+
+          if (newNotifications.length > 0) {
+            const latestId = newNotifications[0].id;
+            const prevLatest = lastNotificationIdRef.current;
+
+                if (prevLatest > 0 && latestId > prevLatest) {
+                  const newerNotifications = newNotifications.filter(
+                    n =>
+                      n.id > prevLatest &&
+                      !n.read &&
+                      !(
+                        n.type === 'new_ticket' &&
+                        n.ticket_id &&
+                        seenCreatedTicketIdsRef.current.has(Number(n.ticket_id))
+                      )
+                  );
+                  newerNotifications.forEach(notification => {
+                    toast.success(notification.title, {
+                      duration: 4000,
+                      icon: getNotificationIcon(notification.type)
+                    });
+                });
+            }
+
+            lastNotificationIdRef.current = latestId;
+          }
+
+            setNotifications(newNotifications);
+            setUnreadCount(newUnreadCount);
+          } catch (error) {
+            console.error('❌ Error fetching notifications:', error);
+          }
+        }, [userId]);
+
+    // Real-time Socket.IO connection for instant ticket/reply updates without browser refresh
+    useEffect(() => {
+      if (!userId || isLogin) {
+        if (socketRef.current) {
+          socketRef.current.disconnect();
+          socketRef.current = null;
+        }
+        setIsLiveConnected(false);
+        return;
+      }
+
+    const socket = io(SOCKET_URL, {
+      transports: ['polling', 'websocket'],
+      withCredentials: true,
+      reconnection: true,
+      reconnectionDelay: 2000,
+      reconnectionDelayMax: 10000
+    });
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      setIsLiveConnected(true);
+      socket.emit('join', userId);
+    });
+
+    socket.on('disconnect', () => {
+      setIsLiveConnected(false);
+    });
+
+    socket.on('connect_error', () => {
+      setIsLiveConnected(false);
+    });
+
+    socket.on('ticket:created', (payload: any) => {
+      const ticketId = Number(payload?.id);
+      if (ticketId && !seenCreatedTicketIdsRef.current.has(ticketId)) {
+        if (seenCreatedTicketIdsRef.current.size > 200) {
+          seenCreatedTicketIdsRef.current.clear();
+        }
+        seenCreatedTicketIdsRef.current.add(ticketId);
+
+        toast.custom(
+          t => (
+            <div
+              className={`${t.visible ? 'animate-enter' : 'animate-leave'
+                } max-w-md w-full bg-white shadow-lg rounded-xl pointer-events-auto flex items-start gap-3 p-3.5 border border-blue-200 ring-1 ring-black/5`}
+            >
+              <div className="h-9 w-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 text-base">
+                🎫
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-blue-700">
+                  New Ticket #{payload.ticket_number || ticketId}
+                </p>
+                <p className="text-sm font-medium text-slate-900 truncate">
+                  {payload.subject || 'New Support Request'}
+                </p>
+                <p className="text-xs text-slate-500 truncate">
+                  {payload.customer_name || payload.customer_email || payload.source || 'Inbound Ticket'}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.dismiss(t.id);
+                    navigate(`/tickets/${ticketId}`);
+                  }}
+                  className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                >
+                  View
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toast.dismiss(t.id)}
+                  className="px-1.5 py-1 text-slate-400 hover:text-slate-600 text-xs font-semibold"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+          ),
+          { duration: 6000 }
+        );
+      }
+
+    refreshTicketCaches(ticketId || undefined);
+    fetchNotifications();
+  });
+
+    socket.on('ticket:updated', (payload: any) => {
+      refreshTicketCaches(payload?.id ? Number(payload.id) : undefined);
+      fetchNotifications();
+});
+
+socket.on('notification', (notif: Notification) => {
+  if (!notif?.id) return;
+  setNotifications(prev => (prev.some(n => n.id === notif.id) ? prev : [notif, ...prev]));
+  if (!notif.read) {
+    setUnreadCount(prev => prev + 1);
+  }
+  lastNotificationIdRef.current = Math.max(lastNotificationIdRef.current, notif.id);
+  toast.success(notif.title, {
+    duration: 4000,
+    icon: getNotificationIcon(notif.type)
+  });
+});
+
+return () => {
+  socket.disconnect();
+  socketRef.current = null;
+  setIsLiveConnected(false);
+};
+  }, [userId, isLogin, navigate, refreshTicketCaches, fetchNotifications]);
+
+const stopPolling = useCallback(() => {
+  if (pollingIntervalRef.current) {
+    clearInterval(pollingIntervalRef.current);
+    pollingIntervalRef.current = null;
+    setIsPolling(false);
+  }
+}, []);
+
+const startPolling = useCallback(() => {
+  stopPolling();
+  if (isLogin || !userId) return;
+
+  setIsPolling(true);
+  fetchNotifications();
+
+  const intervalMs = isLiveConnected
+    ? CONNECTED_NOTIFICATION_POLL_INTERVAL
+    : FALLBACK_POLL_INTERVAL;
+
+  pollingIntervalRef.current = setInterval(() => {
+    fetchNotifications();
+    // If socket is disconnected, silently sync ticket lists/dashboard as fallback
+    if (!isLiveConnected) {
+      refreshTicketCaches();
+    }
+  }, intervalMs);
+}, [fetchNotifications, isLiveConnected, isLogin, refreshTicketCaches, stopPolling, userId]);
+
+useEffect(() => {
+  isMountedRef.current = true;
+
+  if (!userId) {
+    stopPolling();
+    return;
+  }
+
+  startPolling();
+
+  return () => {
+    isMountedRef.current = false;
+    stopPolling();
+  };
+}, [userId, startPolling, stopPolling]);
+
+useEffect(() => {
+  const handleVisibilityChange = () => {
+    if (document.hidden) {
+      stopPolling();
+    } else {
+      startPolling();
+      refreshTicketCaches();
+    }
   };
 
-  return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  return () => {
+    document.removeEventListener('visibilitychange', handleVisibilityChange);
+  };
+  }, [startPolling, stopPolling, refreshTicketCaches]);
+
+const markAsRead = async (id: number): Promise<void> => {
+  try {
+    const res = await axiosInstance.put(`/notifications/${id}/read`);
+    if (!res.data) {
+      throw new Error(`HTTP error! status: ${res.status}`);
+    }
+
+    setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
+    setUnreadCount(prev => Math.max(0, prev - 1));
+  } catch (error) {
+    console.error('❌ Error marking as read:', error);
+    toast.error('Failed to mark notification as read');
+  }
+};
+
+const value: NotificationContextType = {
+  notifications,
+  unreadCount,
+  markAsRead,
+  fetchNotifications,
+    isPolling,
+  isLiveConnected
+};
+
+return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
 };
 
 export const useNotifications = (): NotificationContextType => {
