@@ -27,6 +27,10 @@ interface NotificationContextType {
   fetchNotifications: () => Promise<void>;
   isPolling: boolean;
   isLiveConnected: boolean;
+  unseenTicketIds: number[];
+  isNewTicket: (ticketId?: number | null) => boolean;
+  markTicketAsSeen: (ticketId?: number | null) => void;
+  syncKnownTickets: (tickets: Array<{ id?: number | null; created_at?: string | Date | null }>) => void;
 }
 
 interface NotificationProviderProps {
@@ -72,11 +76,139 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [isPolling, setIsPolling] = useState<boolean>(false);
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
+  const [unseenTicketIds, setUnseenTicketIds] = useState<number[]>([]);
+  const seenTicketIdsRef = useRef<Set<number>>(new Set());
+  const baselineTimeRef = useRef<number>(Date.now());
   const lastNotificationIdRef = useRef<number>(0);
   const pollingIntervalRef = useRef<any>(null);
   const socketRef = useRef<Socket | null>(null);
   const seenCreatedTicketIdsRef = useRef<Set<number>>(new Set());
   const isMountedRef = useRef<boolean>(true);
+
+  const storageKeys = userId
+    ? {
+        unseen: `unseen_ticket_ids_${userId}`,
+        seen: `seen_ticket_ids_${userId}`,
+        baseline: `ticket_seen_baseline_${userId}`
+      }
+    : null;
+
+  useEffect(() => {
+    if (!storageKeys) {
+      setUnseenTicketIds([]);
+      seenTicketIdsRef.current = new Set();
+      return;
+    }
+
+    try {
+      const savedUnseen = JSON.parse(localStorage.getItem(storageKeys.unseen) || '[]');
+      const savedSeen = JSON.parse(localStorage.getItem(storageKeys.seen) || '[]');
+      const savedBaseline = localStorage.getItem(storageKeys.baseline);
+
+      seenTicketIdsRef.current = new Set(
+        Array.isArray(savedSeen) ? savedSeen.map(Number).filter(Boolean) : []
+      );
+      setUnseenTicketIds(
+        Array.isArray(savedUnseen)
+          ? savedUnseen
+              .map(Number)
+              .filter(id => Boolean(id) && !seenTicketIdsRef.current.has(id))
+          : []
+      );
+
+      if (savedBaseline && !Number.isNaN(Number(savedBaseline))) {
+        baselineTimeRef.current = Number(savedBaseline);
+      } else {
+        const nowTs = Date.now();
+        baselineTimeRef.current = nowTs;
+        localStorage.setItem(storageKeys.baseline, String(nowTs));
+      }
+    } catch {
+      seenTicketIdsRef.current = new Set();
+      setUnseenTicketIds([]);
+    }
+  }, [userId]);
+
+  const persistUnseen = useCallback(
+    (ids: number[]) => {
+      if (!storageKeys) return;
+      try {
+        localStorage.setItem(storageKeys.unseen, JSON.stringify(ids.slice(-200)));
+      } catch {
+        // Ignore storage quota errors
+      }
+    },
+    [storageKeys]
+  );
+
+  const addUnseenTicketId = useCallback(
+    (ticketId?: number | null) => {
+      const id = Number(ticketId);
+      if (!id || seenTicketIdsRef.current.has(id)) return;
+      setUnseenTicketIds(prev => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        persistUnseen(next);
+        return next;
+      });
+    },
+    [persistUnseen]
+  );
+
+  const markTicketAsSeen = useCallback(
+    (ticketId?: number | null) => {
+      const id = Number(ticketId);
+      if (!id) return;
+      seenTicketIdsRef.current.add(id);
+      if (storageKeys) {
+        try {
+          const seenArr = Array.from(seenTicketIdsRef.current).slice(-500);
+          localStorage.setItem(storageKeys.seen, JSON.stringify(seenArr));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      setUnseenTicketIds(prev => {
+        if (!prev.includes(id)) return prev;
+        const next = prev.filter(item => item !== id);
+        persistUnseen(next);
+        return next;
+      });
+    },
+    [persistUnseen, storageKeys]
+  );
+
+  const isNewTicket = useCallback(
+    (ticketId?: number | null) => {
+      const id = Number(ticketId);
+      if (!id) return false;
+      return unseenTicketIds.includes(id) && !seenTicketIdsRef.current.has(id);
+    },
+    [unseenTicketIds]
+  );
+
+  const syncKnownTickets = useCallback(
+    (tickets: Array<{ id?: number | null; created_at?: string | Date | null }>) => {
+      if (!Array.isArray(tickets) || tickets.length === 0) return;
+      const toAdd: number[] = [];
+      tickets.forEach(ticket => {
+        const id = Number(ticket?.id);
+        if (!id || seenTicketIdsRef.current.has(id)) return;
+        const createdMs = ticket?.created_at ? new Date(ticket.created_at).getTime() : 0;
+        if (createdMs && createdMs > baselineTimeRef.current) {
+          toAdd.push(id);
+        }
+      });
+      if (toAdd.length === 0) return;
+      setUnseenTicketIds(prev => {
+        const merged = Array.from(new Set([...prev, ...toAdd]));
+        if (merged.length === prev.length) return prev;
+        persistUnseen(merged);
+        return merged;
+      });
+    },
+    [persistUnseen]
+  );
 
   const getNotificationIcon = (type: string): string => {
     const icons: Record<string, string> = {
@@ -195,6 +327,9 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
 
     socket.on('ticket:created', (payload: any) => {
       const ticketId = Number(payload?.id);
+      if (ticketId) {
+        addUnseenTicketId(ticketId);
+      }
       if (ticketId && !seenCreatedTicketIdsRef.current.has(ticketId)) {
         if (seenCreatedTicketIdsRef.current.size > 200) {
           seenCreatedTicketIdsRef.current.clear();
@@ -273,7 +408,7 @@ return () => {
   socketRef.current = null;
   setIsLiveConnected(false);
 };
-  }, [userId, isLogin, navigate, refreshTicketCaches, fetchNotifications]);
+  }, [userId, isLogin, navigate, refreshTicketCaches, fetchNotifications, addUnseenTicketId]);
 
 const stopPolling = useCallback(() => {
   if (pollingIntervalRef.current) {
@@ -355,8 +490,12 @@ const value: NotificationContextType = {
   unreadCount,
   markAsRead,
   fetchNotifications,
-    isPolling,
-  isLiveConnected
+  isPolling,
+  isLiveConnected,
+  unseenTicketIds,
+  isNewTicket,
+  markTicketAsSeen,
+  syncKnownTickets
 };
 
 return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;

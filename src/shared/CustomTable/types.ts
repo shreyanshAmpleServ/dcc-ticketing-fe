@@ -52,6 +52,8 @@ export interface TableRowProps {
   onClick?: (event: React.MouseEvent) => void;
   onDoubleClick?: (event: React.MouseEvent) => void;
   onContextMenu?: (event: React.MouseEvent) => void;
+  className?: string;
+  style?: React.CSSProperties;
 }
 
 export interface TableExpandable<T = any> {

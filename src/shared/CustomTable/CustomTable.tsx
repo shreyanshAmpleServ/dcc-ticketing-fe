@@ -144,20 +144,22 @@ const CustomTable = <T extends Record<string, any> = any>({
       return (
         <tr
           key={recordKey}
+          className={rowProps.className}
           onClick={handleRowClick(row, index)}
           onDoubleClick={rowProps.onDoubleClick}
           onContextMenu={rowProps.onContextMenu}
           role={rowSelection ? 'checkbox' : undefined}
           aria-checked={rowSelection ? isItemSelected : undefined}
           tabIndex={-1}
-          style={
-            isItemSelected
+          style={{
+            ...(rowProps.style || {}),
+            ...(isItemSelected
               ? ({
                   '--TableCell-dataBackground': 'var(--TableCell-selectedBackground)',
                   '--TableCell-headBackground': 'var(--TableCell-selectedBackground)'
                 } as React.CSSProperties)
-              : {}
-          }
+              : {})
+          }}
         >
           {rowSelection && (
             <td style={{ width: '40px', textAlign: 'center', padding: '12px 16px' }}>

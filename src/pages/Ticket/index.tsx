@@ -33,7 +33,7 @@ import { isAdminUser } from 'utils/isAdminUser';
 const TicketManagement = () => {
   const { state }: any = useLocation();
   const { user: authUser } = useAuth();
-  const { isLiveConnected } = useNotifications();
+  const { isLiveConnected, isNewTicket, markTicketAsSeen, syncKnownTickets } = useNotifications();
   const isAdmin = isAdminUser(authUser);
   // const [hoveredTicket, setHoveredTicket] = useState<Ticket | null>(null);
   // const [popupPosition, setPopupPosition] = useState({ x: 0, y: 0 });
@@ -142,6 +142,12 @@ const TicketManagement = () => {
   const tickets = ticketsData?.data || [];
   const pagination = ticketsData?.pagination;
 
+  useEffect(() => {
+    if (tickets.length > 0) {
+      syncKnownTickets(tickets);
+    }
+  }, [tickets, syncKnownTickets]);
+
   const { mutate: deleteTicket } = useMutation({
     mutationFn: deleteTicketFn,
     onSuccess: response => {
@@ -211,23 +217,35 @@ const TicketManagement = () => {
       title: 'TICKET NO',
       dataIndex: 'ticket_number',
       sortable: true,
-      render: (ticket_number: string, record: Ticket) => (
-        <div
-          className="h-full w-full py-1" // Added slight vertical padding to make hit area stable
-        >
-          <Link className="hover:text-red-600 underline hover:cursor-pointer" to={`/tickets/${record.id}`}>
-            <Typography
-              onMouseEnter={e => handleHoverShow(e, record)}
-              onMouseLeave={handleHoverHide}
-              className="!w-fit hover:text-red-600 underline hover:cursor-pointer"
-              level="body-sm"
-              fontWeight="md"
+      render: (ticket_number: string, record: Ticket) => {
+        const isUnseen = isNewTicket(record.id);
+        return (
+          <div
+            className="h-full w-full py-1" // Added slight vertical padding to make hit area stable
+          >
+            <Link
+              className="inline-flex items-center gap-1.5 hover:text-red-600 underline hover:cursor-pointer"
+              to={`/tickets/${record.id}`}
+              onClick={() => markTicketAsSeen(record.id)}
             >
-              {ticket_number}
-            </Typography>
-          </Link>
-        </div>
-      )
+              <Typography
+                onMouseEnter={e => handleHoverShow(e, record)}
+                onMouseLeave={handleHoverHide}
+                className="!w-fit hover:text-red-600 underline hover:cursor-pointer"
+                level="body-sm"
+                fontWeight={isUnseen ? 'lg' : 'md'}
+              >
+                {ticket_number}
+              </Typography>
+              {isUnseen && (
+                <span className="no-underline inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+                  NEW
+                </span>
+              )}
+            </Link>
+          </div>
+        );
+      }
     },
     {
       key: 'subject',
@@ -244,6 +262,7 @@ const TicketManagement = () => {
           <Link
             className="hover:text-red-700 overflow-hidden h-full    underline hover:cursor-pointer"
             to={`/tickets/${record.id}`}
+            onClick={() => markTicketAsSeen(record.id)}
           >
             <Typography
               onMouseEnter={e => handleHoverShow(e, record)}
@@ -388,15 +407,26 @@ const TicketManagement = () => {
 
   // Mobile card view (uses same `tickets` array, no data changes)
   const MobileTicketCard: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
+    const isUnseen = isNewTicket(ticket.id);
     return (
       <div
-        className="bg-white border border-gray-100 rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow cursor-pointer"
-        onClick={() => navigate(`/tickets/${ticket.id}`)}
+        className={`border rounded-lg p-4 shadow-sm hover:shadow-md transition-colors cursor-pointer ${
+          isUnseen ? 'bg-blue-50 border-blue-200' : 'bg-white border-gray-100'
+        }`}
+        onClick={() => {
+          markTicketAsSeen(ticket.id);
+          navigate(`/tickets/${ticket.id}`);
+        }}
       >
         <div className="flex justify-between items-start gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-xs text-gray-500">#{ticket.ticket_number}</span>
+              {isUnseen && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+                  NEW
+                </span>
+              )}
               <span className={`ml-1 px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(ticket.status)}`}>
                 {ticket.status}
               </span>
@@ -988,6 +1018,17 @@ const TicketManagement = () => {
             dataSource={tickets}
             rowKey="id"
             loading={isLoading}
+            onRow={(record: Ticket) =>
+              isNewTicket(record.id)
+                ? {
+                    style: {
+                      '--TableCell-dataBackground': '#eff6ff',
+                      '--TableCell-headBackground': '#eff6ff',
+                      backgroundColor: '#eff6ff'
+                    } as React.CSSProperties
+                  }
+                : {}
+            }
             rowSelection={
               isAdmin
                 ? {

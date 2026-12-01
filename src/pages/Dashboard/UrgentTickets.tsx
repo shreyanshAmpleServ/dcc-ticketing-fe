@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { Ticket as TicketType } from 'types';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { ticketsListFn } from '../../services/Ticket';
 import Loader from '../../components/Loader';
+import { useNotifications } from 'context/NotificationContext';
 
 interface UrgentTicketCardProps {
   limit?: number;
@@ -12,6 +14,8 @@ interface UrgentTicketCardProps {
 
 const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProps) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const navigate = useNavigate();
+  const { isNewTicket, markTicketAsSeen, syncKnownTickets } = useNotifications();
 
   // Fetch tickets
   const { data: ticketsData, isLoading } = useQuery({
@@ -31,6 +35,12 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
   const tickets: TicketType[] = ticketsData?.data || [];
   const displayedTickets = tickets.slice(0, limit);
 
+  useEffect(() => {
+    if (tickets.length > 0) {
+      syncKnownTickets(tickets);
+    }
+  }, [tickets, syncKnownTickets]);
+
   const getStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
       case 'open':
@@ -45,21 +55,37 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
   };
 
   const renderTickets = (ticketsToRender: TicketType[]) => {
-    return ticketsToRender.map(ticket => (
-      <div
-        key={ticket.id}
-        className="p-4 border rounded-lg bg-red-50 hover:bg-red-100 transition-colors cursor-pointer"
-      >
-        <p className="text-sm font-semibold text-gray-900">{ticket.ticket_number}</p>
-        <p className="text-sm text-gray-600 truncate">{ticket.subject}</p>
-        <div className="mt-2 flex items-center justify-between text-xs">
-          <span className={`px-2 py-0.5 rounded-full font-medium ${getStatusColor(ticket.status)}`}>
-            {ticket.status}
-          </span>
-          {ticket.sla_status && <span className="text-red-600 font-medium">SLA: {ticket.sla_status}</span>}
+    return ticketsToRender.map(ticket => {
+      const isUnseen = isNewTicket(ticket.id);
+      return (
+        <div
+          key={ticket.id}
+          onClick={() => {
+            markTicketAsSeen(ticket.id);
+            navigate(`/tickets/${ticket.id}`);
+          }}
+          className={`p-4 border rounded-lg transition-colors cursor-pointer ${
+            isUnseen ? 'bg-blue-50 border-blue-200 hover:bg-blue-100' : 'bg-red-50 hover:bg-red-100'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <p className="text-sm font-semibold text-gray-900">{ticket.ticket_number}</p>
+            {isUnseen && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+                NEW
+              </span>
+            )}
+          </div>
+          <p className="text-sm text-gray-600 truncate">{ticket.subject}</p>
+          <div className="mt-2 flex items-center justify-between text-xs">
+            <span className={`px-2 py-0.5 rounded-full font-medium ${getStatusColor(ticket.status)}`}>
+              {ticket.status}
+            </span>
+            {ticket.sla_status && <span className="text-red-600 font-medium">SLA: {ticket.sla_status}</span>}
+          </div>
         </div>
-      </div>
-    ));
+      );
+    });
   };
 
   return (

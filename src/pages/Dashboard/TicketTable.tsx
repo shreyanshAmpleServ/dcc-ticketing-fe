@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { Ticket as TicketType } from 'types';
 import Loader from '../../components/Loader';
 import { ticketsListFn } from '../../services/Ticket';
+import { useNotifications } from 'context/NotificationContext';
 
 interface TicketTableProps {
   tickets?: TicketType[];
@@ -16,6 +17,7 @@ const statuses = ['Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Br
 
 const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps) => {
   const navigate = useNavigate();
+  const { isNewTicket, markTicketAsSeen, syncKnownTickets } = useNotifications();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -50,6 +52,12 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
 
   // Merge all page results
   const displayedTickets: TicketType[] = tickets || data?.pages.flatMap(page => page.data) || [];
+
+  useEffect(() => {
+    if (displayedTickets.length > 0) {
+      syncKnownTickets(displayedTickets);
+    }
+  }, [displayedTickets, syncKnownTickets]);
 
   const loadingState = loading ?? isLoading;
 
@@ -154,13 +162,29 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
             </div>
           ) : displayedTickets.length > 0 ? (
             <>
-              {displayedTickets.map((row: TicketType) => (
-                <div
-                  key={row.id}
-                  onClick={() => navigate(`/tickets/${row?.id}`)}
-                  className="flex border-b hover:bg-green-50 hover:cursor-pointer gap-2 border-gray-100 px-2 py-2 text-xs"
-                >
-                  <div className="flex-[1.3] underline hover:text-red-600">{row.ticket_number}</div>
+              {displayedTickets.map((row: TicketType) => {
+                const isUnseen = isNewTicket(row.id);
+                return (
+                  <div
+                    key={row.id}
+                    onClick={() => {
+                      markTicketAsSeen(row.id);
+                      navigate(`/tickets/${row?.id}`);
+                    }}
+                    className={`flex border-b hover:cursor-pointer gap-2 border-gray-100 px-2 py-2 text-xs transition-colors ${
+                      isUnseen ? 'bg-blue-50 hover:bg-blue-100/70' : 'hover:bg-green-50'
+                    }`}
+                  >
+                    <div className="flex-[1.3] flex items-center gap-1.5">
+                      <span className={`underline hover:text-red-600 ${isUnseen ? 'font-semibold text-blue-800' : ''}`}>
+                        {row.ticket_number}
+                      </span>
+                      {isUnseen && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+                          NEW
+                        </span>
+                      )}
+                    </div>
 
                   <div className="flex-[2] break-words overflow-hidden">{row.subject}</div>
 
@@ -186,7 +210,8 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
                     </span>
                   </div>
                 </div>
-              ))}
+                );
+              })}
 
               {/* Bottom Loader */}
               <div className="flex justify-center items-center py-3 text-xs text-gray-500">

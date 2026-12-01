@@ -52,6 +52,7 @@ import 'react-quill/dist/quill.bubble.css';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { useLayout } from 'context/LayoutSideBarContext';
+import { useNotifications } from 'context/NotificationContext';
 import { categoriesFn } from 'services/Category';
 import { slaFn } from 'services/SLAConfiguration';
 import {
@@ -203,6 +204,13 @@ export default function TicketDetail() {
   const [liveWorkSeconds, setLiveWorkSeconds] = useState(0);
 
   const client = useQueryClient();
+  const { markTicketAsSeen } = useNotifications();
+
+  useEffect(() => {
+    if (id) {
+      markTicketAsSeen(Number(id));
+    }
+  }, [id, markTicketAsSeen]);
 
   const { data: slaData } = useQuery({ queryKey: ['sla-configs'], queryFn: slaFn });
 
