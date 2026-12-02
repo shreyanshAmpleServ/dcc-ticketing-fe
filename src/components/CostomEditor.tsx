@@ -15,6 +15,7 @@ interface CustomEditorProps {
   mentionData?: any;
   placeholder?: string;
   onSubmitShortcut?: () => void;
+  expanded?: boolean;
 }
 
 export default function CustomEditor({
@@ -23,7 +24,8 @@ export default function CustomEditor({
   searchUsers,
   isInternal,
   placeholder,
-  onSubmitShortcut
+  onSubmitShortcut,
+  expanded = false
 }: CustomEditorProps) {
   const isSettingContent = useRef(false);
   const searchUsersRef = useRef(searchUsers);
@@ -56,8 +58,9 @@ export default function CustomEditor({
     ],
     editorProps: {
       attributes: {
-        class:
-          'min-h-[150px] max-h-[340px] overflow-y-auto px-3.5 py-3 outline-none focus:outline-none prose prose-sm max-w-none text-slate-800 leading-relaxed'
+        class: `${
+          expanded ? 'min-h-[200px] max-h-[380px]' : 'min-h-[68px] max-h-[150px]'
+        } overflow-y-auto px-3 py-2 outline-none focus:outline-none prose prose-sm max-w-none text-xs sm:text-sm text-slate-800 leading-relaxed transition-all`
       },
       handleKeyDown(_, event) {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -108,6 +111,20 @@ export default function CustomEditor({
       onChange(html, mentions);
     }
   });
+
+  // Update editor height when expanded state toggles
+  useEffect(() => {
+    if (!editor) return;
+    editor.setOptions({
+      editorProps: {
+        attributes: {
+          class: `${
+            expanded ? 'min-h-[200px] max-h-[380px]' : 'min-h-[68px] max-h-[150px]'
+          } overflow-y-auto px-3 py-2 outline-none focus:outline-none prose prose-sm max-w-none text-xs sm:text-sm text-slate-800 leading-relaxed transition-all`
+        }
+      }
+    });
+  }, [editor, expanded]);
 
   // Sync ONLY when value changes externally (e.g. cleared after sending)
   useEffect(() => {

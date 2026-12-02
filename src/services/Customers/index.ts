@@ -45,6 +45,14 @@ export const customerOptionsFn = async (params: { page?: number; limit?: number;
   }
 };
 
+export const customerTicketsFn = async (
+  customerId: number,
+  params?: { status?: string; page?: number; limit?: number }
+) => {
+  const response = await axiosInstance.get(`/customers/${customerId}/tickets`, { params });
+  return response.data;
+};
+
 /**
  * Create customer
  * @param {Customer} body - customer data

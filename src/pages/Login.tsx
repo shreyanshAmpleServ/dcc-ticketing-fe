@@ -1,32 +1,53 @@
-import { useMutation } from '@tanstack/react-query';
 import { useFormik } from 'formik';
 import { Lock, Mail, Ticket } from 'lucide-react';
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { loginFn } from 'services/authentication';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from 'context/AuthContext';
 import CustomInput from 'shared/CustomInput';
 
-const Login: React.FC = () => {
-  const navigate = useNavigate();
+const REMEMBERED_EMAIL_KEY = 'remembered_login_email';
 
-  const { mutateAsync: login, isPending } = useMutation({
-    mutationFn: loginFn,
-    onSuccess: response => {
-      navigate('/dashboard');
-      localStorage.setItem('auth_token', response.token);
-      localStorage.setItem('user', JSON.stringify(response.user));
-    }
-  });
-  const initialValues = {
-    email: '',
-    password: ''
-  };
+const Login: React.FC = () => {
+  const { login, isLoading } = useAuth();
+  const savedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY) || '';
+  const [rememberMe, setRememberMe] = useState<boolean>(Boolean(savedEmail));
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const formik = useFormik({
-    initialValues,
+    initialValues: {
+      email: savedEmail,
+      password: ''
+    },
+    validate: values => {
+      const errors: Record<string, string> = {};
+      const email = values.email.trim();
+      if (!email) {
+        errors.email = 'Email is required';
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errors.email = 'Enter a valid email address';
+      }
+      if (!values.password) {
+        errors.password = 'Password is required';
+      }
+      return errors;
+    },
     onSubmit: async values => {
-      await login({ email: values.email, password: values.password });
+      const trimmedEmail = values.email.trim();
+      setIsSubmitting(true);
+      try {
+        if (rememberMe) {
+          localStorage.setItem(REMEMBERED_EMAIL_KEY, trimmedEmail);
+        } else {
+          localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+        }
+        await login({ email: trimmedEmail, password: values.password });
+      } finally {
+        setIsSubmitting(false);
+      }
     }
   });
+
+  const isPending = isSubmitting || isLoading;
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
@@ -67,6 +88,8 @@ const Login: React.FC = () => {
                   id="remember-me"
                   name="remember-me"
                   type="checkbox"
+                  checked={rememberMe}
+                  onChange={e => setRememberMe(e.target.checked)}
                   className="h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
                   disabled={isPending}
                 />

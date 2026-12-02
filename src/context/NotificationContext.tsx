@@ -1,6 +1,6 @@
 // context/NotificationContext.tsx
 import axiosInstance from 'configs/axios';
-import { createContext, ReactNode, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { io, Socket } from 'socket.io-client';
@@ -84,14 +84,20 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   const socketRef = useRef<Socket | null>(null);
   const seenCreatedTicketIdsRef = useRef<Set<number>>(new Set());
   const isMountedRef = useRef<boolean>(true);
+  const isLiveConnectedRef = useRef<boolean>(false);
+  const isFetchingNotificationsRef = useRef<boolean>(false);
 
-  const storageKeys = userId
-    ? {
-        unseen: `unseen_ticket_ids_${userId}`,
-        seen: `seen_ticket_ids_${userId}`,
-        baseline: `ticket_seen_baseline_${userId}`
-      }
-    : null;
+  const storageKeys = useMemo(
+    () =>
+      userId
+        ? {
+            unseen: `unseen_ticket_ids_${userId}`,
+            seen: `seen_ticket_ids_${userId}`,
+            baseline: `ticket_seen_baseline_${userId}`
+          }
+        : null,
+    [userId]
+  );
 
   useEffect(() => {
     if (!storageKeys) {
@@ -239,7 +245,8 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   );
 
   const fetchNotifications = useCallback(async (): Promise<void> => {
-    if (!userId) return;
+    if (!userId || isFetchingNotificationsRef.current) return;
+    isFetchingNotificationsRef.current = true;
 
     try {
       const res = await axiosInstance.get(`/notifications/${userId}`);
@@ -289,8 +296,19 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
             setUnreadCount(newUnreadCount);
           } catch (error) {
             console.error('❌ Error fetching notifications:', error);
+          } finally {
+            isFetchingNotificationsRef.current = false;
           }
         }, [userId]);
+
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const refreshTicketCachesRef = useRef(refreshTicketCaches);
+  refreshTicketCachesRef.current = refreshTicketCaches;
+  const fetchNotificationsRef = useRef(fetchNotifications);
+  fetchNotificationsRef.current = fetchNotifications;
+  const addUnseenTicketIdRef = useRef(addUnseenTicketId);
+  addUnseenTicketIdRef.current = addUnseenTicketId;
 
     // Real-time Socket.IO connection for instant ticket/reply updates without browser refresh
     useEffect(() => {
@@ -313,22 +331,25 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
     socketRef.current = socket;
 
     socket.on('connect', () => {
+      isLiveConnectedRef.current = true;
       setIsLiveConnected(true);
       socket.emit('join', userId);
     });
 
     socket.on('disconnect', () => {
+      isLiveConnectedRef.current = false;
       setIsLiveConnected(false);
     });
 
     socket.on('connect_error', () => {
+      isLiveConnectedRef.current = false;
       setIsLiveConnected(false);
     });
 
     socket.on('ticket:created', (payload: any) => {
       const ticketId = Number(payload?.id);
       if (ticketId) {
-        addUnseenTicketId(ticketId);
+        addUnseenTicketIdRef.current(ticketId);
       }
       if (ticketId && !seenCreatedTicketIdsRef.current.has(ticketId)) {
         if (seenCreatedTicketIdsRef.current.size > 200) {
@@ -361,7 +382,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                   type="button"
                   onClick={() => {
                     toast.dismiss(t.id);
-                    navigate(`/tickets/${ticketId}`);
+                    navigateRef.current(`/tickets/${ticketId}`);
                   }}
                   className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
                 >
@@ -381,13 +402,13 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         );
       }
 
-    refreshTicketCaches(ticketId || undefined);
-    fetchNotifications();
+    refreshTicketCachesRef.current(ticketId || undefined);
+    fetchNotificationsRef.current();
   });
 
     socket.on('ticket:updated', (payload: any) => {
-      refreshTicketCaches(payload?.id ? Number(payload.id) : undefined);
-      fetchNotifications();
+      refreshTicketCachesRef.current(payload?.id ? Number(payload.id) : undefined);
+      fetchNotificationsRef.current();
 });
 
 socket.on('notification', (notif: Notification) => {
@@ -406,9 +427,10 @@ socket.on('notification', (notif: Notification) => {
 return () => {
   socket.disconnect();
   socketRef.current = null;
+  isLiveConnectedRef.current = false;
   setIsLiveConnected(false);
 };
-  }, [userId, isLogin, navigate, refreshTicketCaches, fetchNotifications, addUnseenTicketId]);
+  }, [userId, isLogin]);
 
 const stopPolling = useCallback(() => {
   if (pollingIntervalRef.current) {
@@ -423,20 +445,16 @@ const startPolling = useCallback(() => {
   if (isLogin || !userId) return;
 
   setIsPolling(true);
-  fetchNotifications();
-
-  const intervalMs = isLiveConnected
-    ? CONNECTED_NOTIFICATION_POLL_INTERVAL
-    : FALLBACK_POLL_INTERVAL;
+  fetchNotificationsRef.current();
 
   pollingIntervalRef.current = setInterval(() => {
-    fetchNotifications();
+    fetchNotificationsRef.current();
     // If socket is disconnected, silently sync ticket lists/dashboard as fallback
-    if (!isLiveConnected) {
-      refreshTicketCaches();
+    if (!isLiveConnectedRef.current) {
+      refreshTicketCachesRef.current();
     }
-  }, intervalMs);
-}, [fetchNotifications, isLiveConnected, isLogin, refreshTicketCaches, stopPolling, userId]);
+  }, isLiveConnectedRef.current ? CONNECTED_NOTIFICATION_POLL_INTERVAL : FALLBACK_POLL_INTERVAL);
+}, [isLogin, stopPolling, userId]);
 
 useEffect(() => {
   isMountedRef.current = true;

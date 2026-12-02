@@ -2,7 +2,7 @@ import EscalationManager from 'components/EscalationManager';
 import ProtectedRoute from 'components/ProtectedRoute';
 import PublicRoute from 'components/PublicRoute';
 // import SharedTicketViews from 'components/SharedTicketViews';
-import { AuthProvider } from 'context/AuthContext';
+import { AuthProvider, useAuth } from 'context/AuthContext';
 import Analytics from 'pages/Analytics';
 import CustomerManagement from 'pages/Customers';
 // import Dashboard from 'pages/Dashboard';
@@ -30,7 +30,7 @@ import RolesManagement from 'pages/Roles';
 import SLAConfigurations from 'pages/SLAConfiguration';
 import SystemSettingsManagement from 'pages/SystemSetting';
 import { ReactElement } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 // import AgentsManagement from 'pages/Agents';
 
 interface RouteType {
@@ -227,10 +227,27 @@ const routes: RouteType[] = [
   }
 ];
 
+const RootRedirect = () => {
+  const { isAuthenticated, isLoading } = useAuth();
+  const hasToken = !!localStorage.getItem('auth_token');
+
+  if (isLoading && hasToken) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
+      </div>
+    );
+  }
+
+  return <Navigate to={isAuthenticated ? '/dashboard' : '/login'} replace />;
+};
+
 const Routers = () => {
   return (
     <AuthProvider>
       <Routes>
+        <Route path="/" element={<RootRedirect />} />
+
         {/* Public Routes */}
         <Route
           path="/login"
@@ -296,14 +313,7 @@ const Routers = () => {
           ))}
         </Route>
         {/* Catch all route */}
-        {/* <Route
-          path="*"
-          element={
-            <ProtectedRoute>
-              <Navigate to="/dashboard" replace />
-            </ProtectedRoute>
-          }
-        /> */}
+        <Route path="*" element={<RootRedirect />} />
       </Routes>
     </AuthProvider>
   );

@@ -40,6 +40,9 @@ export const createUserFn = async (body: User) => {
   reqBody.append('is_active', body.is_active ? 'true' : 'false');
   reqBody.append('avatar', body.avatar || '');
   reqBody.append('phone', body.phone || '');
+  if (body.signature !== undefined) {
+    reqBody.append('signature', body.signature || '');
+  }
   try {
     const response = await withToast(() => axiosInstance.post('/users', reqBody));
     return response.data;
@@ -67,6 +70,9 @@ export const updateUserFn = async (body: Partial<User>) => {
   reqBody.append('manager_id', body?.manager_id !== undefined ? String(body.manager_id) : '');
   reqBody.append('is_active', body.is_active ? 'true' : 'false');
   reqBody.append('phone', body.phone || '');
+  if (body.signature !== undefined) {
+    reqBody.append('signature', body.signature || '');
+  }
   console.log('Req Body : ', reqBody.get('avatar'));
   try {
     const response = await withToast(() => axiosInstance.put(`/users/${body.id}`, reqBody));

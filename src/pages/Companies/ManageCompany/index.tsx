@@ -22,6 +22,7 @@ const ManageCompany: React.FC<{
       contact_email: selected?.contact_email || '',
       contact_phone: selected?.contact_phone || '',
       address: selected?.address || '',
+      signature: selected?.signature || '',
       is_active: selected?.is_active?.toString() || 'true',
       created_at: selected?.created_at || new Date().toISOString().split('T')[0]
     },
@@ -139,9 +140,24 @@ const ManageCompany: React.FC<{
               value={formik.values.address}
               onChange={formik.handleChange}
               className="border rounded-md px-3 py-2 w-full"
-              rows={3}
+              rows={2}
               placeholder="Enter Address"
             />
+          </div>
+
+          <div>
+            <label className="text-sm font-medium">Company Email Signature</label>
+            <textarea
+              name="signature"
+              value={formik.values.signature}
+              onChange={formik.handleChange}
+              className="border rounded-md px-3 py-2 w-full text-sm"
+              rows={3}
+              placeholder="Regards,\nDoubleclick Support Team\nsupport@doubleclick.co.tz"
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Sent automatically in customer auto-reply and satisfaction feedback emails.
+            </p>
           </div>
 
           <div>

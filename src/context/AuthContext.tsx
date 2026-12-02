@@ -52,8 +52,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     mutationFn: loginFn,
     onSuccess: data => {
       localStorage.setItem('auth_token', data.token);
-      queryClient.setQueryData(authKeys.user(), data.user);
-      navigate('/dashboard');
+      localStorage.setItem('user', JSON.stringify(data.user));
+      queryClient.setQueryData(authKeys.user(), { user: data.user });
+      navigate('/dashboard', { replace: true });
     },
     onError: error => {
       console.error('Login failed:', error);
@@ -65,13 +66,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     mutationFn: logoutFn,
     onSuccess: () => {
       localStorage.removeItem('auth_token');
+      localStorage.removeItem('user');
       queryClient.clear();
-      navigate('/login');
+      navigate('/login', { replace: true });
     },
     onError: error => {
       localStorage.removeItem('auth_token');
+      localStorage.removeItem('user');
       queryClient.clear();
-      navigate('/login');
+      navigate('/login', { replace: true });
       console.error('Logout error:', error);
     }
   });

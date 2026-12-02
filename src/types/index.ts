@@ -70,6 +70,7 @@ export interface User {
   department_id: string;
   phone: string;
   avatar: any;
+  signature?: string;
   is_active: boolean;
   last_login_at: string;
   created_at: string;

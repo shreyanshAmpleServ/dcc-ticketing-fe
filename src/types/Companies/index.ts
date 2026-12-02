@@ -5,6 +5,7 @@ export interface Company {
   contact_email?: string | null;
   contact_phone?: string | null;
   address?: string | null;
+  signature?: string | null;
   is_active?: boolean;
   created_at?: string;
   updated_at?: string;

@@ -26,8 +26,18 @@ const ForgotPassword: React.FC = () => {
 
   const formik = useFormik({
     initialValues: { email: '' },
+    validate: values => {
+      const errors: Record<string, string> = {};
+      const email = values.email.trim();
+      if (!email) {
+        errors.email = 'Email is required';
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errors.email = 'Enter a valid email address';
+      }
+      return errors;
+    },
     onSubmit: async values => {
-      await mutateAsync(values.email);
+      await mutateAsync(values.email.trim());
     }
   });
 

@@ -3,13 +3,13 @@ import { useAuth } from 'context/AuthContext';
 import { Activity, Camera, Edit, Ticket, User, X } from 'lucide-react';
 import TicketHistory from 'pages/TicketHistory';
 import UserActivityStats from 'pages/UserActivityStats';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { departmentsFn } from 'services/Department';
 import { updateUserFn } from 'services/users';
 
 const UserProfile = () => {
-  const { user: selected } = useAuth();
+  const { user: selected, refetchUser } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [activeTab, setActiveTab] = useState('profile');
   const [previewAvatar, setPreviewAvatar] = useState(selected?.avatar || '');
@@ -20,8 +20,24 @@ const UserProfile = () => {
     phone: selected?.phone || '',
     department_id: selected?.department_id,
     avatar: selected?.avatar || null,
-    role_id: selected?.role_id
+    role_id: selected?.role_id,
+    signature: selected?.signature || ''
   });
+
+  useEffect(() => {
+    if (!selected) return;
+    setPreviewAvatar(selected.avatar || '');
+    setFormData({
+      first_name: selected.first_name || '',
+      last_name: selected.last_name || '',
+      email: selected.email || '',
+      phone: selected.phone || '',
+      department_id: selected.department_id,
+      avatar: selected.avatar || null,
+      role_id: selected.role_id,
+      signature: selected.signature || ''
+    });
+  }, [selected]);
 
   // Fetch departments
   const { data: departmentsData } = useQuery({ queryKey: ['departments'], queryFn: () => departmentsFn() });
@@ -33,6 +49,7 @@ const UserProfile = () => {
     onSuccess: res => {
       toast.success(res.message);
       setIsEditing(false);
+      refetchUser();
     },
     onError: () => toast.error('Failed to update profile')
   });
@@ -236,6 +253,20 @@ const UserProfile = () => {
                         </option>
                       ))}
                     </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="block text-gray-700 font-medium">Email Signature</label>
+                    <textarea
+                      rows={4}
+                      disabled={!isEditing}
+                      value={formData.signature}
+                      onChange={e => setFormData({ ...formData, signature: e.target.value })}
+                      placeholder={`Best regards,\n${formData.first_name || 'Your'} ${formData.last_name || 'Name'}\nSupport Team`}
+                      className={`w-full px-3 py-2 border rounded-md text-sm ${!isEditing ? 'bg-gray-50 text-gray-600' : ''}`}
+                    />
+                    <p className="text-xs text-gray-500">
+                      This signature will be included automatically when you send ticket replies or emails.
+                    </p>
                   </div>
                 </div>
 

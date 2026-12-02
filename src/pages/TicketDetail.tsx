@@ -30,6 +30,9 @@ import {
   Mail,
   Maximize2,
   MessageSquare,
+  Minimize2,
+  PanelRightClose,
+  PanelRightOpen,
   Paperclip,
   Pause,
   Play,
@@ -202,6 +205,20 @@ export default function TicketDetail() {
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [liveWorkSeconds, setLiveWorkSeconds] = useState(0);
+  const [showRightSidebar, setShowRightSidebar] = useState<boolean>(() => {
+    const saved = localStorage.getItem('ticket_detail_show_right_panel');
+    return saved !== 'false';
+  });
+  const [isComposerLarge, setIsComposerLarge] = useState(false);
+  const [isConversationScrollable, setIsConversationScrollable] = useState(true);
+
+  const toggleRightSidebar = useCallback(() => {
+    setShowRightSidebar(prev => {
+      const next = !prev;
+      localStorage.setItem('ticket_detail_show_right_panel', String(next));
+      return next;
+    });
+  }, []);
 
   const client = useQueryClient();
   const { markTicketAsSeen } = useNotifications();
@@ -228,7 +245,8 @@ export default function TicketDetail() {
     queryFn: () => ticketFn(Number(id)),
     refetchOnMount: 'always',
     staleTime: 0,
-    refetchInterval: 100000
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false
   });
 
   const ticket = TicketDetail?.data;
@@ -952,16 +970,40 @@ export default function TicketDetail() {
                 </>
               )}
 
-              <div className="hidden xl:flex items-center gap-1.5 pl-1 border-l border-slate-200">
+              <div className="flex items-center gap-1.5 pl-1 border-l border-slate-200">
+                <button
+                  type="button"
+                  onClick={toggleRightSidebar}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                    showRightSidebar
+                      ? 'border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                  }`}
+                  title={showRightSidebar ? 'Hide right details panel' : 'Show right details panel'}
+                >
+                  {showRightSidebar ? (
+                    <>
+                      <PanelRightClose className="h-4 w-4" />
+                      <span className="hidden sm:inline">Hide Panel</span>
+                    </>
+                  ) : (
+                    <>
+                      <PanelRightOpen className="h-4 w-4" />
+                      <span className="hidden sm:inline">Show Panel</span>
+                    </>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowPrintModal(true)}
-                  className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-200 transition-colors"
+                  className="hidden xl:inline-flex p-2 rounded-lg border border-slate-200 text-slate-600 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-200 transition-colors"
                   title="Print ticket"
                 >
                   <Printer className="h-4 w-4" />
                 </button>
-                <EditTicketButton ticket={ticket} size={16} />
+                <div className="hidden xl:inline-flex">
+                  <EditTicketButton ticket={ticket} size={16} />
+                </div>
               </div>
             </div>
           </div>
@@ -1012,14 +1054,19 @@ export default function TicketDetail() {
       </div>
 
       {/* MAIN 12-COLUMN ZENDESK WORKSPACE */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* PRIMARY THREAD & COMPOSER COLUMN */}
-        <div className="lg:col-span-8 space-y-5 min-w-0">
-          {/* 1. TICKET SUBJECT & ORIGINAL REQUEST CARD */}
+        <div
+          className={`${
+            showRightSidebar ? 'lg:col-span-8' : 'lg:col-span-12'
+          } flex flex-col gap-2.5 min-w-0 lg:h-[calc(100vh-124px)]`}
+        >
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
+            {/* 1. TICKET SUBJECT & ORIGINAL REQUEST CARD */}
           <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
             {/* Subject Header */}
-            <div className="p-5 sm:p-6 border-b border-slate-100 bg-gradient-to-b from-slate-50/70 to-white">
-              <div className="flex flex-wrap items-center gap-2 mb-2.5">
+            <div className="p-3.5 sm:p-4 border-b border-slate-100 bg-gradient-to-b from-slate-50/70 to-white">
+              <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                 {ticket?.source && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-medium capitalize">
                     <Mail className="h-3 w-3" />
@@ -1043,20 +1090,20 @@ export default function TicketDetail() {
                 ))}
               </div>
 
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug break-words">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
                 {ticket?.subject || 'No Subject'}
               </h2>
 
               {/* Original Requester Meta Row */}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-9 w-9 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">
                     {getInitials(requesterName)}
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center flex-wrap gap-2">
-                      <span className="text-sm font-semibold text-slate-900 truncate">{requesterName}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                    <div className="flex items-center flex-wrap gap-1.5">
+                      <span className="text-xs sm:text-sm font-semibold text-slate-900 truncate">{requesterName}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
                         Original Request
                       </span>
                     </div>
@@ -1096,10 +1143,10 @@ export default function TicketDetail() {
             </div>
 
             {/* Email / Ticket Body */}
-            <div className="p-5 sm:p-6">
+            <div className="p-3.5 sm:p-4">
               {ticket?.description ? (
                 <div
-                  className="prose prose-sm max-w-none mail-description text-sm text-slate-800"
+                  className="prose prose-sm max-w-none mail-description text-xs sm:text-sm text-slate-800"
                   onClick={e => {
                     const target = e.target as HTMLElement;
                     if (target.tagName === 'IMG') {
@@ -1193,7 +1240,8 @@ export default function TicketDetail() {
             </div>
           </section>
 
-          {/* 2. CONVERSATION & ACTIVITY TIMELINE CARD */}
+          {/* 2. CONVERSATION & ACTIVITY TIMELINE CARD (Only shown when conversations exist) */}
+          {commentCounts.all > 0 && (
           <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
             {/* Timeline Toolbar Header */}
             <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
@@ -1252,6 +1300,19 @@ export default function TicketDetail() {
 
                 <button
                   type="button"
+                  onClick={() => setIsConversationScrollable(prev => !prev)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                    isConversationScrollable
+                      ? 'bg-blue-50 border-blue-200 text-blue-700'
+                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  }`}
+                  title="Toggle conversation inner scroll"
+                >
+                  {isConversationScrollable ? 'Inner Scroll' : 'Full Height'}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setShowPrintModal(true)}
                   className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-blue-700 hover:border-blue-200 hover:bg-blue-50 transition-colors"
                   title="Print conversation"
@@ -1262,7 +1323,12 @@ export default function TicketDetail() {
             </div>
 
             {/* Conversation Feed */}
-            <div ref={conversationRef} className="p-4 sm:p-5 space-y-3.5 bg-slate-50/30">
+            <div
+              ref={conversationRef}
+              className={`p-4 sm:p-5 space-y-3.5 bg-slate-50/30 ${
+                isConversationScrollable ? 'max-h-[380px] overflow-y-auto' : ''
+              }`}
+            >
               {filteredComments.length === 0 ? (
                 <div className="text-center py-10 px-4">
                   <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2.5">
@@ -1499,8 +1565,12 @@ export default function TicketDetail() {
                 })
               )}
             </div>
+          </section>
+          )}
+          </div>
 
-            {/* 3. ZENDESK-STYLE TABBED REPLY COMPOSER */}
+            {/* 3. STICKY BOTTOM REPLY COMPOSER */}
+            <section className="shrink-0 sticky bottom-0 z-20 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
             <div ref={composerRef}>
               {ticket.status !== 'Closed' && ticket.status !== 'Merged' ? (
                 <div
@@ -1511,11 +1581,11 @@ export default function TicketDetail() {
                   }}
                   onDragLeave={() => setIsDraggingFiles(false)}
                   onDrop={handleComposerDrop}
-                  className={`p-4 sm:p-5 border-t border-slate-200 transition-colors ${isInternal ? 'bg-amber-50/40' : 'bg-white'
+                  className={`p-3 sm:p-3.5 border-t border-slate-200 transition-colors ${isInternal ? 'bg-amber-50/40' : 'bg-white'
                     } ${isDraggingFiles ? 'ring-2 ring-blue-400 ring-inset bg-blue-50/40' : ''}`}
                 >
                   {/* Public Reply vs Internal Note Tab Switcher */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                     <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
                       <button
                         type="button"
@@ -1542,8 +1612,8 @@ export default function TicketDetail() {
                       </button>
                     </div>
 
-                    {/* Audience Preview Pill */}
-                    <div className="text-xs text-slate-500 flex items-center gap-1.5 max-w-full">
+                    {/* Audience Preview Pill & Expand Toggle */}
+                    <div className="text-xs text-slate-500 flex items-center gap-2 max-w-full">
                       {isInternal ? (
                         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100/80 text-amber-800 border border-amber-200 font-medium">
                           <Lock className="h-3 w-3 shrink-0" />
@@ -1558,6 +1628,24 @@ export default function TicketDetail() {
                           </span>
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => setIsComposerLarge(prev => !prev)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium transition-colors shrink-0"
+                        title={isComposerLarge ? 'Shrink reply editor' : 'Make reply editor large'}
+                      >
+                        {isComposerLarge ? (
+                          <>
+                            <Minimize2 className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Compact</span>
+                          </>
+                        ) : (
+                          <>
+                            <Maximize2 className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Large</span>
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
 
@@ -1565,6 +1653,7 @@ export default function TicketDetail() {
                   <CustomEditor
                     value={newMessage}
                     isInternal={isInternal}
+                    expanded={isComposerLarge}
                     searchUsers={searchUsersAsync}
                     mentionData={mentionData}
                     placeholder={
@@ -1633,9 +1722,9 @@ export default function TicketDetail() {
                   )}
 
                   {/* Composer Footer */}
-                  <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
                         <Paperclip className="h-3.5 w-3.5 text-slate-500" />
                         <span>Attach Files</span>
                         <input
@@ -1651,13 +1740,13 @@ export default function TicketDetail() {
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-3 ml-auto">
+                    <div className="flex items-center gap-2.5 ml-auto">
                       <span className="text-[11px] text-slate-400 hidden md:inline">Ctrl + Enter to send</span>
                       <button
                         type="button"
                         onClick={handleSendMessage}
                         disabled={!hasComposerContent || isCreating}
-                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${isInternal
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${isInternal
                           ? 'bg-amber-600 hover:bg-amber-700'
                           : 'bg-blue-600 hover:bg-blue-700'
                           }`}
@@ -1704,7 +1793,21 @@ export default function TicketDetail() {
         </div>
 
         {/* RIGHT INSPECTOR SIDEBAR */}
-        <aside className="lg:col-span-4 space-y-4">
+        {showRightSidebar && (
+        <aside className="lg:col-span-4 space-y-3.5 lg:max-h-[calc(100vh-124px)] lg:overflow-y-auto lg:pr-1">
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ticket Details</span>
+            <button
+              type="button"
+              onClick={toggleRightSidebar}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+              title="Hide right side panel"
+            >
+              <PanelRightClose className="h-3.5 w-3.5" />
+              <span>Hide</span>
+            </button>
+          </div>
+
           {/* 1. Quick Actions */}
           <TicketActions
             ticket={ticket}
@@ -1862,7 +1965,11 @@ export default function TicketDetail() {
                 <label className="text-xs font-medium text-slate-500">Support Type</label>
                 <InlineSelectBadge
                   align="right"
-                  value={ticket?.categories?.category_name || '—'}
+                  value={
+                    ticket?.categories?.category_name ||
+                    ticket?.customers?.customer_support_type?.category_name ||
+                    '—'
+                  }
                   options={categories.map((c: any) => c.category_name)}
                   disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
                   className="text-slate-700 bg-slate-50 border-slate-200"
@@ -2049,6 +2156,7 @@ export default function TicketDetail() {
             </div>
           )}
         </aside>
+        )}
       </div>
 
       {/* IMAGE PREVIEW LIGHTBOX MODAL */}
@@ -2136,8 +2244,8 @@ export default function TicketDetail() {
         <PrintTicket ticket={ticket} conversations={ticket?.ticket_comments || []} includeInternal={printInternal} />
       </div>
 
-      {/* CLEAN FLOATING SCROLL HELPERS */}
-      <div className="fixed bottom-5 right-5 z-30 flex flex-col gap-2">
+      {/* CLEAN FLOATING SCROLL HELPERS (Mobile/compact only when outer page scrolls) */}
+      <div className="fixed bottom-20 right-4 z-30 flex flex-col gap-2 lg:hidden">
         {showScrollTop && (
           <button
             type="button"

@@ -188,6 +188,33 @@ const CustomersManagement = () => {
       )
     },
     {
+      key: 'server_details',
+      dataIndex: 'server_details',
+      title: 'SERVER DETAILS',
+      render: (text: string) => (
+        <Typography level="body-sm" className="max-w-[200px] truncate" title={text || ''}>
+          {text || '-'}
+        </Typography>
+      )
+    },
+    {
+      key: 'tickets_usage',
+      dataIndex: 'ticket_count',
+      title: 'TICKETS (GET / LIMIT)',
+      align: 'center',
+      render: (_: any, record: Customer) => {
+        const count = record.ticket_count ?? record.tickets?.length ?? 0;
+        const limit = record.total_ticket_limit;
+        const hasLimit = limit !== null && limit !== undefined && String(limit) !== '';
+        const isAtLimit = hasLimit && count >= Number(limit);
+        return (
+          <Chip size="sm" variant="soft" color={isAtLimit ? 'danger' : 'primary'}>
+            {count} / {hasLimit ? limit : '∞'}
+          </Chip>
+        );
+      }
+    },
+    {
       key: 'signed_waiver_form',
       dataIndex: 'signed_waiver_form',
       title: 'SIGNED WAIVER FORM',

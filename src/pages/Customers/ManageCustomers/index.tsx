@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Button, Modal, ModalClose, ModalDialog, Option, Sheet } from '@mui/joy';
+import { Button, FormControl, FormLabel, Modal, ModalClose, ModalDialog, Option, Sheet, Textarea } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormik } from 'formik';
 import toast from 'react-hot-toast';
@@ -73,6 +73,11 @@ const ManageCustomers: React.FC<ManageCustomersProps> = ({ open, setOpen, select
     job_title: selected?.job_title || '',
     support_type: selected?.support_type || '',
     server_hosted_on: selected?.server_hosted_on || '',
+    server_details: selected?.server_details || '',
+    total_ticket_limit:
+      selected?.total_ticket_limit !== undefined && selected?.total_ticket_limit !== null
+        ? String(selected.total_ticket_limit)
+        : '',
     signed_waiver_form: selected?.signed_waiver_form || '',
     l1_support_applicable: selected?.l1_support_applicable?.toString() || 'false',
     l1_support_hours: selected?.l1_support_hours || '',
@@ -230,6 +235,36 @@ const ManageCustomers: React.FC<ManageCustomersProps> = ({ open, setOpen, select
                 </Option>
               ))}
             </CustomSelect>
+
+            <CustomInput
+              type="number"
+              label="Total Ticket Limit"
+              name="total_ticket_limit"
+              placeholder="e.g. 50 (leave blank for unlimited)"
+              formik={formik}
+            />
+
+            {isEdit && (
+              <CustomInput
+                label="Tickets Created (Get)"
+                name="ticket_count_display"
+                value={String(selected?.ticket_count ?? selected?.tickets?.length ?? 0)}
+                disabled
+              />
+            )}
+
+            <FormControl className="lg:col-span-2">
+              <FormLabel>Default Server Details</FormLabel>
+              <Textarea
+                name="server_details"
+                minRows={2}
+                maxRows={5}
+                value={formik.values.server_details}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                placeholder="Server IP / Hostname / OS / Deployment notes..."
+              />
+            </FormControl>
 
             {isEdit && (
               <CustomInput

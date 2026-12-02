@@ -1,4 +1,4 @@
-import { Button, Modal, ModalClose, ModalDialog, Option, Sheet } from '@mui/joy';
+import { Button, FormControl, FormHelperText, FormLabel, Modal, ModalClose, ModalDialog, Option, Sheet, Textarea } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormik } from 'formik';
 import React from 'react';
@@ -35,7 +35,8 @@ const ManageUsers: React.FC<ManageUsersProps> = ({ open, setOpen, selected, setS
     department_id: selected?.department_id || '',
     is_active: selected?.is_active?.toString() || 'true',
     avatar: selected?.avatar || '',
-    phone: selected?.phone || ''
+    phone: selected?.phone || '',
+    signature: selected?.signature || ''
   };
   const { data: usersData } = useQuery({
     queryKey: ['users1'],
@@ -155,6 +156,22 @@ const ManageUsers: React.FC<ManageUsersProps> = ({ open, setOpen, selected, setS
                 { value: 'false', label: 'Inactive' }
               ]}
             />
+
+            <FormControl className="lg:col-span-2">
+              <FormLabel>Email Signature</FormLabel>
+              <Textarea
+                name="signature"
+                minRows={3}
+                maxRows={6}
+                value={formik.values.signature}
+                onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
+                placeholder={`Best regards,\n${formik.values.first_name || 'Your'} ${formik.values.last_name || 'Name'}\nSupport Team`}
+              />
+              <FormHelperText>
+                Automatically appended when this user sends ticket replies or comments via email.
+              </FormHelperText>
+            </FormControl>
           </div>
 
           <div className="flex justify-end gap-3 pt-5">
