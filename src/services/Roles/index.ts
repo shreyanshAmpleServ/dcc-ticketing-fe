@@ -88,3 +88,59 @@ export const deleteRoleFn = async (data: { ids: number[] }) => {
     throw error;
   }
 };
+
+export interface AppSectionDefinition {
+  key: string;
+  label: string;
+  description: string;
+  routes: string[];
+}
+
+export interface RolePermissionItem {
+  role_id: number;
+  role_name: string;
+  is_active: boolean;
+  is_admin: boolean;
+  is_default_full_access: boolean;
+  is_customized: boolean;
+  permissions: string[];
+}
+
+export const rolePermissionsFn = async (): Promise<{
+  success: boolean;
+  data: {
+    sections: AppSectionDefinition[];
+    roles: RolePermissionItem[];
+  };
+}> => {
+  const response = await axiosInstance.get('/role-permissions');
+  return response.data;
+};
+
+export const myPermissionsFn = async (): Promise<{
+  success: boolean;
+  data: {
+    role_id: number;
+    role_name: string;
+    is_admin_equivalent: boolean;
+    permissions: string[];
+    sections: AppSectionDefinition[];
+  };
+}> => {
+  const response = await axiosInstance.get('/my-permissions');
+  return response.data;
+};
+
+export const updateRolePermissionsFn = async (payload: {
+  roleId: number;
+  permissions?: string[];
+  resetToDefault?: boolean;
+}) => {
+  const response = await withToast(() =>
+    axiosInstance.put(`/role-permissions/${payload.roleId}`, {
+      permissions: payload.permissions,
+      resetToDefault: payload.resetToDefault
+    })
+  );
+  return response.data;
+};

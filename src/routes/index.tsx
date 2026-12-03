@@ -41,6 +41,7 @@ interface RouteType {
   title: string;
   status: boolean;
   requiresAuth: boolean;
+  sectionKey?: string;
   icon?: string;
 }
 
@@ -243,6 +244,25 @@ const routes: RouteType[] = [
   }
 ];
 
+const ROUTE_SECTION_MAP: Record<string, string> = {
+  '/dashboard': 'dashboard',
+  '/tickets': 'tickets',
+  '/tickets/:id': 'tickets',
+  '/analytics': 'analytics',
+  '/users': 'users',
+  '/users/:id': 'users',
+  '/customers': 'customers',
+  '/customers/:id': 'customers',
+  '/settings': 'settings',
+  '/email-configuration': 'settings',
+  '/system-setting': 'settings',
+  '/sla-rules': 'sla-rules',
+  '/roles': 'roles',
+  '/department': 'department',
+  '/support-type': 'support-type',
+  '/companies': 'company'
+};
+
 const RootRedirect = () => {
   const { isAuthenticated, isLoading } = useAuth();
   const hasToken = !!localStorage.getItem('auth_token');
@@ -325,7 +345,15 @@ const Routers = () => {
           }
         >
           {routes.map(route => (
-            <Route key={route.path} path={route.path} element={<ProtectedRoute>{route.element}</ProtectedRoute>} />
+            <Route
+              key={route.path}
+              path={route.path}
+              element={
+                <ProtectedRoute sectionKey={route.sectionKey || ROUTE_SECTION_MAP[route.path]}>
+                  {route.element}
+                </ProtectedRoute>
+              }
+            />
           ))}
         </Route>
         {/* Catch all route */}

@@ -1,16 +1,19 @@
 import { Button, Chip, IconButton, Input, Stack, Typography } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Edit, Plus, Search, Trash2 } from 'lucide-react';
+import { Edit, Plus, Search, Shield, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { rolesFn, deleteRoleFn } from 'services/Roles';
 import CustomTable, { CustomTableColumn } from 'shared/CustomTable';
 import ManageRole from './ManageRole';
+import RolePermissionsPanel from './RolePermissionsPanel';
 import { Role } from 'types/Roles';
 import PopConfirm from 'components/PopConfirm'; // ✅ Import PopConfirm
 import moment from 'moment';
 
 const RolesManagement = () => {
+  const [activeTab, setActiveTab] = useState<'roles' | 'permissions'>('roles');
+  const [permissionRoleId, setPermissionRoleId] = useState<number | null>(null);
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<Role | null>(null);
@@ -82,6 +85,21 @@ const RolesManagement = () => {
       align: 'right',
       render: (_: any, record: Role) => (
         <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+          {/* Manage Permissions Button */}
+          <IconButton
+            size="sm"
+            variant="plain"
+            color="neutral"
+            title="Manage role permissions"
+            onClick={e => {
+              e.stopPropagation();
+              setPermissionRoleId(Number(record.id));
+              setActiveTab('permissions');
+            }}
+          >
+            <Shield size={16} />
+          </IconButton>
+
           {/* Edit Button */}
           <IconButton
             size="sm"
@@ -117,24 +135,57 @@ const RolesManagement = () => {
   return (
     <div className="space-y-3">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Roles Management</h1>
-          <p className="text-gray-600">Manage system roles and their statuses</p>
+          <h1 className="text-2xl font-bold text-gray-900">Roles &amp; Permissions</h1>
+          <p className="text-gray-600">Manage system roles and control which sections each role can access</p>
         </div>
-        <Button
-          onClick={() => {
-            setSelected(null);
-            setOpen(true);
-          }}
-          startDecorator={<Plus size={16} />}
-          size="md"
-        >
-          Add Role
-        </Button>
+        {activeTab === 'roles' && (
+          <Button
+            onClick={() => {
+              setSelected(null);
+              setOpen(true);
+            }}
+            startDecorator={<Plus size={16} />}
+            size="md"
+          >
+            Add Role
+          </Button>
+        )}
       </div>
 
-      {/* Filters */}
+      {/* Tabs */}
+      <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200">
+        <button
+          type="button"
+          onClick={() => setActiveTab('roles')}
+          className={`px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+            activeTab === 'roles'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          Roles
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('permissions')}
+          className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+            activeTab === 'permissions'
+              ? 'bg-white text-slate-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Shield size={14} />
+          <span>Permissions</span>
+        </button>
+      </div>
+
+      {activeTab === 'permissions' ? (
+        <RolePermissionsPanel initialRoleId={permissionRoleId} />
+      ) : (
+        <>
+          {/* Filters */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
         <div className="flex justify-between items-center">
           <div className="flex items-center gap-3">
@@ -202,6 +253,8 @@ const RolesManagement = () => {
             {search ? 'Try adjusting your search.' : 'Click "Add Role" to create one.'}
           </p>
         </div>
+      )}
+        </>
       )}
 
       <ManageRole open={open} setOpen={setOpen} selected={selected} setSelected={setSelected} />

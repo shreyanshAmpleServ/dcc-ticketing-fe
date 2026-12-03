@@ -2,12 +2,32 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { createContext, ReactNode, useContext, useEffect } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUserFn, loginFn, logoutFn, type LoginCredentials } from 'services/authentication';
+import { myPermissionsFn } from 'services/Roles';
 import { User } from 'types/index';
+import { isAdminUser } from 'utils/isAdminUser';
+
+const ALL_DEFAULT_SECTIONS = [
+  'dashboard',
+  'tickets',
+  'analytics',
+  'users',
+  'customers',
+  'settings',
+  'sla-rules',
+  'roles',
+  'department',
+  'support-type',
+  'company'
+];
+const STANDARD_DEFAULT_SECTIONS = ['dashboard', 'tickets', 'analytics', 'customers'];
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  permissions: string[];
+  permissionsLoading: boolean;
+  hasSectionPermission: (sectionKey?: string) => boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   logout: () => Promise<void>;
   refetchUser: () => void;
@@ -87,10 +107,32 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     await logoutMutation.mutateAsync();
   };
 
+  const currentUser = user?.user || null;
+
+  const { data: myPermsData, isLoading: permissionsLoading } = useQuery({
+    queryKey: ['my-permissions', currentUser?.id],
+    queryFn: myPermissionsFn,
+    enabled: hasToken && !!currentUser?.id,
+    staleTime: 60 * 1000,
+    retry: false
+  });
+
+  const permissions =
+    myPermsData?.data?.permissions ??
+    (isAdminUser(currentUser) ? ALL_DEFAULT_SECTIONS : STANDARD_DEFAULT_SECTIONS);
+
+  const hasSectionPermission = (sectionKey?: string): boolean => {
+    if (!sectionKey) return true;
+    return permissions.includes(sectionKey);
+  };
+
   const contextValue: AuthContextType = {
-    user: user?.user || null,
+    user: currentUser,
     isAuthenticated: !!user && hasToken,
     isLoading: isLoading || loginMutation.isPending || logoutMutation.isPending,
+    permissions,
+    permissionsLoading,
+    hasSectionPermission,
     login,
     logout,
     refetchUser

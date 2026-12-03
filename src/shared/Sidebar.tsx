@@ -11,31 +11,23 @@ import {
   UserCog,
   Users
 } from 'lucide-react';
+import { useAuth } from 'context/AuthContext';
 import QuickStats from 'pages/Quick Stats';
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  // { name: 'Tickets', href: '/tickets', icon: Ticket },
-  { name: 'Ticket', href: '/tickets', icon: Ticket },
-  { name: 'Analytics', href: '/analytics', icon: BarChart3 },
-  { name: 'Users', href: '/users', icon: User2 },
-  { name: 'Customers', href: '/customers', icon: Users },
-  // { name: 'Team Views', href: '/team-views', icon: Eye },
-  // { name: 'Escalations', href: '/escalations', icon: AlertTriangle },
-  { name: 'Settings', href: '/settings', icon: Settings },
-  { name: 'SLA Rules', href: '/sla-rules', icon: Clock },
-  // { name: 'Email Configuration', href: '/email-configuration', icon: Email },
-  { name: 'Roles', href: '/roles', icon: UserCog },
-  { name: 'Department', href: '/department', icon: Building },
-  { name: 'Support Type', href: '/support-type', icon: FolderTree },
-  { name: 'Company', href: '/companies', icon: Building2 }
-  // {
-  //   name: 'Agents',
-  //   href: '/agents',
-  //   icon: UserCog
-  // }
+  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, sectionKey: 'dashboard' },
+  { name: 'Ticket', href: '/tickets', icon: Ticket, sectionKey: 'tickets' },
+  { name: 'Analytics', href: '/analytics', icon: BarChart3, sectionKey: 'analytics' },
+  { name: 'Users', href: '/users', icon: User2, sectionKey: 'users' },
+  { name: 'Customers', href: '/customers', icon: Users, sectionKey: 'customers' },
+  { name: 'Settings', href: '/settings', icon: Settings, sectionKey: 'settings' },
+  { name: 'SLA Rules', href: '/sla-rules', icon: Clock, sectionKey: 'sla-rules' },
+  { name: 'Roles', href: '/roles', icon: UserCog, sectionKey: 'roles' },
+  { name: 'Department', href: '/department', icon: Building, sectionKey: 'department' },
+  { name: 'Support Type', href: '/support-type', icon: FolderTree, sectionKey: 'support-type' },
+  { name: 'Company', href: '/companies', icon: Building2, sectionKey: 'company' }
 ];
 interface SidebarProps {
   isOpen: boolean;
@@ -44,6 +36,8 @@ interface SidebarProps {
 }
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
   const location = useLocation();
+  const { hasSectionPermission } = useAuth();
+  const visibleNavigation = navigation.filter(item => hasSectionPermission(item.sectionKey));
   return (
     <>
       <nav
@@ -54,7 +48,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
       >
         <div className={isCollapsed ? 'py-4 px-3' : 'p-4'}>
           <ul className="space-y-3">
-            {navigation.map(item => {
+            {visibleNavigation.map(item => {
               const isActive = location.pathname === item.href;
               const Icon = item.icon;
 
@@ -121,7 +115,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
             </div>
 
             <ul className="space-y-2">
-              {navigation.map(item => (
+              {visibleNavigation.map(item => (
                 <li key={item.name}>
                   <Link
                     to={item.href}
