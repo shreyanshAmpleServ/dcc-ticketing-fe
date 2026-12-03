@@ -15,6 +15,7 @@ export interface Customer {
   server_details?: string;
   total_ticket_limit?: number | string | null;
   ticket_count?: number;
+  year_ticket_count?: number;
   signed_waiver_form: string;
   l1_support_applicable: string | boolean;
   l1_support_hours: string;

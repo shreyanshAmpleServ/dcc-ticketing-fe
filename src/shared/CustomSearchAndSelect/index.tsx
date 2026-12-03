@@ -59,9 +59,11 @@ const CustomSearchAndSelect: React.FC<CustomSearchAndSelectProps> = ({
 
   // filter options on query change
   useEffect(() => {
-    // const lower = query.toLowerCase();
-    // const result = options.filter(opt => opt.label.toLowerCase().includes(lower));
-    setFiltered(options);
+    const lower = query.trim().toLowerCase();
+    const result = lower
+      ? options.filter(opt => opt.label.toLowerCase().includes(lower))
+      : options;
+    setFiltered(result);
     onSearch && onSearch(query);
   }, [query, options, onSearch]);
 

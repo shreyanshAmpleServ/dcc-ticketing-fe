@@ -14,6 +14,7 @@ import { format } from 'date-fns';
 interface Props {
   ticket: Ticket & {
     customer_ticket_count?: number;
+    customer_year_ticket_count?: number;
     customer_ticket_history?: any[];
     customers?: any;
   };
@@ -51,6 +52,8 @@ export default function CustomerInfoManage({ ticket }: Props) {
   const customer = ticket?.customers;
   const hasCustomerRecord = Boolean(ticket?.customer_id || customer?.id);
   const customerTicketCount = ticket?.customer_ticket_count ?? 0;
+  const customerYearTicketCount = ticket?.customer_year_ticket_count ?? 0;
+  const currentYear = new Date().getFullYear();
   const recentTickets = ticket?.customer_ticket_history || [];
   const ticketLimit = customer?.total_ticket_limit;
   const hasLimit = ticketLimit !== null && ticketLimit !== undefined && String(ticketLimit) !== '';
@@ -125,9 +128,21 @@ export default function CustomerInfoManage({ ticket }: Props) {
             <div className="space-y-2">
               <div>
                 <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">Name</span>
-                <p className="text-slate-900 font-semibold text-sm">
-                  {`${customer?.first_name || ''} ${customer?.last_name || ''}`.trim() || '—'}
-                </p>
+                {customer?.id ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/customers/${customer.id}`)}
+                    className="group flex items-center gap-1.5 text-left text-blue-700 hover:text-blue-800 font-semibold text-sm hover:underline"
+                    title="View customer details and ticket report"
+                  >
+                    <span>{`${customer?.first_name || ''} ${customer?.last_name || ''}`.trim() || '—'}</span>
+                    <ExternalLink className="h-3.5 w-3.5 opacity-70 group-hover:opacity-100 shrink-0" />
+                  </button>
+                ) : (
+                  <p className="text-slate-900 font-semibold text-sm">
+                    {`${customer?.first_name || ''} ${customer?.last_name || ''}`.trim() || '—'}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -181,16 +196,26 @@ export default function CustomerInfoManage({ ticket }: Props) {
               <div className="flex items-center justify-between gap-2 text-xs pt-1">
                 <span className="text-slate-500 flex items-center gap-1">
                   <TicketIcon className="h-3 w-3 text-slate-400" />
-                  Tickets Created
+                  Tickets This Year ({currentYear})
                 </span>
                 <span
                   className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                    hasLimit && customerTicketCount >= Number(ticketLimit)
+                    hasLimit && customerYearTicketCount >= Number(ticketLimit)
                       ? 'bg-red-50 text-red-700 border-red-200'
-                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                      : 'bg-indigo-50 text-indigo-700 border-indigo-200'
                   }`}
                 >
-                  {customerTicketCount} {hasLimit ? `/ ${ticketLimit}` : 'total'}
+                  {customerYearTicketCount} {hasLimit ? `/ ${ticketLimit}` : 'this year'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500 flex items-center gap-1">
+                  <TicketIcon className="h-3 w-3 text-slate-400" />
+                  Total Tickets Created
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-blue-50 text-blue-700 border-blue-200">
+                  {customerTicketCount} total
                 </span>
               </div>
             </div>

@@ -30,7 +30,7 @@ const navigation = [
   { name: 'Roles', href: '/roles', icon: UserCog },
   { name: 'Department', href: '/department', icon: Building },
   { name: 'Support Type', href: '/support-type', icon: FolderTree },
-  { name: 'Companies', href: '/companies', icon: Building2 }
+  { name: 'Company', href: '/companies', icon: Building2 }
   // {
   //   name: 'Agents',
   //   href: '/agents',

@@ -5,12 +5,14 @@ import PublicRoute from 'components/PublicRoute';
 import { AuthProvider, useAuth } from 'context/AuthContext';
 import Analytics from 'pages/Analytics';
 import CustomerManagement from 'pages/Customers';
+import CustomerDetail from 'pages/Customers/CustomerDetail';
 // import Dashboard from 'pages/Dashboard';
 import Login from 'pages/Login';
 import Settings from 'pages/Settings';
 import TicketDetail from 'pages/TicketDetail';
 import UserProfile from 'pages/UserProfile';
 import UserManagement from 'pages/Users';
+import UserDetail from 'pages/Users/UserDetail';
 // import Tickets from 'pages/Tickets';
 import TicketManagement from 'pages/Ticket';
 // import TicketManagement from 'pages/Ticket';
@@ -150,6 +152,13 @@ const routes: RouteType[] = [
     requiresAuth: true
   },
   {
+    path: '/users/:id',
+    element: <UserDetail />,
+    title: 'User Details & Report',
+    status: true,
+    requiresAuth: true
+  },
+  {
     path: '/profile',
     element: <UserProfile />,
     title: 'Profile',
@@ -160,6 +169,13 @@ const routes: RouteType[] = [
     path: '/customers',
     element: <CustomerManagement />,
     title: 'Customer Management',
+    status: true,
+    requiresAuth: true
+  },
+  {
+    path: '/customers/:id',
+    element: <CustomerDetail />,
+    title: 'Customer Details & Report',
     status: true,
     requiresAuth: true
   },

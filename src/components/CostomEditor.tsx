@@ -59,7 +59,7 @@ export default function CustomEditor({
     editorProps: {
       attributes: {
         class: `${
-          expanded ? 'min-h-[200px] max-h-[380px]' : 'min-h-[68px] max-h-[150px]'
+          expanded ? 'min-h-[190px] max-h-[360px]' : 'min-h-[52px] max-h-[115px]'
         } overflow-y-auto px-3 py-2 outline-none focus:outline-none prose prose-sm max-w-none text-xs sm:text-sm text-slate-800 leading-relaxed transition-all`
       },
       handleKeyDown(_, event) {
@@ -119,7 +119,7 @@ export default function CustomEditor({
       editorProps: {
         attributes: {
           class: `${
-            expanded ? 'min-h-[200px] max-h-[380px]' : 'min-h-[68px] max-h-[150px]'
+            expanded ? 'min-h-[190px] max-h-[360px]' : 'min-h-[52px] max-h-[115px]'
           } overflow-y-auto px-3 py-2 outline-none focus:outline-none prose prose-sm max-w-none text-xs sm:text-sm text-slate-800 leading-relaxed transition-all`
         }
       }

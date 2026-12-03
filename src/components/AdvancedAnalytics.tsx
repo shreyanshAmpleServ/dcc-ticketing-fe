@@ -1,6 +1,25 @@
-import React, { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, Star, Target, TrendingUp, Download } from 'lucide-react';
+import { useAuth } from 'context/AuthContext';
+import { format } from 'date-fns';
+import html2canvas from 'html2canvas';
+import jsPDF from 'jspdf';
+import {
+  Activity,
+  AlertTriangle,
+  Award,
+  CheckCircle2,
+  Clock,
+  Download,
+  ExternalLink,
+  Layers,
+  Star,
+  Target,
+  Ticket as TicketIcon,
+  TrendingUp,
+  Users
+} from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Area,
   AreaChart,
@@ -8,8 +27,7 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Line,
-  LineChart,
+  Legend,
   Pie,
   PieChart as RechartsPieChart,
   ResponsiveContainer,
@@ -17,8 +35,7 @@ import {
   XAxis,
   YAxis
 } from 'recharts';
-import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
+import { isAdminUser } from 'utils/isAdminUser';
 
 import {
   agentsPerformanceFn,
@@ -27,9 +44,10 @@ import {
   priorityDataFn,
   trendsDataFn
 } from '../services/Dashboard';
+import { usersOptionFn } from '../services/users';
 
-type TimeRange = '7d' | '30d' | '90d' | '1y';
-type MetricKey = 'frt' | 'art' | 'sla' | 'tickets';
+type TimeRange = '7d' | '30d' | '90d' | '1y' | 'all';
+type MetricKey = 'tickets' | 'frt' | 'art' | 'sla';
 
 interface PriorityDistributionItem {
   priority?: number | string;
@@ -38,56 +56,47 @@ interface PriorityDistributionItem {
   priority_label?: string;
   label?: string;
 }
+
 interface PrioritiesApiData {
   range?: { from: string; to: string };
   distribution?: PriorityDistributionItem[];
 }
+
 interface TrendSeriesItem {
   date: string;
   value: number | null;
 }
+
 interface TrendsApiData {
   metric?: string;
   interval?: string;
   range?: { from: string; to: string };
   series?: TrendSeriesItem[];
 }
-interface Ticket {
-  id?: string | number;
-  createdAt: string;
-  firstResponseAt?: string;
-  resolvedAt?: string;
-  status?: string;
-  priority?: string | number;
-  timeSpent?: number;
-}
 
 const PRIORITY_COLOR_MAP: Record<string, string> = {
+  critical: '#b91c1c',
+  urgent: '#dc2626',
   high: '#ef4444',
   medium: '#f59e0b',
-  low: '#22c55e',
-  urgent: '#b91c1c',
-  normal: '#3b82f6'
+  normal: '#3b82f6',
+  low: '#10b981'
 };
 
-const NUMERIC_PRIORITY_MAP: Record<number, string> = {
-  36: 'High',
-  38: 'Medium'
-};
+const STATUS_COLORS = ['#10b981', '#3b82f6', '#14b8a6', '#64748b', '#8b5cf6', '#f59e0b'];
 
 function normalizePriorityLabel(item: PriorityDistributionItem): string {
   if (item.priority_label) return String(item.priority_label);
   if (item.label) return String(item.label);
-  if (typeof item.priority === 'number') return NUMERIC_PRIORITY_MAP[item.priority] ?? String(item.priority);
   if (typeof item.priority === 'string') return item.priority;
-  return 'Unknown';
+  return item.priority ? `Priority #${item.priority}` : 'Unknown';
 }
 
 const METRIC_TO_API: Record<MetricKey, string> = {
+  tickets: 'tickets_count',
   frt: 'first_response_time',
   art: 'resolution_time',
-  sla: 'sla_adherence',
-  tickets: 'tickets_count'
+  sla: 'sla_adherence'
 };
 
 function getDateRangeForTimeRange(timeRange: TimeRange) {
@@ -97,7 +106,8 @@ function getDateRangeForTimeRange(timeRange: TimeRange) {
   else if (timeRange === '30d') from.setDate(to.getDate() - 29);
   else if (timeRange === '90d') from.setDate(to.getDate() - 89);
   else if (timeRange === '1y') from.setFullYear(to.getFullYear() - 1);
-  // return ISO start/end in UTC
+  else if (timeRange === 'all') from.setFullYear(2020, 0, 1);
+
   const fromIso = new Date(
     Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate(), 0, 0, 0)
   ).toISOString();
@@ -107,63 +117,90 @@ function getDateRangeForTimeRange(timeRange: TimeRange) {
   return { fromIso, toIso };
 }
 
-/* ---------- Skeleton small components ---------- */
+const formatMinutes = (minutes: number) => {
+  const m = Math.max(0, Math.round(minutes || 0));
+  if (m < 60) return `${m}m`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return `${h}h ${rem}m`;
+};
+
+const formatTrendDate = (raw: string) => {
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}$/.test(raw)) {
+    const [y, m] = raw.split('-').map(Number);
+    return format(new Date(y, m - 1, 1), 'MMM yyyy');
+  }
+  const d = new Date(raw);
+  return isNaN(d.getTime()) ? raw : format(d, 'MMM d');
+};
+
 const KpiSkeleton: React.FC = () => (
-  <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 animate-pulse">
-    <div className="h-6 bg-gray-200 rounded w-1/3 mb-4" />
-    <div className="h-8 bg-gray-200 rounded w-2/3" />
+  <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 animate-pulse">
+    <div className="h-4 bg-slate-200 rounded w-1/2 mb-3" />
+    <div className="h-8 bg-slate-200 rounded w-2/3" />
   </div>
 );
 
-const ChartSkeleton: React.FC<{ height?: number }> = ({ height = 260 }) => (
-  <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-    <div style={{ height }} className="bg-gray-100 rounded animate-pulse" />
+const ChartSkeleton: React.FC<{ height?: number }> = ({ height = 250 }) => (
+  <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+    <div style={{ height }} className="bg-slate-100 rounded animate-pulse" />
   </div>
 );
 
 const TableSkeleton: React.FC = () => (
-  <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-    <div className="space-y-2">
-      <div className="h-4 bg-gray-200 rounded w-1/3 animate-pulse" />
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="h-6 bg-gray-100 rounded animate-pulse" />
-      ))}
-    </div>
+  <div className="p-5 space-y-2.5">
+    <div className="h-4 bg-slate-200 rounded w-1/3 animate-pulse" />
+    {[1, 2, 3, 4].map(i => (
+      <div key={i} className="h-7 bg-slate-100 rounded animate-pulse" />
+    ))}
   </div>
 );
 
-/* ---------- Main component ---------- */
-const AdvancedAnalytics: React.FC<{ tickets?: Ticket[] }> = ({ tickets = [] }) => {
-  const [timeRange, setTimeRange] = useState<TimeRange>('30d');
-  const [selectedMetric, setSelectedMetric] = useState<MetricKey>('frt');
-  const { fromIso, toIso } = useMemo(() => getDateRangeForTimeRange(timeRange), [timeRange]);
+const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
+  const navigate = useNavigate();
+  const { user: authUser } = useAuth();
+  const isAdmin = isAdminUser(authUser);
 
-  // ref for the printable dashboard area
+  const [timeRange, setTimeRange] = useState<TimeRange>('30d');
+  const [selectedMetric, setSelectedMetric] = useState<MetricKey>('tickets');
+  const [selectedAgentId, setSelectedAgentId] = useState<string>('');
+  const { fromIso, toIso } = useMemo(() => getDateRangeForTimeRange(timeRange), [timeRange]);
+  const trendInterval: 'day' | 'month' = timeRange === '1y' || timeRange === 'all' ? 'month' : 'day';
+
   const dashboardRef = useRef<HTMLDivElement | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
 
-  // Queries (object form with generics) — ADDED isLoading aliases
+  const scopeQuery = selectedAgentId ? { user_id: selectedAgentId } : {};
+
+  const { data: usersOptResp } = useQuery({
+    queryKey: ['analytics-agent-options'],
+    queryFn: () => usersOptionFn({ page: 1, limit: 200 }),
+    enabled: isAdmin
+  });
+  const agentOptions = usersOptResp?.data || [];
+
   const { data: analiticsResp, isLoading: analiticsLoading } = useQuery<{ data?: any }, Error>({
-    queryKey: ['analiticsData', fromIso, toIso],
-    queryFn: () => analiticsDataFn({ from: fromIso, to: toIso } as any),
-    staleTime: 1000 * 60 * 2
+    queryKey: ['analiticsData', fromIso, toIso, selectedAgentId],
+    queryFn: () => analiticsDataFn({ from: fromIso, to: toIso, ...scopeQuery }),
+    staleTime: 1000 * 60
   });
 
   const { data: prioritiesResp, isLoading: prioritiesLoading } = useQuery<{ data?: PrioritiesApiData }, Error>({
-    queryKey: ['priorityData', fromIso, toIso],
-    queryFn: () => priorityDataFn({ from: fromIso, to: toIso } as any),
-    staleTime: 1000 * 60 * 2
+    queryKey: ['priorityData', fromIso, toIso, selectedAgentId],
+    queryFn: () => priorityDataFn({ from: fromIso, to: toIso, ...scopeQuery }),
+    staleTime: 1000 * 60
   });
 
   const { data: hourlyResp, isLoading: hourlyLoading } = useQuery<{ data?: any }, Error>({
-    queryKey: ['hourlyData', fromIso, toIso],
-    queryFn: () => hourlyDataFn({ from: fromIso, to: toIso } as any),
-    staleTime: 1000 * 30
+    queryKey: ['hourlyData', fromIso, toIso, selectedAgentId],
+    queryFn: () => hourlyDataFn({ from: fromIso, to: toIso, ...scopeQuery }),
+    staleTime: 1000 * 60
   });
 
   const { data: agentsPerfResp, isLoading: agentsLoading } = useQuery<{ data?: any }, Error>({
-    queryKey: ['agentsPerformance', fromIso, toIso],
-    queryFn: () => agentsPerformanceFn({ from: fromIso, to: toIso } as any),
+    queryKey: ['agentsPerformance', fromIso, toIso, selectedAgentId],
+    queryFn: () => agentsPerformanceFn({ from: fromIso, to: toIso, ...scopeQuery }),
     staleTime: 1000 * 60
   });
 
@@ -173,66 +210,104 @@ const AdvancedAnalytics: React.FC<{ tickets?: Ticket[] }> = ({ tickets = [] }) =
     isLoading: trendsLoading,
     error: trendsError
   } = useQuery<{ data?: TrendsApiData }, Error>({
-    queryKey: ['trendsData', apiMetric, fromIso, toIso],
-    queryFn: () => trendsDataFn({ metric: apiMetric, interval: 'day', from: fromIso, to: toIso }),
+    queryKey: ['trendsData', apiMetric, trendInterval, fromIso, toIso, selectedAgentId],
+    queryFn: () =>
+      trendsDataFn({
+        metric: apiMetric,
+        interval: trendInterval,
+        from: fromIso,
+        to: toIso,
+        ...scopeQuery
+      } as any),
     staleTime: 1000 * 30
   });
 
-  const trendData: TrendSeriesItem[] = useMemo(() => {
+  const trendData = useMemo(() => {
     const series: TrendSeriesItem[] = trendsResp?.data?.series ?? [];
-    return series.map(s => ({ date: s.date, value: s.value }));
+    return series.map(s => ({
+      date: s.date,
+      label: formatTrendDate(s.date),
+      value: s.value
+    }));
   }, [trendsResp]);
 
-  const frt = analiticsResp?.data?.first_response_time?.avg_minutes ?? 0;
-  const art = analiticsResp?.data?.resolution_time?.avg_minutes ?? 0;
-  const slaAdherence = analiticsResp?.data?.sla?.percent ?? 0;
+  const metricsData = analiticsResp?.data || {};
+  const totals = metricsData.totals || {};
+  const frtInfo = metricsData.first_response_time || {};
+  const resInfo = metricsData.resolution_time || {};
+  const slaInfo = metricsData.sla || {};
+  const csatInfo = metricsData.customer_satisfaction || {};
 
   const kpiCards = [
-    { title: 'First Response Time', value: `${frt} min`, icon: Clock, color: 'bg-blue-500' },
-    { title: 'Avg Resolution Time', value: `${art}h`, icon: TrendingUp, color: 'bg-green-500' },
-    { title: 'SLA Adherence', value: `${slaAdherence}%`, icon: Target, color: 'bg-purple-500' },
-    { title: 'Customer Satisfaction', value: '4.6/5', icon: Star, color: 'bg-yellow-500' }
+    {
+      title: 'First Response Time',
+      value: frtInfo.samples ? frtInfo.human || `${frtInfo.avg_minutes ?? 0}m` : '—',
+      subtext: `${frtInfo.samples || 0} ticket${frtInfo.samples === 1 ? '' : 's'} with first reply`,
+      icon: Clock,
+      color: 'bg-blue-600'
+    },
+    {
+      title: 'Avg Resolution Time',
+      value: resInfo.samples ? resInfo.human || `${resInfo.avg_hours ?? 0}h` : '—',
+      subtext:
+        resInfo.samples > 0
+          ? `${resInfo.avg_hours ?? Number(((resInfo.avg_minutes || 0) / 60).toFixed(2))}h avg (${resInfo.samples} resolved)`
+          : 'No resolved/closed tickets in range',
+      icon: TrendingUp,
+      color: 'bg-emerald-600'
+    },
+    {
+      title: 'SLA Adherence',
+      value: `${slaInfo.percent ?? 100}%`,
+      subtext: `${slaInfo.within_sla ?? 0} within SLA · ${slaInfo.breached_count ?? 0} breached`,
+      icon: Target,
+      color: 'bg-indigo-600'
+    },
+    {
+      title: 'Customer Satisfaction',
+      value: csatInfo.avg_rating !== null && csatInfo.avg_rating !== undefined ? `${csatInfo.avg_rating}/5` : 'No Ratings',
+      subtext: csatInfo.samples ? `Based on ${csatInfo.samples} rating${csatInfo.samples === 1 ? '' : 's'}` : 'Awaiting feedback',
+      icon: Star,
+      color: 'bg-amber-500'
+    }
   ];
 
-  const apiDistribution = prioritiesResp?.data?.distribution;
-  const priorityData =
-    Array.isArray(apiDistribution) && apiDistribution.length > 0
-      ? apiDistribution.map(item => {
-          const name = normalizePriorityLabel(item);
-          const key = name.toLowerCase();
-          const value = Number(item.count ?? item.value ?? 0);
-          return { name, value, color: PRIORITY_COLOR_MAP[key] ?? '#8884d8' };
-        })
-      : [
-          {
-            name: 'High',
-            value: tickets.filter(t => String(t.priority).toLowerCase() === 'high').length,
-            color: PRIORITY_COLOR_MAP.high
-          },
-          {
-            name: 'Medium',
-            value: tickets.filter(t => String(t.priority).toLowerCase() === 'medium').length,
-            color: PRIORITY_COLOR_MAP.medium
-          },
-          {
-            name: 'Low',
-            value: tickets.filter(t => String(t.priority).toLowerCase() === 'low').length,
-            color: PRIORITY_COLOR_MAP.low
-          }
-        ];
+  const priorityData = useMemo(() => {
+    const apiDistribution = prioritiesResp?.data?.distribution;
+    if (!Array.isArray(apiDistribution)) return [];
+    return apiDistribution.map((item, idx) => {
+      const name = normalizePriorityLabel(item);
+      const key = name.toLowerCase();
+      const value = Number(item.count ?? item.value ?? 0);
+      return {
+        name,
+        value,
+        color: PRIORITY_COLOR_MAP[key] ?? STATUS_COLORS[idx % STATUS_COLORS.length]
+      };
+    });
+  }, [prioritiesResp]);
+
+  const statusBreakdown: Array<{ name: string; count: number }> = metricsData.status_breakdown || [];
+  const categoryBreakdown: Array<{ name: string; count: number }> = metricsData.category_breakdown || [];
+  const sourceBreakdown: Array<{ name: string; count: number }> = metricsData.source_breakdown || [];
+  const topCustomers: any[] = metricsData.top_customers || [];
+  const agentsList: any[] = agentsPerfResp?.data?.agents || [];
+
+  const hourlySeries = useMemo(() => {
+    return (hourlyResp?.data?.series ?? []).map((h: any) => ({
+      hour: `${String(h.hour).padStart(2, '0')}:00`,
+      tickets: h.count
+    }));
+  }, [hourlyResp]);
 
   function tooltipFormatter(value: any) {
     if (value === null || value === undefined) return ['No data', ''];
-    if (selectedMetric === 'frt' || selectedMetric === 'art') {
-      return [`${value} min`, selectedMetric === 'frt' ? 'First Response Time' : 'Avg Resolution Time'];
-    }
-    if (selectedMetric === 'sla') {
-      return [`${Number(value).toFixed(2)}%`, 'SLA %'];
-    }
+    if (selectedMetric === 'frt') return [`${value} min`, 'First Response Time'];
+    if (selectedMetric === 'art') return [`${value}h`, 'Avg Resolution Time'];
+    if (selectedMetric === 'sla') return [`${Number(value).toFixed(1)}%`, 'SLA Adherence'];
     return [String(value), 'Tickets'];
   }
 
-  // PDF export: capture dashboardRef and export
   const handleExportPdf = async () => {
     if (!dashboardRef.current) return;
     setExportingPdf(true);
@@ -255,275 +330,550 @@ const AdvancedAnalytics: React.FC<{ tickets?: Ticket[] }> = ({ tickets = [] }) =
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
       const imgProps = (pdf as any).getImageProperties(imgData);
-      const imgWidth = imgProps.width;
-      const imgHeight = imgProps.height;
-      const ratio = Math.min(pageWidth / imgWidth, pageHeight / imgHeight);
+      const ratio = Math.min(pageWidth / imgProps.width, pageHeight / imgProps.height);
 
-      const displayWidth = imgWidth * ratio;
-      const displayHeight = imgHeight * ratio;
-
-      pdf.addImage(imgData, 'PNG', (pageWidth - displayWidth) / 2, 20, displayWidth, displayHeight);
-      const filename = `analytics_${fromIso.slice(0, 10)}_to_${toIso.slice(0, 10)}.pdf`;
-      pdf.save(filename);
+      pdf.addImage(
+        imgData,
+        'PNG',
+        (pageWidth - imgProps.width * ratio) / 2,
+        16,
+        imgProps.width * ratio,
+        imgProps.height * ratio
+      );
+      pdf.save(`analytics_${fromIso.slice(0, 10)}_to_${toIso.slice(0, 10)}.pdf`);
     } catch (err) {
       console.error('PDF export failed', err);
-      alert('Failed to generate PDF (see console).');
     } finally {
       setExportingPdf(false);
     }
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap justify-between items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Advanced Analytics</h1>
-          <p className="text-gray-600">Comprehensive performance metrics and insights</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Advanced Analytics &amp; Performance</h1>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Real-time ticket volume, SLA health, customer demand, and agent performance
+          </p>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isAdmin && (
+            <select
+              value={selectedAgentId}
+              onChange={e => setSelectedAgentId(e.target.value)}
+              className="border border-slate-200 bg-white rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">All Agents (Team)</option>
+              {agentOptions.map((u: any) => (
+                <option key={u.id} value={String(u.id)}>
+                  {`${u.first_name || ''} ${u.last_name || ''}`.trim() || u.email}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
             value={timeRange}
             onChange={e => setTimeRange(e.target.value as TimeRange)}
-            className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none"
+            className="border border-slate-200 bg-white rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="7d">Last 7 days</option>
             <option value="30d">Last 30 days</option>
             <option value="90d">Last 90 days</option>
-            <option value="1y">Last year</option>
+            <option value="1y">Last 12 months</option>
+            <option value="all">All Time</option>
           </select>
 
           <button
+            type="button"
             onClick={handleExportPdf}
             disabled={exportingPdf}
-            className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors flex items-center disabled:opacity-50"
-            title="Export visible dashboard to PDF"
+            className="bg-blue-600 text-white px-3.5 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center text-xs sm:text-sm font-medium disabled:opacity-50"
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-1.5 h-4 w-4" />
             {exportingPdf ? 'Exporting...' : 'Export PDF'}
           </button>
         </div>
       </div>
 
-      {/* Printable dashboard area */}
-      <div ref={dashboardRef} style={{ padding: 8, background: 'white' }}>
-        {/* KPI Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+      {/* Printable Report Area */}
+      <div ref={dashboardRef} className="space-y-4">
+        {/* Top 4 KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {analiticsLoading
             ? Array.from({ length: 4 }).map((_, i) => <KpiSkeleton key={i} />)
-            : kpiCards.map((kpi, index) => {
+            : kpiCards.map((kpi, idx) => {
                 const Icon = kpi.icon;
                 return (
-                  <div key={index} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-medium text-gray-600">{kpi.title}</p>
-                        <p className="text-3xl font-bold text-gray-900 mt-2">{kpi.value}</p>
-                      </div>
-                      <div className={`${kpi.color} p-3 rounded-lg`}>
-                        <Icon className="h-6 w-6 text-white" />
-                      </div>
+                  <div
+                    key={idx}
+                    className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-slate-500">{kpi.title}</p>
+                      <p className="text-2xl font-bold text-slate-900 mt-1 truncate">{kpi.value}</p>
+                      <p className="text-[11px] text-slate-400 mt-1 truncate">{kpi.subtext}</p>
+                    </div>
+                    <div className={`${kpi.color} p-2.5 rounded-xl shrink-0`}>
+                      <Icon className="h-5 w-5 text-white" />
                     </div>
                   </div>
                 );
               })}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Trends */}
+        {/* Ticket Volume & Health Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+              <TicketIcon className="h-3.5 w-3.5 text-blue-500" />
+              Total Tickets
+            </span>
+            <p className="text-lg font-bold text-slate-900 mt-0.5">{totals.tickets_count ?? 0}</p>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+              <Activity className="h-3.5 w-3.5 text-emerald-500" />
+              Open
+            </span>
+            <p className="text-lg font-bold text-emerald-700 mt-0.5">{totals.open_count ?? 0}</p>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+              <Layers className="h-3.5 w-3.5 text-blue-500" />
+              In Progress
+            </span>
+            <p className="text-lg font-bold text-blue-700 mt-0.5">{totals.in_progress_count ?? 0}</p>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+              <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+              Resolved / Closed
+            </span>
+            <p className="text-lg font-bold text-teal-700 mt-0.5">
+              {(totals.resolved_count ?? 0) + (totals.closed_count ?? 0)}
+            </p>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+              <AlertTriangle className="h-3.5 w-3.5 text-red-500" />
+              Unassigned / Breached
+            </span>
+            <p className="text-lg font-bold text-red-600 mt-0.5">
+              {totals.unassigned_count ?? 0} / {totals.breached_count ?? 0}
+            </p>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
+            <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5 text-indigo-500" />
+              Time Logged
+            </span>
+            <p className="text-lg font-bold text-slate-900 mt-0.5">
+              {formatMinutes(totals.total_time_spent_minutes ?? 0)}
+            </p>
+          </div>
+        </div>
+
+        {/* Charts Row 1: Ticket Trends & Priority Distribution */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {trendsLoading ? (
-            <ChartSkeleton />
+            <div className="lg:col-span-7">
+              <ChartSkeleton />
+            </div>
           ) : (
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-lg font-semibold text-gray-900">Ticket Trends</h2>
+            <div className="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">Ticket Trends</h2>
+                  <p className="text-xs text-slate-500">
+                    {trendInterval === 'month' ? 'Monthly' : 'Daily'} progression for selected range
+                  </p>
+                </div>
                 <select
                   value={selectedMetric}
                   onChange={e => setSelectedMetric(e.target.value as MetricKey)}
-                  className="text-sm border border-gray-300 rounded-md px-2 py-1"
+                  className="text-xs sm:text-sm border border-slate-200 bg-slate-50 rounded-lg px-2.5 py-1.5 text-slate-700"
                 >
-                  <option value="frt">First Response Time</option>
-                  <option value="art">Avg Resolution Time</option>
-                  <option value="sla">SLA Compliance</option>
-                  <option value="tickets">Tickets Count</option>
+                  <option value="tickets">Tickets Created</option>
+                  <option value="frt">First Response Time (min)</option>
+                  <option value="art">Avg Resolution Time (h)</option>
+                  <option value="sla">SLA Compliance (%)</option>
                 </select>
               </div>
 
-              <ResponsiveContainer width="100%" height={260}>
-                <AreaChart data={trendData as any}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis tickFormatter={v => (selectedMetric === 'sla' ? `${v}%` : v)} />
-                  <Tooltip formatter={v => tooltipFormatter(v)} />
-                  <Area
-                    type="monotone"
-                    dataKey="value"
-                    stroke="#3b82f6"
-                    fill="#3b82f6"
-                    fillOpacity={0.6}
-                    connectNulls={false}
-                    isAnimationActive={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-              {trendsError && <p className="text-sm text-red-500 mt-2">Error loading trends</p>}
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={trendData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} minTickGap={18} />
+                    <YAxis
+                      allowDecimals={selectedMetric !== 'tickets'}
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      tickFormatter={v => (selectedMetric === 'sla' ? `${v}%` : selectedMetric === 'art' ? `${v}h` : String(v))}
+                    />
+                    <Tooltip formatter={v => tooltipFormatter(v)} />
+                    <Area
+                      type="monotone"
+                      dataKey="value"
+                      stroke="#2563eb"
+                      strokeWidth={2}
+                      fill="#3b82f6"
+                      fillOpacity={0.22}
+                      dot={{ r: 3, fill: '#2563eb' }}
+                      activeDot={{ r: 5 }}
+                      connectNulls={true}
+                      isAnimationActive={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+              {trendsError && <p className="text-xs text-red-500 mt-2">Error loading trends</p>}
             </div>
           )}
 
-          {/* Priority */}
           {prioritiesLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Priority Distribution</h2>
-              <ResponsiveContainer width="100%" height={260}>
-                <RechartsPieChart>
-                  <Pie
-                    data={priorityData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    label={({ name, percent, value }) => `${name} ${value} (${(percent * 100).toFixed(0)}%)`}
-                    outerRadius={80}
-                    dataKey="value"
-                  >
-                    {priorityData.map((entry, i) => (
-                      <Cell key={`cell-${i}`} fill={entry.color} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                </RechartsPieChart>
-              </ResponsiveContainer>
+            <div className="lg:col-span-5">
+              <ChartSkeleton />
             </div>
-          )}
-
-          {/* Agent Performance */}
-          {agentsLoading ? (
-            <ChartSkeleton height={220} />
           ) : (
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Agent Performance</h2>
-              {agentsPerfResp?.data?.agents && agentsPerfResp.data.agents.length > 0 ? (
-                <div style={{ width: '100%', height: 220 }}>
-                  <ResponsiveContainer>
-                    <BarChart data={agentsPerfResp.data.agents}>
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis dataKey="name" />
-                      <YAxis />
-                      <Tooltip formatter={(value: any, name: any) => [value, name]} />
-                      <Bar dataKey="resolvedTickets" fill="#3b82f6" name="Resolved Tickets" />
-                      <Bar dataKey="slaCompliance" fill="#22c55e" name="SLA Compliance (%)" />
-                    </BarChart>
-                  </ResponsiveContainer>
+            <div className="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+              <div className="mb-3">
+                <h2 className="text-base font-semibold text-slate-900">Priority Distribution</h2>
+                <p className="text-xs text-slate-500">Breakdown by configured SLA priority</p>
+              </div>
+
+              {priorityData.length === 0 ? (
+                <div className="h-64 flex items-center justify-center text-xs text-slate-400">
+                  No tickets in the selected time range.
                 </div>
               ) : (
-                <div className="text-sm text-gray-500">No agent data available.</div>
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RechartsPieChart>
+                      <Pie
+                        data={priorityData}
+                        cx="50%"
+                        cy="46%"
+                        innerRadius={48}
+                        outerRadius={76}
+                        paddingAngle={2}
+                        dataKey="value"
+                      >
+                        {priorityData.map((entry, i) => (
+                          <Cell key={`cell-${i}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(val: any, name: any) => [`${val} tickets`, name]} />
+                      <Legend
+                        verticalAlign="bottom"
+                        wrapperStyle={{ fontSize: '12px' }}
+                        formatter={(value: string, entry: any) => `${value} (${entry?.payload?.value ?? 0})`}
+                      />
+                    </RechartsPieChart>
+                  </ResponsiveContainer>
+                </div>
               )}
-            </div>
-          )}
-
-          {/* Hourly */}
-          {hourlyLoading ? (
-            <ChartSkeleton />
-          ) : (
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Hourly Ticket Volume</h2>
-              <ResponsiveContainer width="100%" height={260}>
-                <LineChart
-                  data={
-                    (hourlyResp?.data?.series ?? []).map((h: any) => ({
-                      hour: `${String(h.hour).padStart(2, '0')}:00`,
-                      tickets: h.count
-                    })) ||
-                    Array.from({ length: 24 }, (_, hour) => {
-                      const hourTickets = tickets.filter(t => new Date(t.createdAt).getUTCHours() === hour);
-                      return { hour: `${hour}:00`, tickets: hourTickets.length };
-                    })
-                  }
-                >
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="hour" />
-                  <YAxis />
-                  <Tooltip />
-                  <Line
-                    type="monotone"
-                    dataKey="tickets"
-                    stroke="#f59e0b"
-                    strokeWidth={2}
-                    name="Tickets Created"
-                    dot={{ r: 3 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
             </div>
           )}
         </div>
 
-        {/* Agent table */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mt-4">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Detailed Agent Performance</h2>
+        {/* Charts Row 2: Status, Support Type/Source & Hourly Volume */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+            <h2 className="text-base font-semibold text-slate-900 mb-1">Status &amp; Support Type</h2>
+            <p className="text-xs text-slate-500 mb-3">Current workflow distribution</p>
+
+            <div className="space-y-3">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  Ticket Status
+                </span>
+                {statusBreakdown.length === 0 ? (
+                  <p className="text-xs text-slate-400">No data</p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {statusBreakdown.map(s => {
+                      const pct = totals.tickets_count ? Math.round((s.count / totals.tickets_count) * 100) : 0;
+                      return (
+                        <div key={s.name} className="space-y-1">
+                          <div className="flex justify-between text-xs">
+                            <span className="font-medium text-slate-700">{s.name}</span>
+                            <span className="font-semibold text-slate-900">
+                              {s.count} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div className="h-full bg-blue-600 rounded-full" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2 border-t border-slate-100">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  By Support Type
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {categoryBreakdown.length === 0 ? (
+                    <span className="text-xs text-slate-400">—</span>
+                  ) : (
+                    categoryBreakdown.map(c => (
+                      <span
+                        key={c.name}
+                        className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-medium"
+                      >
+                        {c.name}: {c.count}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  By Source
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {sourceBreakdown.length === 0 ? (
+                    <span className="text-xs text-slate-400">—</span>
+                  ) : (
+                    sourceBreakdown.map(s => (
+                      <span
+                        key={s.name}
+                        className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium"
+                      >
+                        {s.name}: {s.count}
+                      </span>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {hourlyLoading ? (
+            <div className="lg:col-span-8">
+              <ChartSkeleton />
+            </div>
+          ) : (
+            <div className="lg:col-span-8 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+              <div className="mb-3">
+                <h2 className="text-base font-semibold text-slate-900">Hourly Ticket Volume</h2>
+                <p className="text-xs text-slate-500">Tickets created by hour of day (UTC)</p>
+              </div>
+              <div className="h-64">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={hourlySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="hour" tick={{ fontSize: 11, fill: '#64748b' }} interval={2} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                    <Tooltip />
+                    <Bar dataKey="tickets" name="Tickets Created" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Agent Performance Chart & Detailed Leaderboard */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {agentsLoading ? (
+            <div className="lg:col-span-5">
+              <ChartSkeleton height={270} />
+            </div>
+          ) : (
+            <div className="lg:col-span-5 bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+              <div className="flex items-center gap-2 mb-1">
+                <Award className="h-4 w-4 text-blue-600" />
+                <h2 className="text-base font-semibold text-slate-900">Agent Performance Comparison</h2>
+              </div>
+              <p className="text-xs text-slate-500 mb-3">Assigned vs Resolved &amp; SLA Compliance %</p>
+
+              {agentsList.length > 0 ? (
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={agentsList} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <Tooltip />
+                      <Legend wrapperStyle={{ fontSize: '11px' }} />
+                      <Bar dataKey="totalTickets" fill="#94a3b8" name="Assigned" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="resolvedTickets" fill="#2563eb" name="Resolved/Closed" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="slaCompliance" fill="#10b981" name="SLA %" radius={[3, 3, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="h-64 flex items-center justify-center text-xs text-slate-400">
+                  No assigned agent ticket data in selected range.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Top Customers Table */}
+          <div className="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Users className="h-4 w-4 text-indigo-600" />
+                <div>
+                  <h2 className="text-base font-semibold text-slate-900">Top Customers by Ticket Volume</h2>
+                  <p className="text-[11px] text-slate-500">Click any customer to open details &amp; full report</p>
+                </div>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
+                  <tr>
+                    <th className="px-4 py-2.5">Customer</th>
+                    <th className="px-3 py-2.5 text-right">Total</th>
+                    <th className="px-3 py-2.5 text-right">Active</th>
+                    <th className="px-3 py-2.5 text-right">Resolved</th>
+                    <th className="px-3 py-2.5 text-right">Breached</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {topCustomers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                        No customer ticket activity in selected range.
+                      </td>
+                    </tr>
+                  ) : (
+                    topCustomers.map((c, i) => (
+                      <tr
+                        key={`${c.customerId ?? c.name}-${i}`}
+                        onClick={() => c.customerId && navigate(`/customers/${c.customerId}?tab=report`)}
+                        className={c.customerId ? 'cursor-pointer hover:bg-blue-50/50 transition-colors' : ''}
+                      >
+                        <td className="px-4 py-2.5">
+                          <div className="font-semibold text-slate-800 flex items-center gap-1">
+                            <span>{c.name}</span>
+                            {c.customerId && <ExternalLink className="h-3 w-3 text-blue-600 opacity-70" />}
+                          </div>
+                          {c.email && <div className="text-[11px] text-slate-400">{c.email}</div>}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-bold text-slate-900">{c.totalTickets}</td>
+                        <td className="px-3 py-2.5 text-right text-amber-700 font-medium">{c.openTickets}</td>
+                        <td className="px-3 py-2.5 text-right text-emerald-700 font-medium">{c.resolvedTickets}</td>
+                        <td className="px-3 py-2.5 text-right text-red-600 font-medium">{c.slaBreached}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        {/* Detailed Agent Performance Table */}
+        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">Detailed Agent &amp; User Performance</h2>
+              <p className="text-[11px] text-slate-500">
+                Click any agent to open their detailed profile and year/month ticket report
+              </p>
+            </div>
+          </div>
           <div className="overflow-x-auto">
             {agentsLoading ? (
               <TableSkeleton />
             ) : (
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
+              <table className="min-w-full divide-y divide-slate-200 text-xs">
+                <thead className="bg-slate-50 text-slate-500 uppercase text-[11px]">
                   <tr>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Agent
-                    </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Total
-                    </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Resolved
-                    </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Avg Resolution (h)
-                    </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      SLA %
-                    </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Cust. Satisfaction
-                    </th>
-                    <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Avg Resp (min)
-                    </th>
+                    <th className="px-4 py-2.5 text-left">Agent / User</th>
+                    <th className="px-3 py-2.5 text-right">Assigned</th>
+                    <th className="px-3 py-2.5 text-right">Active</th>
+                    <th className="px-3 py-2.5 text-right">Resolved</th>
+                    <th className="px-3 py-2.5 text-right">Res. Rate</th>
+                    <th className="px-3 py-2.5 text-right">Avg FRT</th>
+                    <th className="px-3 py-2.5 text-right">Avg Res</th>
+                    <th className="px-3 py-2.5 text-right">Replies</th>
+                    <th className="px-3 py-2.5 text-right">Time</th>
+                    <th className="px-3 py-2.5 text-right">SLA %</th>
+                    <th className="px-3 py-2.5 text-right">CSAT</th>
+                    <th className="px-4 py-2.5 text-right">Score</th>
                   </tr>
                 </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {agentsPerfResp?.data?.agents?.length ? (
-                    agentsPerfResp.data.agents.map((a: any) => (
-                      <tr key={a.agentId} className="hover:bg-gray-50">
-                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{a.name}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.totalTickets}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.resolvedTickets}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.avgResolutionTime}</td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm">
+                <tbody className="bg-white divide-y divide-slate-100">
+                  {agentsList.length > 0 ? (
+                    agentsList.map((a: any) => (
+                      <tr
+                        key={a.agentId}
+                        onClick={() => navigate(`/users/${a.agentId}?tab=report`)}
+                        className="hover:bg-blue-50/50 cursor-pointer transition-colors"
+                      >
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <div className="font-semibold text-slate-900 flex items-center gap-1">
+                            <span>{a.name}</span>
+                            <ExternalLink className="h-3 w-3 text-blue-600 opacity-70" />
+                          </div>
+                          {(a.role || a.department) && (
+                            <div className="text-[11px] text-slate-400">
+                              {[a.role, a.department].filter(Boolean).join(' · ')}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-semibold text-slate-900">{a.totalTickets}</td>
+                        <td className="px-3 py-2.5 text-right text-amber-700">
+                          {(a.openTickets ?? 0) + (a.inProgressTickets ?? 0)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-emerald-700 font-semibold">{a.resolvedTickets}</td>
+                        <td className="px-3 py-2.5 text-right text-slate-700">{a.resolutionRate ?? 0}%</td>
+                        <td className="px-3 py-2.5 text-right text-slate-700">{a.avgResponseTime ?? 0}m</td>
+                        <td className="px-3 py-2.5 text-right text-slate-700">{a.avgResolutionTime ?? 0}h</td>
+                        <td className="px-3 py-2.5 text-right text-slate-700">{a.commentsCount ?? 0}</td>
+                        <td className="px-3 py-2.5 text-right text-slate-700">
+                          {formatMinutes(a.timeSpentMinutes ?? 0)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
                           <span
-                            className={`font-medium ${
+                            className={`font-semibold ${
                               a.slaCompliance >= 90
-                                ? 'text-green-600'
-                                : a.slaCompliance >= 80
-                                ? 'text-yellow-600'
-                                : 'text-red-600'
+                                ? 'text-emerald-600'
+                                : a.slaCompliance >= 75
+                                  ? 'text-amber-600'
+                                  : 'text-red-600'
                             }`}
                           >
                             {a.slaCompliance}%
                           </span>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                          {a.customerSatisfaction ?? '—'}
+                        <td className="px-3 py-2.5 text-right text-slate-700">
+                          {a.customerSatisfaction !== null && a.customerSatisfaction !== undefined
+                            ? `${a.customerSatisfaction}/5`
+                            : '—'}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.avgResponseTime} min</td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                              (a.performanceScore ?? 0) >= 80
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : (a.performanceScore ?? 0) >= 60
+                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                  : 'bg-red-50 text-red-700 border border-red-200'
+                            }`}
+                          >
+                            {a.performanceScore ?? 0}/100
+                          </span>
+                        </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={7} className="px-4 py-4 text-sm text-gray-500">
-                        No agent data available.
+                      <td colSpan={12} className="px-4 py-8 text-center text-slate-400">
+                        No agent performance data available for this range.
                       </td>
                     </tr>
                   )}
@@ -538,642 +888,3 @@ const AdvancedAnalytics: React.FC<{ tickets?: Ticket[] }> = ({ tickets = [] }) =
 };
 
 export default AdvancedAnalytics;
-
-// import React, { useMemo, useState } from 'react';
-// import { useQuery } from '@tanstack/react-query';
-// import { Clock, Star, Target, TrendingUp, Download } from 'lucide-react';
-// import {
-//   Area,
-//   AreaChart,
-//   Bar,
-//   BarChart,
-//   CartesianGrid,
-//   Cell,
-//   Line,
-//   LineChart,
-//   Pie,
-//   PieChart as RechartsPieChart,
-//   ResponsiveContainer,
-//   Tooltip,
-//   XAxis,
-//   YAxis
-// } from 'recharts';
-
-// // <-- UPDATED IMPORT PATH: adjust this if your services folder is located differently
-// import {
-//   agentsPerformanceFn,
-//   analiticsDataFn,
-//   hourlyDataFn,
-//   priorityDataFn,
-//   trendsDataFn
-// } from '../services/Dashboard';
-
-// type TimeRange = '7d' | '30d' | '90d' | '1y';
-// type MetricKey = 'frt' | 'art' | 'sla' | 'tickets';
-
-// interface PriorityDistributionItem {
-//   priority?: number | string;
-//   count?: number;
-//   value?: number;
-//   priority_label?: string;
-//   label?: string;
-// }
-// interface PrioritiesApiData {
-//   range?: { from: string; to: string };
-//   distribution?: PriorityDistributionItem[];
-// }
-// interface TrendSeriesItem {
-//   date: string;
-//   value: number | null;
-// }
-// interface TrendsApiData {
-//   metric?: string;
-//   interval?: string;
-//   range?: { from: string; to: string };
-//   series?: TrendSeriesItem[];
-// }
-// interface Ticket {
-//   id?: string | number;
-//   createdAt: string;
-//   firstResponseAt?: string;
-//   resolvedAt?: string;
-//   status?: string;
-//   priority?: string | number;
-//   timeSpent?: number;
-// }
-
-// interface AgentPerformance {
-//   totalTickets: number;
-//   resolvedTickets: number;
-//   avgResolutionTime: number;
-//   slaCompliance: number;
-//   customerSatisfaction: number;
-//   responseTime: number;
-// }
-// interface Agent {
-//   id?: string | number;
-//   name: string;
-//   performance: AgentPerformance;
-// }
-
-// interface AdvancedAnalyticsProps {
-//   tickets?: Ticket[];
-//   agents?: Agent[];
-// }
-
-// /* ---------- Helpers ---------- */
-// const PRIORITY_COLOR_MAP: Record<string, string> = {
-//   high: '#ef4444',
-//   medium: '#f59e0b',
-//   low: '#22c55e',
-//   urgent: '#b91c1c',
-//   normal: '#3b82f6'
-// };
-
-// const NUMERIC_PRIORITY_MAP: Record<number, string> = {
-//   36: 'High',
-//   38: 'Medium'
-// };
-
-// function normalizePriorityLabel(item: PriorityDistributionItem): string {
-//   if (item.priority_label) return String(item.priority_label);
-//   if (item.label) return String(item.label);
-//   if (typeof item.priority === 'number') return NUMERIC_PRIORITY_MAP[item.priority] ?? String(item.priority);
-//   if (typeof item.priority === 'string') return item.priority;
-//   return 'Unknown';
-// }
-
-// const METRIC_TO_API: Record<MetricKey, string> = {
-//   frt: 'first_response_time',
-//   art: 'resolution_time',
-//   sla: 'sla_adherence',
-//   tickets: 'tickets_count'
-// };
-
-// function getDateRangeForTimeRange(timeRange: TimeRange) {
-//   const to = new Date();
-//   const from = new Date();
-//   if (timeRange === '7d') from.setDate(to.getDate() - 6);
-//   else if (timeRange === '30d') from.setDate(to.getDate() - 29);
-//   else if (timeRange === '90d') from.setDate(to.getDate() - 89);
-//   else if (timeRange === '1y') from.setFullYear(to.getFullYear() - 1);
-//   return { from: from.toISOString(), to: to.toISOString() };
-// }
-
-// /* ---------- Component ---------- */
-// const AdvancedAnalytics: React.FC<AdvancedAnalyticsProps> = ({ tickets = [] }) => {
-//   const [timeRange, setTimeRange] = useState<TimeRange>('30d');
-//   const [selectedMetric, setSelectedMetric] = useState<MetricKey>('frt');
-//   const { from: rangeFromIso, to: rangeToIso } = useMemo(() => getDateRangeForTimeRange(timeRange), [timeRange]);
-
-//   // Analytics + Priority queries (unchanged; they still use your service functions)
-//   const { data: analiticsResp } = useQuery({
-//     queryKey: ['analiticsData'],
-//     queryFn: () => analiticsDataFn(),
-//     staleTime: 1000 * 60 * 2
-//   });
-
-//   const { data: prioritiesResp } = useQuery<{ data?: PrioritiesApiData }, Error>({
-//     queryKey: ['priorityData'],
-//     queryFn: () => priorityDataFn(),
-//     staleTime: 1000 * 60 * 2
-//   });
-//   const { data: hourlyResp } = useQuery<{ data?: any }, Error>({
-//     queryKey: ['hourlyData', rangeFromIso, rangeToIso],
-//     queryFn: () => hourlyDataFn({ from: rangeFromIso, to: rangeToIso }),
-//     staleTime: 1000 * 30
-//   });
-
-//   const { data: agentsPerfResp } = useQuery<{ data?: any }>({
-//     queryKey: ['agentsPerformance', rangeFromIso, rangeToIso],
-//     queryFn: () => agentsPerformanceFn({ from: rangeFromIso, to: rangeToIso }),
-//     staleTime: 1000 * 60
-//   });
-//   // ---------- Trends: dynamic, uses backend series
-//   const apiMetric = METRIC_TO_API[selectedMetric];
-//   const { from, to } = useMemo(() => getDateRangeForTimeRange(timeRange), [timeRange]);
-
-//   // useQuery keyed by metric + range so react-query caches properly
-//   const {
-//     data: trendsResp,
-//     isLoading: trendsLoading,
-//     error: trendsError
-//   } = useQuery<{ data?: TrendsApiData }, Error>({
-//     queryKey: ['trendsData', apiMetric, from, to],
-//     queryFn: () =>
-//       trendsDataFn({
-//         metric: apiMetric,
-//         interval: 'day',
-//         from,
-//         to
-//       }),
-//     // keepPreviousData: true,
-//     staleTime: 1000 * 30
-//   });
-
-//   // map backend series => chart-friendly data, keep nulls to show gaps
-//   const trendData = useMemo(() => {
-//     const series: TrendSeriesItem[] = trendsResp?.data?.series ?? [];
-//     return series.map(s => ({ date: s.date, value: s.value }));
-//   }, [trendsResp]);
-//   console.log('Trend Data:', trendData);
-
-//   // rest of component (KPIs, priority pie, agent charts) left intact
-//   const calculateFRT = (): number => {
-//     const withFRT = tickets.filter(t => !!t.firstResponseAt);
-//     if (withFRT.length === 0) return 0;
-//     const total = withFRT.reduce((acc, t) => {
-//       const c = new Date(t.createdAt).getTime();
-//       const f = new Date(t.firstResponseAt!).getTime();
-//       return acc + (f - c) / (1000 * 60);
-//     }, 0);
-//     return Math.round((total / withFRT.length) * 100) / 100;
-//   };
-
-//   const calculateART = (): number => {
-//     const resolved = tickets.filter(t => !!t.resolvedAt);
-//     if (resolved.length === 0) return 0;
-//     const total = resolved.reduce((acc, t) => {
-//       const c = new Date(t.createdAt).getTime();
-//       const r = new Date(t.resolvedAt!).getTime();
-//       return acc + (r - c) / (1000 * 60 * 60);
-//     }, 0);
-//     return Math.round((total / resolved.length) * 100) / 100;
-//   };
-
-//   const frt = analiticsResp?.data?.first_response_time?.avg_minutes ?? calculateFRT();
-//   const art = analiticsResp?.data?.resolution_time?.avg_minutes ?? calculateART();
-//   const slaAdherence = analiticsResp?.data?.sla?.percent ?? 0;
-
-//   const kpiCards = [
-//     { title: 'First Response Time', value: `${frt} min`, icon: Clock, color: 'bg-blue-500' },
-//     { title: 'Avg Resolution Time', value: `${art}h`, icon: TrendingUp, color: 'bg-green-500' },
-//     { title: 'SLA Adherence', value: `${slaAdherence}%`, icon: Target, color: 'bg-purple-500' },
-//     { title: 'Customer Satisfaction', value: '4.6/5', icon: Star, color: 'bg-yellow-500' }
-//   ];
-
-//   const apiDistribution = prioritiesResp?.data?.distribution;
-//   const priorityDataFromApi =
-//     Array.isArray(apiDistribution) && apiDistribution.length > 0
-//       ? apiDistribution.map(item => {
-//           const name = normalizePriorityLabel(item);
-//           const key = name.toLowerCase();
-//           const value = Number(item.count ?? item.value ?? 0);
-//           return { name, value, color: PRIORITY_COLOR_MAP[key] ?? '#8884d8' };
-//         })
-//       : null;
-
-//   const priorityDataFallback = [
-//     {
-//       name: 'High',
-//       value: tickets.filter(t => String(t.priority).toLowerCase() === 'high').length,
-//       color: PRIORITY_COLOR_MAP.high
-//     },
-//     {
-//       name: 'Medium',
-//       value: tickets.filter(t => String(t.priority).toLowerCase() === 'medium').length,
-//       color: PRIORITY_COLOR_MAP.medium
-//     },
-//     {
-//       name: 'Low',
-//       value: tickets.filter(t => String(t.priority).toLowerCase() === 'low').length,
-//       color: PRIORITY_COLOR_MAP.low
-//     }
-//   ];
-
-//   const priorityData = priorityDataFromApi ?? priorityDataFallback;
-
-//   // const agentPerformanceData = (agents || []).map(agent => ({
-//   //   name: agent.name,
-//   //   totalTickets: agent.performance?.totalTickets ?? 0,
-//   //   resolvedTickets: agent.performance?.resolvedTickets ?? 0,
-//   //   avgResolutionTime: agent.performance?.avgResolutionTime ?? 0,
-//   //   slaCompliance: agent.performance?.slaCompliance ?? 0,
-//   //   customerSatisfaction: agent.performance?.customerSatisfaction ?? 0,
-//   //   responseTime: agent.performance?.responseTime ?? 0
-//   // }));
-
-//   function tooltipFormatter(value: any) {
-//     if (value === null || value === undefined) return ['No data', ''];
-//     if (selectedMetric === 'frt' || selectedMetric === 'art') {
-//       return [`${value} min`, selectedMetric === 'frt' ? 'First Response Time' : 'Avg Resolution Time'];
-//     }
-//     if (selectedMetric === 'sla') {
-//       return [`${Number(value).toFixed(2)}%`, 'SLA %'];
-//     }
-//     return [String(value), 'Tickets'];
-//   }
-
-//   return (
-//     <div className="space-y-6">
-//       {/* Header */}
-//       <div className="flex justify-between items-center">
-//         <div>
-//           <h1 className="text-2xl font-bold text-gray-900">Advanced Analytics</h1>
-//           <p className="text-gray-600">Comprehensive performance metrics and insights</p>
-//           {prioritiesResp?.data?.range && (
-//             <p className="text-xs text-gray-500 mt-1">
-//               Priority data range: {new Date(prioritiesResp.data.range.from).toLocaleDateString()} —{' '}
-//               {new Date(prioritiesResp.data.range.to).toLocaleDateString()}
-//             </p>
-//           )}
-//         </div>
-
-//         <div className="flex items-center space-x-3">
-//           <select
-//             value={timeRange}
-//             onChange={e => setTimeRange(e.target.value as TimeRange)}
-//             className="border border-gray-300 rounded-md px-3 py-2 focus:outline-none"
-//           >
-//             <option value="7d">Last 7 days</option>
-//             <option value="30d">Last 30 days</option>
-//             <option value="90d">Last 90 days</option>
-//             <option value="1y">Last year</option>
-//           </select>
-//           <button className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors flex items-center">
-//             <Download className="mr-2 h-4 w-4" />
-//             Export
-//           </button>
-//         </div>
-//       </div>
-
-//       {/* KPI Cards */}
-//       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-//         {kpiCards.map((kpi, index) => {
-//           const Icon = kpi.icon;
-//           return (
-//             <div key={index} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-//               <div className="flex items-center justify-between">
-//                 <div>
-//                   <p className="text-sm font-medium text-gray-600">{kpi.title}</p>
-//                   <p className="text-3xl font-bold text-gray-900 mt-2">{kpi.value}</p>
-//                 </div>
-//                 <div className={`${kpi.color} p-3 rounded-lg`}>
-//                   <Icon className="h-6 w-6 text-white" />
-//                 </div>
-//               </div>
-//             </div>
-//           );
-//         })}
-//       </div>
-
-//       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-//         {/* Trends (UPDATED: dynamic, uses backend series) */}
-//         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-//           <div className="flex items-center justify-between mb-4">
-//             <h2 className="text-lg font-semibold text-gray-900">Ticket Trends</h2>
-//             <select
-//               value={selectedMetric}
-//               onChange={e => setSelectedMetric(e.target.value as MetricKey)}
-//               className="text-sm border border-gray-300 rounded-md px-2 py-1"
-//             >
-//               <option value="frt">First Response Time</option>
-//               <option value="art">Avg Resolution Time</option>
-//               <option value="sla">SLA Compliance</option>
-//               <option value="tickets">Tickets Count</option>
-//             </select>
-//           </div>
-
-//           <ResponsiveContainer width="100%" height={300}>
-//             <AreaChart data={trendData as any}>
-//               <CartesianGrid strokeDasharray="3 3" />
-//               <XAxis dataKey="date" />
-//               <YAxis tickFormatter={v => (selectedMetric === 'sla' ? `${v}%` : v)} />
-//               <Tooltip formatter={v => tooltipFormatter(v)} />
-//               <Area
-//                 type="monotone"
-//                 dataKey="value"
-//                 stroke="#3b82f6"
-//                 fill="#3b82f6"
-//                 fillOpacity={0.6}
-//                 name={
-//                   selectedMetric === 'frt'
-//                     ? 'First response time (min)'
-//                     : selectedMetric === 'art'
-//                     ? 'Average resolution time (min)'
-//                     : selectedMetric === 'sla'
-//                     ? 'SLA (%)'
-//                     : 'Tickets'
-//                 }
-//                 connectNulls={false}
-//                 isAnimationActive={false}
-//               />
-//             </AreaChart>
-//           </ResponsiveContainer>
-
-//           {trendsLoading && <p className="text-sm text-gray-500 mt-2">Loading trends...</p>}
-//           {trendsError && <p className="text-sm text-red-500 mt-2">Error loading trends</p>}
-//         </div>
-
-//         {/* Priority Distribution */}
-//         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-//           <h2 className="text-lg font-semibold text-gray-900 mb-4">Priority Distribution</h2>
-//           <ResponsiveContainer width="100%" height={300}>
-//             <RechartsPieChart>
-//               <Pie
-//                 data={priorityData}
-//                 cx="50%"
-//                 cy="50%"
-//                 labelLine={false}
-//                 label={({ name, percent, value }) => `${name} ${value} (${(percent * 100).toFixed(0)}%)`}
-//                 outerRadius={80}
-//                 dataKey="value"
-//               >
-//                 {priorityData.map((entry, i) => (
-//                   <Cell key={`cell-${i}`} fill={entry.color} />
-//                 ))}
-//               </Pie>
-//               <Tooltip />
-//             </RechartsPieChart>
-//           </ResponsiveContainer>
-//         </div>
-
-//         {/* Agent Performance */}
-//         {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-//           <h2 className="text-lg font-semibold text-gray-900 mb-4">Agent Performance</h2>
-//           {agentPerformanceData.length === 0 ? (
-//             <div className="text-sm text-gray-500">No agent data available.</div>
-//           ) : (
-//             <ResponsiveContainer width="100%" height={300}>
-//               <BarChart data={agentPerformanceData}>
-//                 <CartesianGrid strokeDasharray="3 3" />
-//                 <XAxis dataKey="name" />
-//                 <YAxis />
-//                 <Tooltip />
-//                 <Bar dataKey="resolvedTickets" fill="#3b82f6" name="Resolved Tickets" />
-//                 <Bar dataKey="slaCompliance" fill="#22c55e" name="SLA Compliance %" />
-//               </BarChart>
-//             </ResponsiveContainer>
-//           )}
-//         </div> */}
-//         {/* Agent Performance */}
-//         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-//           <h2 className="text-lg font-semibold text-gray-900 mb-4">Agent Performance</h2>
-
-//           {/* Loading / Error */}
-//           {/* {agentsPerfLoading && <div className="text-sm text-gray-500">Loading agent performance...</div>}
-//           {agentsPerfError && <div className="text-sm text-red-500">Error loading agent performance</div>} */}
-
-//           {/* When no data */}
-//           {/* {!agentsPerfLoading && (!agentsPerfResp?.data?.agents || agentsPerfResp.data.agents.length === 0) && (
-//             <div className="text-sm text-gray-500">No agent data available.</div>
-//           )} */}
-
-//           {/* Chart + Table */}
-//           {agentsPerfResp?.data?.agents && agentsPerfResp.data.agents.length > 0 && (
-//             <>
-//               {/* Small bar chart for resolvedTickets */}
-//               <div style={{ width: '100%', height: 260 }}>
-//                 <ResponsiveContainer>
-//                   <BarChart data={agentsPerfResp.data.agents}>
-//                     <CartesianGrid strokeDasharray="3 3" />
-//                     <XAxis dataKey="name" />
-//                     <YAxis />
-//                     <Tooltip formatter={(value: any, name: any) => [value, name]} />
-//                     <Bar dataKey="resolvedTickets" fill="#3b82f6" name="Resolved Tickets" />
-//                     <Bar dataKey="slaCompliance" fill="#22c55e" name="SLA Compliance (%)" />
-//                   </BarChart>
-//                 </ResponsiveContainer>
-//               </div>
-//             </>
-//           )}
-//         </div>
-
-//         {/* Hourly Ticket Volume */}
-//         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-//           <h2 className="text-lg font-semibold text-gray-900 mb-4">Hourly Ticket Volume</h2>
-
-//           <ResponsiveContainer width="100%" height={300}>
-//             <LineChart
-//               data={
-//                 // prefer API data if present
-//                 (hourlyResp?.data?.series ?? null)?.map((h: any) => ({
-//                   hour: `${String(h.hour).padStart(2, '0')}:00`,
-//                   tickets: h.count
-//                 })) ||
-//                 // fallback to tickets prop if API not available
-//                 Array.from({ length: 24 }, (_, hour) => {
-//                   const hourTickets = tickets.filter(t => new Date(t.createdAt).getUTCHours() === hour);
-//                   return { hour: `${hour}:00`, tickets: hourTickets.length };
-//                 })
-//               }
-//             >
-//               <CartesianGrid strokeDasharray="3 3" />
-//               <XAxis dataKey="hour" />
-//               <YAxis />
-//               <Tooltip />
-//               <Line
-//                 type="monotone"
-//                 dataKey="tickets"
-//                 stroke="#f59e0b"
-//                 strokeWidth={2}
-//                 name="Tickets Created"
-//                 dot={{ r: 3 }}
-//               />
-//             </LineChart>
-//           </ResponsiveContainer>
-
-//           {/* {hourlyLoading && <p className="text-sm text-gray-500 mt-2">Loading hourly data...</p>}
-//   {hourlyError && <p className="text-sm text-red-500 mt-2">Error loading hourly data</p>} */}
-//         </div>
-//       </div>
-
-//       {/* Agent table */}
-//       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-//         <div className="p-6 border-b border-gray-200">
-//           <h2 className="text-lg font-semibold text-gray-900">Detailed Agent Performance</h2>
-//         </div>
-//         {/* Table */}
-//         <div className="overflow-x-auto">
-//           <table className="min-w-full divide-y divide-gray-200">
-//             <thead className="bg-gray-50">
-//               <tr>
-//                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Agent
-//                 </th>
-//                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Total
-//                 </th>
-//                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Resolved
-//                 </th>
-//                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Avg Resolution (h)
-//                 </th>
-//                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   SLA %
-//                 </th>
-//                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Cust. Satisfaction
-//                 </th>
-//                 <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Avg Resp (min)
-//                 </th>
-//               </tr>
-//             </thead>
-//             <tbody className="bg-white divide-y divide-gray-200">
-//               {agentsPerfResp?.data?.agents.map((a: any, idx: number) => (
-//                 <tr key={a.agentId} className="hover:bg-gray-50">
-//                   <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">{a.name}</td>
-//                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.totalTickets}</td>
-//                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.resolvedTickets}</td>
-//                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.avgResolutionTime}</td>
-//                   <td className="px-4 py-3 whitespace-nowrap text-sm">
-//                     <span
-//                       className={`font-medium ${
-//                         a.slaCompliance >= 90
-//                           ? 'text-green-600'
-//                           : a.slaCompliance >= 80
-//                           ? 'text-yellow-600'
-//                           : 'text-red-600'
-//                       }`}
-//                     >
-//                       {a.slaCompliance}%
-//                     </span>
-//                   </td>
-//                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.customerSatisfaction ?? '—'}</td>
-//                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{a.avgResponseTime} min</td>
-//                 </tr>
-//               ))}
-//             </tbody>
-//           </table>
-//         </div>
-//         {/* <div className="overflow-x-auto">
-//           <table className="min-w-full divide-y divide-gray-200">
-//             <thead className="bg-gray-50">
-//               <tr>
-//                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Agent
-//                 </th>
-//                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Total Tickets
-//                 </th>
-//                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Resolved
-//                 </th>
-//                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Avg Resolution Time
-//                 </th>
-//                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   SLA Compliance
-//                 </th>
-//                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Customer Satisfaction
-//                 </th>
-//                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Avg Response Time
-//                 </th>
-//                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-//                   Performance Score
-//                 </th>
-//               </tr>
-//             </thead>
-//             <tbody className="bg-white divide-y divide-gray-200">
-//               {agentPerformanceData.length === 0 ? (
-//                 <tr>
-//                   <td colSpan={8} className="px-6 py-4 text-sm text-gray-500">
-//                     No agent data available.
-//                   </td>
-//                 </tr>
-//               ) : (
-//                 agentPerformanceData.map((agent, idx) => {
-//                   const performanceScore =
-//                     (agent.slaCompliance || 0) * 0.4 +
-//                     (agent.customerSatisfaction || 0) * 20 * 0.3 +
-//                     Math.max(0, 100 - (agent.responseTime || 0)) * 0.3;
-//                   return (
-//                     <tr key={idx} className="hover:bg-gray-50">
-//                       <td className="px-6 py-4 whitespace-nowrap">
-//                         <div className="text-sm font-medium text-gray-900">{agent.name}</div>
-//                       </td>
-//                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{agent.totalTickets}</td>
-//                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{agent.resolvedTickets}</td>
-//                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{agent.avgResolutionTime}h</td>
-//                       <td className="px-6 py-4 whitespace-nowrap">
-//                         <div className="flex items-center">
-//                           <span
-//                             className={`text-sm font-medium ${
-//                               agent.slaCompliance >= 90
-//                                 ? 'text-green-600'
-//                                 : agent.slaCompliance >= 80
-//                                 ? 'text-yellow-600'
-//                                 : 'text-red-600'
-//                             }`}
-//                           >
-//                             {agent.slaCompliance}%
-//                           </span>
-//                         </div>
-//                       </td>
-//                       <td className="px-6 py-4 whitespace-nowrap">
-//                         <div className="flex items-center">
-//                           <Star className="h-4 w-4 text-yellow-400 mr-1" />
-//                           <span className="text-sm text-gray-900">{agent.customerSatisfaction}</span>
-//                         </div>
-//                       </td>
-//                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{agent.responseTime} min</td>
-//                       <td className="px-6 py-4 whitespace-nowrap">
-//                         <span
-//                           className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-//                             performanceScore >= 80
-//                               ? 'bg-green-100 text-green-800'
-//                               : performanceScore >= 60
-//                               ? 'bg-yellow-100 text-yellow-800'
-//                               : 'bg-red-100 text-red-800'
-//                           }`}
-//                         >
-//                           {Math.round(performanceScore)}
-//                         </span>
-//                       </td>
-//                     </tr>
-//                   );
-//                 })
-//               )}
-//             </tbody>
-//           </table>
-//         </div> */}
-//       </div>
-//     </div>
-//   );
-// };
-
-// export default AdvancedAnalytics;

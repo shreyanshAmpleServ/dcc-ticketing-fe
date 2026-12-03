@@ -53,6 +53,14 @@ export const customerTicketsFn = async (
   return response.data;
 };
 
+export const customerReportFn = async (
+  customerId: number,
+  params?: { year?: number | string }
+) => {
+  const response = await axiosInstance.get(`/customers/${customerId}/report`, { params });
+  return response.data;
+};
+
 /**
  * Create customer
  * @param {Customer} body - customer data

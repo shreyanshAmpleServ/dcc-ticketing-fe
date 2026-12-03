@@ -4,6 +4,7 @@ import { useFormik } from 'formik';
 import React from 'react';
 import toast from 'react-hot-toast';
 import { createCompanyFn, updateCompanyFn } from 'services/Companies';
+import SignatureEditor from 'shared/SignatureEditor';
 import { Company } from 'types/Companies';
 
 const ManageCompany: React.FC<{
@@ -23,7 +24,11 @@ const ManageCompany: React.FC<{
       contact_phone: selected?.contact_phone || '',
       address: selected?.address || '',
       signature: selected?.signature || '',
-      is_active: selected?.is_active?.toString() || 'true',
+      is_active: selected
+        ? selected.is_active === true || selected.is_active === 'Y' || selected.is_active === 'true'
+          ? 'true'
+          : 'false'
+        : 'true',
       created_at: selected?.created_at || new Date().toISOString().split('T')[0]
     },
     enableReinitialize: true,
@@ -73,7 +78,7 @@ const ManageCompany: React.FC<{
 
   return (
     <Modal open={open} onClose={handleClose}>
-      <ModalDialog size="md" component={Sheet} className="!w-[500px] sm:!w-[40%]">
+      <ModalDialog size="md" component={Sheet} className="!w-[94%] sm:!w-[560px] max-h-[90vh] overflow-y-auto">
         <div className="flex justify-between items-center">
           <div>
             <p className="text-lg font-semibold">{isEdit ? 'Edit Company' : 'Create Company'}</p>
@@ -145,20 +150,12 @@ const ManageCompany: React.FC<{
             />
           </div>
 
-          <div>
-            <label className="text-sm font-medium">Company Email Signature</label>
-            <textarea
-              name="signature"
-              value={formik.values.signature}
-              onChange={formik.handleChange}
-              className="border rounded-md px-3 py-2 w-full text-sm"
-              rows={3}
-              placeholder="Regards,\nDoubleclick Support Team\nsupport@doubleclick.co.tz"
-            />
-            <p className="text-xs text-gray-500 mt-1">
-              Sent automatically in customer auto-reply and satisfaction feedback emails.
-            </p>
-          </div>
+          <SignatureEditor
+            label="Company Email Signature"
+            value={formik.values.signature}
+            onChange={val => formik.setFieldValue('signature', val)}
+            helperText="Sent automatically in customer auto-reply and satisfaction feedback emails."
+          />
 
           <div>
             <label className="text-sm font-medium">Status</label>

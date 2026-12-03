@@ -1,8 +1,9 @@
 import { Avatar, Button, Chip, IconButton, Input, Option, Select, Stack, Typography } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Edit, Plus, Search, Trash2 } from 'lucide-react';
+import { BarChart3, Edit, Plus, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 import { deleteUserFn, usersFn } from 'services/users';
 import { User } from 'types';
 import CustomTable, { CustomTableColumn } from 'shared/CustomTable';
@@ -23,6 +24,7 @@ const UserManagement = () => {
   const [pageSize, setPageSize] = useState(7);
   const { user: authUser } = useAuth();
   const isAdmin = isAdminUser(authUser);
+  const navigate = useNavigate();
   const { data: usersData, isLoading } = useQuery({
     queryKey: ['users', currentPage, pageSize, search, roleFilter],
     queryFn: () =>
@@ -99,9 +101,17 @@ const UserManagement = () => {
             {!record.avatar && (record.first_name?.[0]?.toUpperCase() || 'U')}
           </Avatar>
           <div>
-            <Typography level="body-sm" fontWeight="md" sx={{ textTransform: 'capitalize' }}>
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                navigate(`/users/${record.id}`);
+              }}
+              className="text-left text-sm font-semibold text-blue-700 hover:text-blue-800 hover:underline capitalize block"
+              title="View user details and ticket report"
+            >
               {`${record.first_name || ''} ${record.last_name || ''}`.trim()}
-            </Typography>
+            </button>
             <Typography level="body-xs" sx={{ color: 'text.tertiary' }}>
               {record.email}
             </Typography>
@@ -164,10 +174,8 @@ const UserManagement = () => {
       title: 'CREATED AT',
       sortable: true,
       render: createdAt => <Typography level="body-sm">{moment(createdAt).format('DD/MM/YYYY')}</Typography>
-    }
-  ];
-  if (isAdmin) {
-    columns.push({
+    },
+    {
       key: 'actions',
       dataIndex: 'id',
       title: 'ACTIONS',
@@ -177,31 +185,48 @@ const UserManagement = () => {
             size="sm"
             variant="plain"
             color="primary"
+            title="User Details & Report"
             onClick={e => {
               e.stopPropagation();
-              setSelected(record);
-              setOpen(true);
+              navigate(`/users/${record.id}?tab=report`);
             }}
           >
-            <Edit size={16} />
+            <BarChart3 size={16} />
           </IconButton>
 
-          <PopConfirm
-            title="Delete User"
-            description={`Are you sure you want to delete ${record.first_name} ${record.last_name}?`}
-            okText="Delete"
-            cancelText="Cancel"
-            placement="top"
-            onConfirm={() => handleDeleteUser(record)}
-          >
-            <IconButton size="sm" variant="plain" color="danger" loading={deleting}>
-              <Trash2 size={16} />
-            </IconButton>
-          </PopConfirm>
+          {isAdmin && (
+            <>
+              <IconButton
+                size="sm"
+                variant="plain"
+                color="primary"
+                onClick={e => {
+                  e.stopPropagation();
+                  setSelected(record);
+                  setOpen(true);
+                }}
+              >
+                <Edit size={16} />
+              </IconButton>
+
+              <PopConfirm
+                title="Delete User"
+                description={`Are you sure you want to delete ${record.first_name} ${record.last_name}?`}
+                okText="Delete"
+                cancelText="Cancel"
+                placement="top"
+                onConfirm={() => handleDeleteUser(record)}
+              >
+                <IconButton size="sm" variant="plain" color="danger" loading={deleting}>
+                  <Trash2 size={16} />
+                </IconButton>
+              </PopConfirm>
+            </>
+          )}
         </Stack>
       )
-    });
-  }
+    }
+  ];
 
   return (
     <div className="space-y-3">

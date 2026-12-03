@@ -6,7 +6,8 @@ import UserActivityStats from 'pages/UserActivityStats';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { departmentsFn } from 'services/Department';
-import { updateUserFn } from 'services/users';
+import { updateProfileFn } from 'services/users';
+import SignatureEditor from 'shared/SignatureEditor';
 
 const UserProfile = () => {
   const { user: selected, refetchUser } = useAuth();
@@ -45,13 +46,15 @@ const UserProfile = () => {
 
   // Update user mutation
   const { mutate: updateUser, isPending: isUpdatingUser } = useMutation({
-    mutationFn: updateUserFn,
+    mutationFn: updateProfileFn,
     onSuccess: res => {
-      toast.success(res.message);
+      if (res?.user) {
+        localStorage.setItem('user', JSON.stringify(res.user));
+      }
       setIsEditing(false);
       refetchUser();
     },
-    onError: () => toast.error('Failed to update profile')
+    onError: (err: any) => toast.error(err?.response?.data?.error || 'Failed to update profile')
   });
 
   // Avatar change handler
@@ -254,20 +257,13 @@ const UserProfile = () => {
                       ))}
                     </select>
                   </div>
-                  <div className="space-y-2">
-                    <label className="block text-gray-700 font-medium">Email Signature</label>
-                    <textarea
-                      rows={4}
-                      disabled={!isEditing}
-                      value={formData.signature}
-                      onChange={e => setFormData({ ...formData, signature: e.target.value })}
-                      placeholder={`Best regards,\n${formData.first_name || 'Your'} ${formData.last_name || 'Name'}\nSupport Team`}
-                      className={`w-full px-3 py-2 border rounded-md text-sm ${!isEditing ? 'bg-gray-50 text-gray-600' : ''}`}
-                    />
-                    <p className="text-xs text-gray-500">
-                      This signature will be included automatically when you send ticket replies or emails.
-                    </p>
-                  </div>
+                  <SignatureEditor
+                    label="Email Signature (Rich Text / HTML / Images)"
+                    disabled={!isEditing}
+                    value={formData.signature}
+                    onChange={val => setFormData(prev => ({ ...prev, signature: val }))}
+                    helperText="Supports rich text, links, images, and raw HTML. Shown when replying or commenting on tickets."
+                  />
                 </div>
 
                 {/* System Info */}

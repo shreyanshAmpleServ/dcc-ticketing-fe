@@ -1,10 +1,11 @@
 import { Avatar, Button, Chip, IconButton, Input, Stack, Typography } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import PopConfirm from 'components/PopConfirm';
-import { Edit, Plus, Search, Trash2, Users } from 'lucide-react';
+import { BarChart3, Edit, Plus, Search, Trash2, Users } from 'lucide-react';
 import moment from 'moment';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 import { customersFn, deleteCustomerFn } from 'services/Customers';
 import CustomTable, { CustomTableColumn } from 'shared/CustomTable';
 import { Category } from 'types/Category';
@@ -23,6 +24,7 @@ const CustomersManagement = () => {
   const [pageSize, setPageSize] = useState(5);
   const { user: authUser } = useAuth();
   const isAdmin = isAdminUser(authUser);
+  const navigate = useNavigate();
   const { data: customersData, isLoading } = useQuery({
     queryKey: ['customers', currentPage, pageSize, search],
     queryFn: () =>
@@ -80,9 +82,17 @@ const CustomersManagement = () => {
             {record.first_name?.[0]?.toUpperCase() || 'U'}
           </Avatar>
           <div style={{ minWidth: 0, flex: 1 }}>
-            <Typography level="body-sm" fontWeight="md" sx={{ textTransform: 'capitalize' }}>
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                navigate(`/customers/${record.id}`);
+              }}
+              className="text-left text-sm font-semibold text-blue-700 hover:text-blue-800 hover:underline capitalize block truncate max-w-[240px]"
+              title="View customer details and ticket report"
+            >
               {`${record.first_name || ''} ${record.last_name || ''}`.trim()}
-            </Typography>
+            </button>
             <Typography
               level="body-xs"
               sx={{
@@ -200,16 +210,17 @@ const CustomersManagement = () => {
     {
       key: 'tickets_usage',
       dataIndex: 'ticket_count',
-      title: 'TICKETS (GET / LIMIT)',
+      title: `TICKETS (${new Date().getFullYear()} / TOTAL / LIMIT)`,
       align: 'center',
       render: (_: any, record: Customer) => {
         const count = record.ticket_count ?? record.tickets?.length ?? 0;
+        const yearCount = record.year_ticket_count ?? count;
         const limit = record.total_ticket_limit;
         const hasLimit = limit !== null && limit !== undefined && String(limit) !== '';
-        const isAtLimit = hasLimit && count >= Number(limit);
+        const isAtLimit = hasLimit && yearCount >= Number(limit);
         return (
           <Chip size="sm" variant="soft" color={isAtLimit ? 'danger' : 'primary'}>
-            {count} / {hasLimit ? limit : '∞'}
+            {yearCount} yr · {count} / {hasLimit ? limit : '∞'}
           </Chip>
         );
       }
@@ -243,54 +254,55 @@ const CustomersManagement = () => {
       sortable: true,
       render: (createdAt: string) => <Typography level="body-sm">{moment(createdAt).format('DD/MM/YYYY')}</Typography>
     },
-    ...(isAdmin
-      ? [
-          {
-            key: 'actions',
-            dataIndex: 'id' as const,
-            title: 'ACTIONS',
-            render: (_: any, record: Customer) => (
-              <Stack direction="row" spacing={0.5}>
-                <IconButton
-                  size="sm"
-                  variant="plain"
-                  color="primary"
-                  onClick={e => {
-                    e.stopPropagation();
-                    setSelected(record);
-                    setOpen(true);
-                  }}
-                >
-                  <Edit size={16} />
+    {
+      key: 'actions',
+      dataIndex: 'id' as const,
+      title: 'ACTIONS',
+      render: (_: any, record: Customer) => (
+        <Stack direction="row" spacing={0.5}>
+          <IconButton
+            size="sm"
+            variant="plain"
+            color="primary"
+            title="Customer Details & Report"
+            onClick={e => {
+              e.stopPropagation();
+              navigate(`/customers/${record.id}?tab=report`);
+            }}
+          >
+            <BarChart3 size={16} />
+          </IconButton>
+          {isAdmin && (
+            <>
+              <IconButton
+                size="sm"
+                variant="plain"
+                color="primary"
+                onClick={e => {
+                  e.stopPropagation();
+                  setSelected(record);
+                  setOpen(true);
+                }}
+              >
+                <Edit size={16} />
+              </IconButton>
+              <PopConfirm
+                title="Delete Customer"
+                description={`Are you sure you want to delete ${record.first_name} ${record.last_name}?`}
+                okText="Delete"
+                cancelText="Cancel"
+                placement="top"
+                onConfirm={() => handleDeleteCustomer(record)}
+              >
+                <IconButton size="sm" variant="plain" color="danger" loading={deleteIds?.includes(record?.id) && deleting}>
+                  <Trash2 size={16} />
                 </IconButton>
-                {/* <IconButton
-                  size="sm"
-                  variant="plain"
-                  color={record.is_active ? 'danger' : 'success'}
-                  onClick={e => {
-                    e.stopPropagation();
-                    handleToggleCustomerStatus(record);
-                  }}
-                >
-                  {record.is_active ? <UserX size={16} /> : <UserCheck size={16} />}
-                </IconButton> */}
-                <PopConfirm
-                  title="Delete Customer"
-                  description={`Are you sure you want to delete ${record.first_name} ${record.last_name}?`}
-                  okText="Delete"
-                  cancelText="Cancel"
-                  placement="top"
-                  onConfirm={() => handleDeleteCustomer(record)}
-                >
-                  <IconButton size="sm" variant="plain" color="danger" loading={deleteIds?.includes(record?.id) && deleting}>
-                    <Trash2 size={16} />
-                  </IconButton>
-                </PopConfirm>
-              </Stack>
-            )
-          }
-        ]
-      : [])
+              </PopConfirm>
+            </>
+          )}
+        </Stack>
+      )
+    }
   ];
   console.log('Selected IDs for deletion:', deleteIds);
   return (

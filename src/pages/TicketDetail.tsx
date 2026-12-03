@@ -19,10 +19,14 @@ import {
   Calendar,
   Check,
   CheckCircle,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   File,
   FileText,
   GitMerge,
@@ -46,7 +50,8 @@ import {
   Tag,
   User,
   UserCheck,
-  X
+  X,
+  Zap
 } from 'lucide-react';
 import moment from 'moment';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -56,7 +61,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { useLayout } from 'context/LayoutSideBarContext';
 import { useNotifications } from 'context/NotificationContext';
+import { useAuth } from 'context/AuthContext';
 import { categoriesFn } from 'services/Category';
+import { microServicesFn } from 'services/MicroService';
 import { slaFn } from 'services/SLAConfiguration';
 import {
   createCommentFn,
@@ -68,7 +75,7 @@ import {
   updateTicketFn
 } from 'services/Ticket';
 import { usersOptionFn } from 'services/users';
-import { Ticket } from 'types/index';
+import { MicroService, Ticket } from 'types/index';
 import TicketActions from '../components/TicketActions';
 import { supportLevelOptions } from './Ticket/ManageTickets';
 import TicketDetailSkeleton from './Ticket/TicketDetailSkeleton';
@@ -178,6 +185,7 @@ const downloadAttachmentFile = async (url: string, preferredName?: string) => {
 
 export default function TicketDetail() {
   const { sidebarCollapsed } = useLayout();
+  const { user: authUser } = useAuth();
   const { id } = useParams();
   const navigate = useNavigate();
   const mentionRef = useRef<HTMLDivElement | null>(null);
@@ -210,7 +218,29 @@ export default function TicketDetail() {
     return saved !== 'false';
   });
   const [isComposerLarge, setIsComposerLarge] = useState(false);
-  const [isConversationScrollable, setIsConversationScrollable] = useState(true);
+  const [isComposerMinimized, setIsComposerMinimized] = useState(true);
+  const [showSignaturePreview, setShowSignaturePreview] = useState(false);
+  const [isConversationScrollable, setIsConversationScrollable] = useState(false);
+  const [showQuickReplyMenu, setShowQuickReplyMenu] = useState(false);
+  const [quickReplySearch, setQuickReplySearch] = useState('');
+  const quickReplyRef = useRef<HTMLDivElement | null>(null);
+  const [includeSignature, setIncludeSignature] = useState<boolean>(() => {
+    const saved = localStorage.getItem('ticket_reply_include_signature');
+    return saved !== 'false';
+  });
+
+  const userSignature = authUser?.signature || '';
+  const hasUserSignature = Boolean(
+    userSignature.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() || /<img\s/i.test(userSignature)
+  );
+
+  const toggleIncludeSignature = useCallback(() => {
+    setIncludeSignature(prev => {
+      const next = !prev;
+      localStorage.setItem('ticket_reply_include_signature', String(next));
+      return next;
+    });
+  }, []);
 
   const toggleRightSidebar = useCallback(() => {
     setShowRightSidebar(prev => {
@@ -230,6 +260,59 @@ export default function TicketDetail() {
   }, [id, markTicketAsSeen]);
 
   const { data: slaData } = useQuery({ queryKey: ['sla-configs'], queryFn: slaFn });
+
+  const { data: microServicesData } = useQuery({
+    queryKey: ['micro-services', 'active'],
+    queryFn: () => microServicesFn({ page: 1, limit: 200, activeOnly: true }),
+    staleTime: 60_000
+  });
+
+  const activeMicroServices: MicroService[] = useMemo(
+    () => microServicesData?.data || [],
+    [microServicesData]
+  );
+
+  const filteredMicroServices = useMemo(() => {
+    const q = quickReplySearch.trim().toLowerCase();
+    if (!q) return activeMicroServices;
+    return activeMicroServices.filter(
+      s =>
+        s.service_name.toLowerCase().includes(q) ||
+        (s.category || '').toLowerCase().includes(q) ||
+        (s.description || '').toLowerCase().includes(q)
+    );
+  }, [activeMicroServices, quickReplySearch]);
+
+  useEffect(() => {
+    if (!showQuickReplyMenu) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (quickReplyRef.current && !quickReplyRef.current.contains(e.target as Node)) {
+        setShowQuickReplyMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showQuickReplyMenu]);
+
+  const handleSelectMicroService = (service: MicroService) => {
+    const rawDesc = (service.description || '').trim();
+    const formattedDesc = /<[a-z][\s\S]*>/i.test(rawDesc)
+      ? rawDesc
+      : `<p>${rawDesc
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\r?\n/g, '<br />')}</p>`;
+
+    const currentPlain = newMessage.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+    const hasExisting = Boolean(currentPlain) || /<img\s/i.test(newMessage);
+
+    setNewMessage(hasExisting ? `${newMessage}${formattedDesc}` : formattedDesc);
+    setIsComposerMinimized(false);
+    setShowQuickReplyMenu(false);
+    setQuickReplySearch('');
+    toast.success(`Inserted "${service.service_name}"`);
+  };
 
   const { data: ticketsData } = useQuery({
     queryKey: ['ticket'],
@@ -324,7 +407,11 @@ export default function TicketDetail() {
   };
 
   const scrollToComposer = () => {
-    composerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setIsComposerMinimized(false);
+    setTimeout(() => {
+      const editorEl = composerRef.current?.querySelector('.ProseMirror') as HTMLElement | null;
+      editorEl?.focus();
+    }, 60);
   };
 
   const scrollToBottom = () => {
@@ -666,6 +753,7 @@ export default function TicketDetail() {
     formData.append('ticket_id', ticket?.id || '');
     formData.append('is_internal', isInternal ? 'true' : 'false');
     formData.append('comment_type', isInternal ? 'internal' : 'public');
+    formData.append('include_signature', includeSignature && hasUserSignature ? 'true' : 'false');
     if (mentionedUserIds.length > 0) {
       formData.append('mentioned_users', JSON.stringify(mentionedUserIds));
     }
@@ -788,7 +876,7 @@ export default function TicketDetail() {
   };
 
   return (
-    <div className="main-wrapper relative pb-12">
+    <div className={`main-wrapper relative ${isComposerMinimized ? 'pb-20' : 'pb-64'}`}>
       {/* PINNED TOP WORKSPACE COMMAND BAR */}
       <div
         ref={headerBarRef}
@@ -974,11 +1062,10 @@ export default function TicketDetail() {
                 <button
                   type="button"
                   onClick={toggleRightSidebar}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
-                    showRightSidebar
-                      ? 'border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                      : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${showRightSidebar
+                    ? 'border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                    }`}
                   title={showRightSidebar ? 'Hide right details panel' : 'Show right details panel'}
                 >
                   {showRightSidebar ? (
@@ -1057,159 +1144,126 @@ export default function TicketDetail() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* PRIMARY THREAD & COMPOSER COLUMN */}
         <div
-          className={`${
-            showRightSidebar ? 'lg:col-span-8' : 'lg:col-span-12'
-          } flex flex-col gap-2.5 min-w-0 lg:h-[calc(100vh-124px)]`}
+          className={`${showRightSidebar ? 'lg:col-span-8' : 'lg:col-span-12'
+            } flex flex-col gap-3 min-w-0`}
         >
-          <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
+          <div className="space-y-3">
             {/* 1. TICKET SUBJECT & ORIGINAL REQUEST CARD */}
-          <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            {/* Subject Header */}
-            <div className="p-3.5 sm:p-4 border-b border-slate-100 bg-gradient-to-b from-slate-50/70 to-white">
-              <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                {ticket?.source && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-medium capitalize">
-                    <Mail className="h-3 w-3" />
-                    {ticket.source}
-                  </span>
-                )}
-                {ticket?.reopen_count > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200 text-xs font-medium">
-                    <RotateCcw className="h-3 w-3" />
-                    Reopened {ticket.reopen_count}×
-                  </span>
-                )}
-                {ticketTags.map((tag: string, idx: number) => (
-                  <span
-                    key={idx}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium"
-                  >
-                    <Tag className="h-3 w-3 text-slate-400" />
-                    {tag}
-                  </span>
-                ))}
-              </div>
+            <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+              {/* Subject Header */}
+              <div className="p-3.5 sm:p-4 border-b border-slate-100 bg-gradient-to-b from-slate-50/70 to-white">
+                <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                  {ticket?.source && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80 text-xs font-medium capitalize">
+                      <Mail className="h-3 w-3" />
+                      {ticket.source}
+                    </span>
+                  )}
+                  {ticket?.reopen_count > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200 text-xs font-medium">
+                      <RotateCcw className="h-3 w-3" />
+                      Reopened {ticket.reopen_count}×
+                    </span>
+                  )}
+                  {ticketTags.map((tag: string, idx: number) => (
+                    <span
+                      key={idx}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium"
+                    >
+                      <Tag className="h-3 w-3 text-slate-400" />
+                      {tag}
+                    </span>
+                  ))}
+                </div>
 
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
-                {ticket?.subject || 'No Subject'}
-              </h2>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
+                  {ticket?.subject || 'No Subject'}
+                </h2>
 
-              {/* Original Requester Meta Row */}
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">
-                    {getInitials(requesterName)}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center flex-wrap gap-1.5">
-                      <span className="text-xs sm:text-sm font-semibold text-slate-900 truncate">{requesterName}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                        Original Request
-                      </span>
+                {/* Original Requester Meta Row */}
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">
+                      {getInitials(requesterName)}
                     </div>
-                    {requesterEmail && (
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(requesterEmail, 'email', 'Requester email')}
-                        className="text-xs text-slate-500 hover:text-blue-600 flex items-center gap-1 truncate transition-colors"
-                        title="Copy email"
-                      >
-                        <span className="truncate">{requesterEmail}</span>
-                        {copiedField === 'email' ? (
-                          <Check className="h-3 w-3 text-emerald-600 shrink-0" />
-                        ) : (
-                          <Copy className="h-3 w-3 opacity-60 shrink-0" />
-                        )}
-                      </button>
+                    <div className="min-w-0">
+                      <div className="flex items-center flex-wrap gap-1.5">
+                        <span className="text-xs sm:text-sm font-semibold text-slate-900 truncate">{requesterName}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                          Original Request
+                        </span>
+                      </div>
+                      {requesterEmail && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(requesterEmail, 'email', 'Requester email')}
+                          className="text-xs text-slate-500 hover:text-blue-600 flex items-center gap-1 truncate transition-colors"
+                          title="Copy email"
+                        >
+                          <span className="truncate">{requesterEmail}</span>
+                          {copiedField === 'email' ? (
+                            <Check className="h-3 w-3 text-emerald-600 shrink-0" />
+                          ) : (
+                            <Copy className="h-3 w-3 opacity-60 shrink-0" />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div
+                    className="text-xs text-slate-500 flex items-center gap-1.5 shrink-0"
+                    title={ticket?.created_at ? format(new Date(ticket.created_at), 'PPpp') : ''}
+                  >
+                    <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                    <span>
+                      {ticket?.created_at ? format(new Date(ticket.created_at), 'MMM d, yyyy · hh:mm a') : '—'}
+                    </span>
+                    {ticket?.created_at && (
+                      <span className="text-slate-400 hidden sm:inline">
+                        ({formatDistanceToNow(new Date(ticket.created_at), { addSuffix: true })})
+                      </span>
                     )}
                   </div>
                 </div>
-
-                <div
-                  className="text-xs text-slate-500 flex items-center gap-1.5 shrink-0"
-                  title={ticket?.created_at ? format(new Date(ticket.created_at), 'PPpp') : ''}
-                >
-                  <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                  <span>
-                    {ticket?.created_at ? format(new Date(ticket.created_at), 'MMM d, yyyy · hh:mm a') : '—'}
-                  </span>
-                  {ticket?.created_at && (
-                    <span className="text-slate-400 hidden sm:inline">
-                      ({formatDistanceToNow(new Date(ticket.created_at), { addSuffix: true })})
-                    </span>
-                  )}
-                </div>
               </div>
-            </div>
 
-            {/* Email / Ticket Body */}
-            <div className="p-3.5 sm:p-4">
-              {ticket?.description ? (
-                <div
-                  className="prose prose-sm max-w-none mail-description text-xs sm:text-sm text-slate-800"
-                  onClick={e => {
-                    const target = e.target as HTMLElement;
-                    if (target.tagName === 'IMG') {
-                      const src = (target as HTMLImageElement).src;
-                      if (src) setPreviewImage(src);
-                    }
-                  }}
-                  dangerouslySetInnerHTML={{ __html: ticket.description }}
-                />
-              ) : (
-                <p className="text-sm text-slate-400 italic">No description provided.</p>
-              )}
+              {/* Email / Ticket Body */}
+              <div className="p-3.5 sm:p-4">
+                {ticket?.description ? (
+                  <div
+                    className="prose prose-sm max-w-none mail-description text-xs sm:text-sm text-slate-800"
+                    onClick={e => {
+                      const target = e.target as HTMLElement;
+                      if (target.tagName === 'IMG') {
+                        const src = (target as HTMLImageElement).src;
+                        if (src) setPreviewImage(src);
+                      }
+                    }}
+                    dangerouslySetInnerHTML={{ __html: ticket.description }}
+                  />
+                ) : (
+                  <p className="text-sm text-slate-400 italic">No description provided.</p>
+                )}
 
-              {/* Initial Ticket Attachments */}
-              {ticketAttachments.length > 0 && (
-                <div className="mt-5 pt-4 border-t border-slate-100">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-                    <Paperclip className="h-3.5 w-3.5" />
-                    <span>Initial Attachments ({ticketAttachments.length})</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {ticketAttachments.map((attachmentUrl: string, idx: number) => {
-                      const fileName = getFileNameFromUrl(attachmentUrl);
-                      const isImg = isImageUrl(attachmentUrl);
-                      const ext = fileName.split('.').pop()?.toUpperCase()?.slice(0, 4) || 'FILE';
+                {/* Initial Ticket Attachments */}
+                {ticketAttachments.length > 0 && (
+                  <div className="mt-5 pt-4 border-t border-slate-100">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
+                      <Paperclip className="h-3.5 w-3.5" />
+                      <span>Initial Attachments ({ticketAttachments.length})</span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {ticketAttachments.map((attachmentUrl: string, idx: number) => {
+                        const fileName = getFileNameFromUrl(attachmentUrl);
+                        const isImg = isImageUrl(attachmentUrl);
+                        const ext = fileName.split('.').pop()?.toUpperCase()?.slice(0, 4) || 'FILE';
 
-                      return (
-                        <div
-                          key={idx}
-                          className="flex items-center justify-between gap-2 p-2.5 bg-slate-50/70 hover:bg-white border border-slate-200 hover:border-slate-300 rounded-lg transition-all"
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              isImg
-                                ? setPreviewImage(attachmentUrl)
-                                : window.open(attachmentUrl, '_blank', 'noopener,noreferrer')
-                            }
-                            className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                        return (
+                          <div
+                            key={idx}
+                            className="flex items-center justify-between gap-2 p-2.5 bg-slate-50/70 hover:bg-white border border-slate-200 hover:border-slate-300 rounded-lg transition-all"
                           >
-                            {isImg ? (
-                              <img
-                                src={attachmentUrl}
-                                alt={fileName}
-                                className="h-10 w-10 object-cover rounded-md border border-slate-200 bg-white shrink-0"
-                                onError={e => {
-                                  (e.target as HTMLImageElement).style.display = 'none';
-                                }}
-                              />
-                            ) : (
-                              <div className="h-10 w-10 rounded-md border border-slate-200 bg-white flex items-center justify-center shrink-0">
-                                <span className="text-[10px] font-bold text-blue-600">{ext}</span>
-                              </div>
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs font-semibold text-slate-800 truncate" title={fileName}>
-                                {fileName}
-                              </p>
-                              <p className="text-[11px] text-slate-400">{isImg ? 'Image · Click to zoom' : ext}</p>
-                            </div>
-                          </button>
-
-                          <div className="flex items-center gap-0.5 shrink-0">
                             <button
                               type="button"
                               onClick={() =>
@@ -1217,555 +1271,826 @@ export default function TicketDetail() {
                                   ? setPreviewImage(attachmentUrl)
                                   : window.open(attachmentUrl, '_blank', 'noopener,noreferrer')
                               }
-                              className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
-                              title={isImg ? 'Preview' : 'Open'}
+                              className="flex items-center gap-2.5 min-w-0 flex-1 text-left"
                             >
-                              {isImg ? <Maximize2 className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => downloadAttachmentFile(attachmentUrl, fileName)}
-                              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors"
-                              title="Download"
-                            >
-                              <Download className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* 2. CONVERSATION & ACTIVITY TIMELINE CARD (Only shown when conversations exist) */}
-          {commentCounts.all > 0 && (
-          <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            {/* Timeline Toolbar Header */}
-            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <MessageSquare className="h-4 w-4 text-slate-500" />
-                <h2 className="text-sm sm:text-base font-semibold text-slate-900">Conversation</h2>
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200/80 text-slate-700">
-                  {commentCounts.all}
-                </span>
-              </div>
-
-              <div className="flex items-center flex-wrap gap-2">
-                {/* Filter Tabs */}
-                <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/60 border border-slate-200 text-xs">
-                  {(
-                    [
-                      { key: 'all', label: `All (${commentCounts.all})` },
-                      { key: 'public', label: `Replies (${commentCounts.public})` },
-                      { key: 'internal', label: `Internal (${commentCounts.internal})` },
-                      { key: 'system', label: `Activity (${commentCounts.system})` }
-                    ] as const
-                  ).map(tab => (
-                    <button
-                      key={tab.key}
-                      type="button"
-                      onClick={() => setCommentFilter(tab.key)}
-                      className={`px-2.5 py-1 rounded-md font-medium transition-all ${commentFilter === tab.key
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Sort Toggle */}
-                <button
-                  type="button"
-                  onClick={() => setSortNewestFirst(prev => !prev)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
-                  title="Toggle chronological order"
-                >
-                  {sortNewestFirst ? (
-                    <>
-                      <ArrowDown className="h-3.5 w-3.5" />
-                      <span>Newest</span>
-                    </>
-                  ) : (
-                    <>
-                      <ArrowUp className="h-3.5 w-3.5" />
-                      <span>Oldest</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsConversationScrollable(prev => !prev)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
-                    isConversationScrollable
-                      ? 'bg-blue-50 border-blue-200 text-blue-700'
-                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                  }`}
-                  title="Toggle conversation inner scroll"
-                >
-                  {isConversationScrollable ? 'Inner Scroll' : 'Full Height'}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowPrintModal(true)}
-                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-blue-700 hover:border-blue-200 hover:bg-blue-50 transition-colors"
-                  title="Print conversation"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Conversation Feed */}
-            <div
-              ref={conversationRef}
-              className={`p-4 sm:p-5 space-y-3.5 bg-slate-50/30 ${
-                isConversationScrollable ? 'max-h-[380px] overflow-y-auto' : ''
-              }`}
-            >
-              {filteredComments.length === 0 ? (
-                <div className="text-center py-10 px-4">
-                  <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2.5">
-                    <MessageSquare className="h-5 w-5 text-slate-400" />
-                  </div>
-                  <p className="text-sm font-medium text-slate-700">
-                    {commentFilter === 'all' ? 'No replies yet' : `No ${commentFilter} entries`}
-                  </p>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    {commentFilter === 'all'
-                      ? 'Send a public reply or internal note below to start the conversation.'
-                      : 'Switch filters above to view other ticket activity.'}
-                  </p>
-                </div>
-              ) : (
-                filteredComments.map((response: any) => {
-                  const commentAttachments = parseAttachmentUrls(response?.attachment_urls);
-                  const authorName = response?.ticket_comment_customers?.first_name
-                    ? `${response.ticket_comment_customers.first_name} ${response.ticket_comment_customers.last_name || ''
-                      }`.trim()
-                    : response?.ticket_comment_users?.first_name
-                      ? `${response.ticket_comment_users.first_name} ${response.ticket_comment_users.last_name || ''
-                        }`.trim()
-                      : response?._kind === 'customer'
-                        ? requesterName
-                        : 'System';
-                  const authorEmail =
-                    response?.ticket_comment_customers?.email || response?.ticket_comment_users?.email || '';
-                  const formattedDate = response?.created_at
-                    ? moment(response.created_at).calendar(null, {
-                      sameDay: '[Today] hh:mm A',
-                      lastDay: '[Yesterday] hh:mm A',
-                      lastWeek: 'DD/MM/YYYY hh:mm A',
-                      sameElse: 'DD/MM/YYYY hh:mm A'
-                    })
-                    : '—';
-
-                  // Compact System Audit Timeline Row
-                  if (response._kind === 'system') {
-                    return (
-                      <div
-                        key={response.id}
-                        className="flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-slate-100/80 border border-slate-200/80 text-xs text-slate-600"
-                      >
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <div className="mt-0.5 h-5 w-5 rounded-full bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                            <Activity className="h-3 w-3 text-slate-500" />
-                          </div>
-                          <div className="min-w-0">
-                            <div
-                              className="text-xs leading-relaxed text-slate-700 break-words"
-                              dangerouslySetInnerHTML={{
-                                __html: response.comment_text || response.email_body_text || ''
-                              }}
-                            />
-                            {authorName !== 'System' && (
-                              <span className="text-[11px] text-slate-400">by {authorName}</span>
-                            )}
-                          </div>
-                        </div>
-                        <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0 mt-0.5">
-                          {formattedDate}
-                        </span>
-                      </div>
-                    );
-                  }
-
-                  const isCustomerMsg = response._kind === 'customer';
-                  const isNoteMsg = response._kind === 'internal';
-
-                  return (
-                    <article
-                      key={response.id}
-                      className={`rounded-xl border p-4 sm:p-5 transition-all ${isNoteMsg
-                        ? 'bg-amber-50/75 border-amber-200 border-l-4 border-l-amber-400'
-                        : isCustomerMsg
-                          ? 'bg-white border-slate-200 border-l-4 border-l-blue-500 shadow-sm'
-                          : 'bg-white border-slate-200 border-l-4 border-l-emerald-500 shadow-sm'
-                        }`}
-                    >
-                      {/* Message Header */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/60">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {response?.ticket_comment_users?.avatar ? (
-                            <img
-                              src={response.ticket_comment_users.avatar}
-                              alt={authorName}
-                              className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <div
-                              className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${isCustomerMsg
-                                ? 'bg-blue-100 text-blue-700'
-                                : isNoteMsg
-                                  ? 'bg-amber-200/80 text-amber-900'
-                                  : 'bg-emerald-100 text-emerald-700'
-                                }`}
-                            >
-                              {getInitials(authorName)}
-                            </div>
-                          )}
-
-                          <div className="min-w-0">
-                            <div className="flex items-center flex-wrap gap-2">
-                              <span className="text-sm font-semibold text-slate-900 capitalize truncate">
-                                {authorName}
-                              </span>
-
-                              {isNoteMsg ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300/70">
-                                  <Lock className="h-3 w-3" />
-                                  Internal Note
-                                </span>
-                              ) : isCustomerMsg ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                  <Mail className="h-3 w-3" />
-                                  Customer Reply
-                                </span>
+                              {isImg ? (
+                                <img
+                                  src={attachmentUrl}
+                                  alt={fileName}
+                                  className="h-10 w-10 object-cover rounded-md border border-slate-200 bg-white shrink-0"
+                                  onError={e => {
+                                    (e.target as HTMLImageElement).style.display = 'none';
+                                  }}
+                                />
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                  <Send className="h-3 w-3" />
-                                  Public Reply
-                                </span>
-                              )}
-                            </div>
-                            {authorEmail && (
-                              <p className="text-[11px] text-slate-400 truncate">{authorEmail}</p>
-                            )}
-                          </div>
-                        </div>
-
-                        <span
-                          className="text-xs text-slate-500 whitespace-nowrap"
-                          title={response?.created_at ? format(new Date(response.created_at), 'PPpp') : ''}
-                        >
-                          {formattedDate}
-                        </span>
-                      </div>
-
-                      {/* Message Body */}
-                      <div
-                        className="mt-3 text-sm text-slate-800 mail-description"
-                        onClick={e => {
-                          const target = e.target as HTMLElement;
-                          if (target.tagName === 'IMG') {
-                            const src = (target as HTMLImageElement).src;
-                            if (src) setPreviewImage(src);
-                          }
-                        }}
-                        dangerouslySetInnerHTML={{
-                          __html: response.comment_text || response.email_body_text || ''
-                        }}
-                      />
-
-                      {/* Message Attachments */}
-                      {commentAttachments.length > 0 && (
-                        <div className="mt-4 pt-3 border-t border-slate-200/60">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                            {commentAttachments.map((val: string, i: number) => {
-                              const fileName = getFileNameFromUrl(val);
-                              const isImg = isImageUrl(val);
-                              const ext = fileName.split('.').pop()?.toUpperCase()?.slice(0, 4) || 'FILE';
-
-                              return (
-                                <div
-                                  key={i}
-                                  className="flex items-center justify-between gap-2 p-2 bg-white border border-slate-200 hover:border-slate-300 rounded-lg transition-all"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      isImg
-                                        ? setPreviewImage(val)
-                                        : window.open(val, '_blank', 'noopener,noreferrer')
-                                    }
-                                    className="flex items-center gap-2 min-w-0 flex-1 text-left"
-                                  >
-                                    {isImg ? (
-                                      <img
-                                        src={val}
-                                        alt={fileName}
-                                        className="h-9 w-9 object-cover rounded border border-slate-200 shrink-0"
-                                        onError={e => {
-                                          (e.target as HTMLImageElement).style.display = 'none';
-                                        }}
-                                      />
-                                    ) : (
-                                      <div className="h-9 w-9 rounded border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0">
-                                        <span className="text-[10px] font-bold text-blue-600">{ext}</span>
-                                      </div>
-                                    )}
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-xs font-medium text-slate-800 truncate" title={fileName}>
-                                        {fileName}
-                                      </p>
-                                      <p className="text-[11px] text-slate-400">{isImg ? 'Image' : ext}</p>
-                                    </div>
-                                  </button>
-
-                                  <div className="flex items-center gap-0.5 shrink-0">
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        isImg
-                                          ? setPreviewImage(val)
-                                          : window.open(val, '_blank', 'noopener,noreferrer')
-                                      }
-                                      className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                                      title={isImg ? 'Preview' : 'Open'}
-                                    >
-                                      {isImg ? (
-                                        <Maximize2 className="h-3.5 w-3.5" />
-                                      ) : (
-                                        <ExternalLink className="h-3.5 w-3.5" />
-                                      )}
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => downloadAttachmentFile(val, fileName)}
-                                      className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors"
-                                      title="Download"
-                                    >
-                                      <Download className="h-3.5 w-3.5" />
-                                    </button>
-                                  </div>
+                                <div className="h-10 w-10 rounded-md border border-slate-200 bg-white flex items-center justify-center shrink-0">
+                                  <span className="text-[10px] font-bold text-blue-600">{ext}</span>
                                 </div>
-                              );
-                            })}
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <p className="text-xs font-semibold text-slate-800 truncate" title={fileName}>
+                                  {fileName}
+                                </p>
+                                <p className="text-[11px] text-slate-400">{isImg ? 'Image · Click to zoom' : ext}</p>
+                              </div>
+                            </button>
+
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  isImg
+                                    ? setPreviewImage(attachmentUrl)
+                                    : window.open(attachmentUrl, '_blank', 'noopener,noreferrer')
+                                }
+                                className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                                title={isImg ? 'Preview' : 'Open'}
+                              >
+                                {isImg ? <Maximize2 className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => downloadAttachmentFile(attachmentUrl, fileName)}
+                                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors"
+                                title="Download"
+                              >
+                                <Download className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })
-              )}
-            </div>
-          </section>
-          )}
-          </div>
-
-            {/* 3. STICKY BOTTOM REPLY COMPOSER */}
-            <section className="shrink-0 sticky bottom-0 z-20 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
-            <div ref={composerRef}>
-              {ticket.status !== 'Closed' && ticket.status !== 'Merged' ? (
-                <div
-                  ref={mentionRef}
-                  onDragOver={e => {
-                    e.preventDefault();
-                    setIsDraggingFiles(true);
-                  }}
-                  onDragLeave={() => setIsDraggingFiles(false)}
-                  onDrop={handleComposerDrop}
-                  className={`p-3 sm:p-3.5 border-t border-slate-200 transition-colors ${isInternal ? 'bg-amber-50/40' : 'bg-white'
-                    } ${isDraggingFiles ? 'ring-2 ring-blue-400 ring-inset bg-blue-50/40' : ''}`}
-                >
-                  {/* Public Reply vs Internal Note Tab Switcher */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <div className="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
-                      <button
-                        type="button"
-                        onClick={() => setIsInternal(false)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${!isInternal
-                          ? 'bg-white text-blue-700 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                      >
-                        <Mail className="h-3.5 w-3.5" />
-                        <span>Public Reply</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setIsInternal(true)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${isInternal
-                          ? 'bg-amber-400 text-amber-950 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                      >
-                        <Lock className="h-3.5 w-3.5" />
-                        <span>Internal Note</span>
-                      </button>
-                    </div>
-
-                    {/* Audience Preview Pill & Expand Toggle */}
-                    <div className="text-xs text-slate-500 flex items-center gap-2 max-w-full">
-                      {isInternal ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100/80 text-amber-800 border border-amber-200 font-medium">
-                          <Lock className="h-3 w-3 shrink-0" />
-                          <span>Private to agents &amp; @mentioned users</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium truncate max-w-xs sm:max-w-md">
-                          <Mail className="h-3 w-3 shrink-0" />
-                          <span className="truncate">
-                            To: {requesterEmail || 'Customer'}
-                            {ccCount > 0 ? ` (+${ccCount} CC)` : ''}
-                          </span>
-                        </span>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setIsComposerLarge(prev => !prev)}
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium transition-colors shrink-0"
-                        title={isComposerLarge ? 'Shrink reply editor' : 'Make reply editor large'}
-                      >
-                        {isComposerLarge ? (
-                          <>
-                            <Minimize2 className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Compact</span>
-                          </>
-                        ) : (
-                          <>
-                            <Maximize2 className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Large</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Rich TipTap Editor (Always rendered cleanly) */}
-                  <CustomEditor
-                    value={newMessage}
-                    isInternal={isInternal}
-                    expanded={isComposerLarge}
-                    searchUsers={searchUsersAsync}
-                    mentionData={mentionData}
-                    placeholder={
-                      isInternal
-                        ? 'Write an internal note for your team (customer will NOT see this)...'
-                        : 'Write a reply to the customer (emailed directly to requester & CCs)...'
-                    }
-                    onSubmitShortcut={handleSendMessage}
-                    onChange={(html, mentions) => {
-                      setNewMessage(html);
-                      setMentionedUsers(mentions);
-                    }}
-                  />
-
-                  {/* Mentioned Users Bar */}
-                  {mentionedUsers.length > 0 && (
-                    <div className="mt-2.5 flex items-center flex-wrap gap-1.5">
-                      <span className="text-xs font-medium text-slate-500">Notifying:</span>
-                      {Array.from(new Map(mentionedUsers.map(m => [m.id, m])).values()).map((m, i) => {
-                        const name = m.display.startsWith('@') ? m.display.slice(1) : m.display;
-                        return (
-                          <span
-                            key={m.id || i}
-                            className="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium"
-                          >
-                            @{name}
-                          </span>
                         );
                       })}
                     </div>
-                  )}
+                  </div>
+                )}
+              </div>
+            </section>
 
-                  {/* Staged Attachments Strip */}
-                  {attachments.length > 0 && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {attachments.map((file, index) => {
-                        const isImg = file.type.startsWith('image/');
+            {/* 2. CONVERSATION & ACTIVITY TIMELINE CARD (Only shown when conversations exist) */}
+            {commentCounts.all > 0 && (
+              <section className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                {/* Timeline Toolbar Header */}
+                <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <MessageSquare className="h-4 w-4 text-slate-500" />
+                    <h2 className="text-sm sm:text-base font-semibold text-slate-900">Conversation</h2>
+                    <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-200/80 text-slate-700">
+                      {commentCounts.all}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center flex-wrap gap-2">
+                    {/* Filter Tabs */}
+                    <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/60 border border-slate-200 text-xs">
+                      {(
+                        [
+                          { key: 'all', label: `All (${commentCounts.all})` },
+                          { key: 'public', label: `Replies (${commentCounts.public})` },
+                          { key: 'internal', label: `Internal (${commentCounts.internal})` },
+                          { key: 'system', label: `Activity (${commentCounts.system})` }
+                        ] as const
+                      ).map(tab => (
+                        <button
+                          key={tab.key}
+                          type="button"
+                          onClick={() => setCommentFilter(tab.key)}
+                          className={`px-2.5 py-1 rounded-md font-medium transition-all ${commentFilter === tab.key
+                            ? 'bg-white text-slate-900 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Sort Toggle */}
+                    <button
+                      type="button"
+                      onClick={() => setSortNewestFirst(prev => !prev)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 transition-colors"
+                      title="Toggle chronological order"
+                    >
+                      {sortNewestFirst ? (
+                        <>
+                          <ArrowDown className="h-3.5 w-3.5" />
+                          <span>Newest</span>
+                        </>
+                      ) : (
+                        <>
+                          <ArrowUp className="h-3.5 w-3.5" />
+                          <span>Oldest</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsConversationScrollable(prev => !prev)}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors ${isConversationScrollable
+                        ? 'bg-blue-50 border-blue-200 text-blue-700'
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                        }`}
+                      title="Toggle conversation inner scroll"
+                    >
+                      {isConversationScrollable ? 'Inner Scroll' : 'Full Height'}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowPrintModal(true)}
+                      className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-blue-700 hover:border-blue-200 hover:bg-blue-50 transition-colors"
+                      title="Print conversation"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Conversation Feed */}
+                <div
+                  ref={conversationRef}
+                  className={`p-4 sm:p-5 space-y-3.5 bg-slate-50/30 ${isConversationScrollable ? 'max-h-[380px] overflow-y-auto' : ''
+                    }`}
+                >
+                  {filteredComments.length === 0 ? (
+                    <div className="text-center py-10 px-4">
+                      <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center mx-auto mb-2.5">
+                        <MessageSquare className="h-5 w-5 text-slate-400" />
+                      </div>
+                      <p className="text-sm font-medium text-slate-700">
+                        {commentFilter === 'all' ? 'No replies yet' : `No ${commentFilter} entries`}
+                      </p>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        {commentFilter === 'all'
+                          ? 'Send a public reply or internal note below to start the conversation.'
+                          : 'Switch filters above to view other ticket activity.'}
+                      </p>
+                    </div>
+                  ) : (
+                    filteredComments.map((response: any) => {
+                      const commentAttachments = parseAttachmentUrls(response?.attachment_urls);
+                      const authorName = response?.ticket_comment_customers?.first_name
+                        ? `${response.ticket_comment_customers.first_name} ${response.ticket_comment_customers.last_name || ''
+                          }`.trim()
+                        : response?.ticket_comment_users?.first_name
+                          ? `${response.ticket_comment_users.first_name} ${response.ticket_comment_users.last_name || ''
+                            }`.trim()
+                          : response?._kind === 'customer'
+                            ? requesterName
+                            : 'System';
+                      const authorEmail =
+                        response?.ticket_comment_customers?.email || response?.ticket_comment_users?.email || '';
+                      const formattedDate = response?.created_at
+                        ? moment(response.created_at).calendar(null, {
+                          sameDay: '[Today] hh:mm A',
+                          lastDay: '[Yesterday] hh:mm A',
+                          lastWeek: 'DD/MM/YYYY hh:mm A',
+                          sameElse: 'DD/MM/YYYY hh:mm A'
+                        })
+                        : '—';
+
+                      // Compact System Audit Timeline Row
+                      if (response._kind === 'system') {
                         return (
                           <div
-                            key={`${file.name}-${index}`}
-                            className="inline-flex items-center gap-2 pl-2 pr-1.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs"
+                            key={response.id}
+                            className="flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-slate-100/80 border border-slate-200/80 text-xs text-slate-600"
                           >
-                            {isImg ? (
-                              <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                            ) : (
-                              <File className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                            )}
-                            <span className="font-medium text-slate-800 max-w-[160px] truncate">{file.name}</span>
-                            <span className="text-[11px] text-slate-400">
-                              {file.size > 1024 * 1024
-                                ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-                                : `${Math.max(1, Math.round(file.size / 1024))} KB`}
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <div className="mt-0.5 h-5 w-5 rounded-full bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                                <Activity className="h-3 w-3 text-slate-500" />
+                              </div>
+                              <div className="min-w-0">
+                                <div
+                                  className="text-xs leading-relaxed text-slate-700 break-words"
+                                  dangerouslySetInnerHTML={{
+                                    __html: response.comment_text || response.email_body_text || ''
+                                  }}
+                                />
+                                {authorName !== 'System' && (
+                                  <span className="text-[11px] text-slate-400">by {authorName}</span>
+                                )}
+                              </div>
+                            </div>
+                            <span className="text-[11px] text-slate-400 whitespace-nowrap shrink-0 mt-0.5">
+                              {formattedDate}
                             </span>
-                            <button
-                              type="button"
-                              onClick={() => removeAttachment(index)}
-                              className="p-0.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
-                              title="Remove file"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                            </button>
                           </div>
                         );
-                      })}
-                    </div>
+                      }
+
+                      const isCustomerMsg = response._kind === 'customer';
+                      const isNoteMsg = response._kind === 'internal';
+
+                      return (
+                        <article
+                          key={response.id}
+                          className={`rounded-xl border p-4 sm:p-5 transition-all ${isNoteMsg
+                            ? 'bg-amber-50/75 border-amber-200 border-l-4 border-l-amber-400'
+                            : isCustomerMsg
+                              ? 'bg-white border-slate-200 border-l-4 border-l-blue-500 shadow-sm'
+                              : 'bg-white border-slate-200 border-l-4 border-l-emerald-500 shadow-sm'
+                            }`}
+                        >
+                          {/* Message Header */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/60">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              {response?.ticket_comment_users?.avatar ? (
+                                <img
+                                  src={response.ticket_comment_users.avatar}
+                                  alt={authorName}
+                                  className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
+                                />
+                              ) : (
+                                <div
+                                  className={`h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${isCustomerMsg
+                                    ? 'bg-blue-100 text-blue-700'
+                                    : isNoteMsg
+                                      ? 'bg-amber-200/80 text-amber-900'
+                                      : 'bg-emerald-100 text-emerald-700'
+                                    }`}
+                                >
+                                  {getInitials(authorName)}
+                                </div>
+                              )}
+
+                              <div className="min-w-0">
+                                <div className="flex items-center flex-wrap gap-2">
+                                  <span className="text-sm font-semibold text-slate-900 capitalize truncate">
+                                    {authorName}
+                                  </span>
+
+                                  {isNoteMsg ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300/70">
+                                      <Lock className="h-3 w-3" />
+                                      Internal Note
+                                    </span>
+                                  ) : isCustomerMsg ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                                      <Mail className="h-3 w-3" />
+                                      Customer Reply
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      <Send className="h-3 w-3" />
+                                      Public Reply
+                                    </span>
+                                  )}
+                                </div>
+                                {authorEmail && (
+                                  <p className="text-[11px] text-slate-400 truncate">{authorEmail}</p>
+                                )}
+                              </div>
+                            </div>
+
+                            <span
+                              className="text-xs text-slate-500 whitespace-nowrap"
+                              title={response?.created_at ? format(new Date(response.created_at), 'PPpp') : ''}
+                            >
+                              {formattedDate}
+                            </span>
+                          </div>
+
+                          {/* Message Body */}
+                          <div
+                            className="mt-3 text-sm text-slate-800 mail-description"
+                            onClick={e => {
+                              const target = e.target as HTMLElement;
+                              if (target.tagName === 'IMG') {
+                                const src = (target as HTMLImageElement).src;
+                                if (src) setPreviewImage(src);
+                              }
+                            }}
+                            dangerouslySetInnerHTML={{
+                              __html: response.comment_text || response.email_body_text || ''
+                            }}
+                          />
+
+                          {/* Message Attachments */}
+                          {commentAttachments.length > 0 && (
+                            <div className="mt-4 pt-3 border-t border-slate-200/60">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                {commentAttachments.map((val: string, i: number) => {
+                                  const fileName = getFileNameFromUrl(val);
+                                  const isImg = isImageUrl(val);
+                                  const ext = fileName.split('.').pop()?.toUpperCase()?.slice(0, 4) || 'FILE';
+
+                                  return (
+                                    <div
+                                      key={i}
+                                      className="flex items-center justify-between gap-2 p-2 bg-white border border-slate-200 hover:border-slate-300 rounded-lg transition-all"
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          isImg
+                                            ? setPreviewImage(val)
+                                            : window.open(val, '_blank', 'noopener,noreferrer')
+                                        }
+                                        className="flex items-center gap-2 min-w-0 flex-1 text-left"
+                                      >
+                                        {isImg ? (
+                                          <img
+                                            src={val}
+                                            alt={fileName}
+                                            className="h-9 w-9 object-cover rounded border border-slate-200 shrink-0"
+                                            onError={e => {
+                                              (e.target as HTMLImageElement).style.display = 'none';
+                                            }}
+                                          />
+                                        ) : (
+                                          <div className="h-9 w-9 rounded border border-slate-200 bg-slate-50 flex items-center justify-center shrink-0">
+                                            <span className="text-[10px] font-bold text-blue-600">{ext}</span>
+                                          </div>
+                                        )}
+                                        <div className="min-w-0 flex-1">
+                                          <p className="text-xs font-medium text-slate-800 truncate" title={fileName}>
+                                            {fileName}
+                                          </p>
+                                          <p className="text-[11px] text-slate-400">{isImg ? 'Image' : ext}</p>
+                                        </div>
+                                      </button>
+
+                                      <div className="flex items-center gap-0.5 shrink-0">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            isImg
+                                              ? setPreviewImage(val)
+                                              : window.open(val, '_blank', 'noopener,noreferrer')
+                                          }
+                                          className="p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                                          title={isImg ? 'Preview' : 'Open'}
+                                        >
+                                          {isImg ? (
+                                            <Maximize2 className="h-3.5 w-3.5" />
+                                          ) : (
+                                            <ExternalLink className="h-3.5 w-3.5" />
+                                          )}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => downloadAttachmentFile(val, fileName)}
+                                          className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors"
+                                          title="Download"
+                                        >
+                                          <Download className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })
                   )}
+                </div>
+              </section>
+            )}
+          </div>
 
-                  {/* Composer Footer */}
-                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
-                        <Paperclip className="h-3.5 w-3.5 text-slate-500" />
-                        <span>Attach Files</span>
-                        <input
-                          type="file"
-                          multiple
-                          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip"
-                          onChange={handleFileSelect}
-                          className="hidden"
-                        />
-                      </label>
-                      <span className="text-[11px] text-slate-400 hidden sm:inline">
-                        or drag &amp; drop files here
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 ml-auto">
-                      <span className="text-[11px] text-slate-400 hidden md:inline">Ctrl + Enter to send</span>
+          {/* 3. PINNED BOTTOM REPLY COMPOSER (ALWAYS VISIBLE AT BOTTOM) */}
+          <section
+            className={`fixed bottom-2 z-30 bg-white rounded-xl shadow-xl border border-slate-200 transition-all duration-300 left-3 right-3 ${
+              sidebarCollapsed ? 'md:left-20' : 'md:left-[17rem]'
+            } ${
+              showRightSidebar
+                ? sidebarCollapsed
+                  ? 'md:right-4 lg:right-[calc((100vw-2rem)/3)]'
+                  : 'md:right-4 lg:right-[calc((100vw-14rem)/3)]'
+                : 'md:right-4'
+            }`}
+          >
+            <div ref={composerRef}>
+              {ticket.status !== 'Closed' && ticket.status !== 'Merged' ? (
+                isComposerMinimized ? (
+                  <div
+                    className={`px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 transition-colors ${isInternal ? 'bg-amber-50/70' : 'bg-white'
+                      }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                      <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsInternal(false);
+                            setIsComposerMinimized(false);
+                          }}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all ${!isInternal
+                            ? 'bg-white text-blue-700 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                          <Mail className="h-3 w-3" />
+                          <span>Public Reply</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsInternal(true);
+                            setIsComposerMinimized(false);
+                          }}
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all ${isInternal
+                            ? 'bg-amber-400 text-amber-950 shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                        >
+                          <Lock className="h-3 w-3" />
+                          <span>Internal Note</span>
+                        </button>
+                      </div>
                       <button
                         type="button"
-                        onClick={handleSendMessage}
-                        disabled={!hasComposerContent || isCreating}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${isInternal
-                          ? 'bg-amber-600 hover:bg-amber-700'
-                          : 'bg-blue-600 hover:bg-blue-700'
-                          }`}
+                        onClick={() => setIsComposerMinimized(false)}
+                        className="flex-1 min-w-[100px] text-left px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 text-[11px] text-slate-500 truncate transition-colors"
                       >
-                        {isCreating ? (
-                          <>
-                            <span className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                            <span>Sending...</span>
-                          </>
-                        ) : (
-                          <>
-                            {isInternal ? <Lock className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
-                            <span>{isInternal ? 'Save Internal Note' : 'Send Public Reply'}</span>
-                          </>
-                        )}
+                        {isInternal
+                          ? 'Click to write an internal note...'
+                          : `Write a reply to ${requesterEmail || 'customer'}...`}
                       </button>
+                      {hasComposerContent && (
+                        <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold shrink-0">
+                          Draft
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsComposerMinimized(false);
+                        setShowQuickReplyMenu(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[11px] font-semibold text-indigo-700 transition-colors shrink-0"
+                      title="Insert pre-defined Quick Reply from Micro Services"
+                    >
+                      <Zap className="h-3 w-3" />
+                      <span className="hidden sm:inline">Quick Reply</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsComposerMinimized(false)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors shrink-0"
+                      title="Expand reply input"
+                    >
+                      <ChevronUp className="h-3 w-3" />
+                      <span>Expand</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    ref={mentionRef}
+                    onDragOver={e => {
+                      e.preventDefault();
+                      setIsDraggingFiles(true);
+                    }}
+                    onDragLeave={() => setIsDraggingFiles(false)}
+                    onDrop={handleComposerDrop}
+                    className={`p-2.5 sm:p-3 rounded-xl transition-colors ${isInternal ? 'bg-amber-50/40' : 'bg-white'
+                      } ${isDraggingFiles ? 'ring-2 ring-blue-400 ring-inset bg-blue-50/40' : ''}`}
+                  >
+                    {/* Public Reply vs Internal Note Tab Switcher */}
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5 min-w-0">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setIsInternal(false)}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all ${!isInternal
+                              ? 'bg-white text-blue-700 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                          >
+                            <Mail className="h-3 w-3 shrink-0" />
+                            <span>Public Reply</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setIsInternal(true)}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all ${isInternal
+                              ? 'bg-amber-400 text-amber-950 shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                          >
+                            <Lock className="h-3 w-3 shrink-0" />
+                            <span>Internal Note</span>
+                          </button>
+                        </div>
+
+                        {/* Quick Reply / Micro Service Picker */}
+                        <div className="relative shrink-0" ref={quickReplyRef}>
+                          <button
+                            type="button"
+                            onClick={() => setShowQuickReplyMenu(prev => !prev)}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition-colors ${showQuickReplyMenu
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                              : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
+                              }`}
+                            title="Select a pre-defined micro service reply template"
+                          >
+                            <Zap className="h-3 w-3 shrink-0" />
+                            <span className="hidden sm:inline">Quick Reply</span>
+                            <ChevronUp
+                              className={`h-3 w-3 transition-transform ${showQuickReplyMenu ? '' : 'rotate-180'
+                                }`}
+                            />
+                          </button>
+
+                          {showQuickReplyMenu && (
+                            <div className="absolute left-0 bottom-full mb-2 w-72 sm:w-80 rounded-xl bg-white border border-slate-200 shadow-xl z-40 overflow-hidden">
+                              <div className="p-2 border-b border-slate-100 bg-slate-50/70">
+                                <input
+                                  type="text"
+                                  value={quickReplySearch}
+                                  onChange={e => setQuickReplySearch(e.target.value)}
+                                  placeholder="Search micro services..."
+                                  className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                                  autoFocus
+                                />
+                              </div>
+                              <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                                {filteredMicroServices.length === 0 ? (
+                                  <div className="px-3 py-4 text-center text-xs text-slate-400">
+                                    {activeMicroServices.length === 0
+                                      ? 'No active micro services configured in Settings yet.'
+                                      : 'No matching micro services found.'}
+                                  </div>
+                                ) : (
+                                  filteredMicroServices.map(service => {
+                                    const snippet = (service.description || '')
+                                      .replace(/<[^>]*>/g, ' ')
+                                      .replace(/&nbsp;/gi, ' ')
+                                      .replace(/\s+/g, ' ')
+                                      .trim();
+                                    return (
+                                      <button
+                                        key={service.id}
+                                        type="button"
+                                        onClick={() => handleSelectMicroService(service)}
+                                        className="w-full text-left px-3 py-2 hover:bg-indigo-50/70 transition-colors"
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-xs font-semibold text-slate-800 truncate">
+                                            {service.service_name}
+                                          </span>
+                                          {service.category && (
+                                            <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-medium shrink-0">
+                                              {service.category}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">
+                                          {snippet || '[Formatted Reply Template]'}
+                                        </p>
+                                      </button>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Audience Preview Pill, Expand & Less Toggle */}
+                      <div className="text-[11px] text-slate-500 flex items-center justify-end gap-1.5 min-w-0 flex-1">
+                        {isInternal ? (
+                          <span
+                            className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100/80 text-amber-800 border border-amber-200 font-medium truncate max-w-full"
+                            title="Private to agents & @mentioned users"
+                          >
+                            <Lock className="h-3 w-3 shrink-0" />
+                            <span className="truncate">Private to agents &amp; @mentioned users</span>
+                          </span>
+                        ) : (
+                          <span
+                            className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium truncate max-w-full"
+                            title={`To: ${requesterEmail || 'Customer'}${ccCount > 0 ? ` (+${ccCount} CC)` : ''}`}
+                          >
+                            <Mail className="h-3 w-3 shrink-0" />
+                            <span className="truncate">
+                              To: {requesterEmail || 'Customer'}
+                              {ccCount > 0 ? ` (+${ccCount} CC)` : ''}
+                            </span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIsComposerLarge(prev => !prev)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium whitespace-nowrap transition-colors shrink-0"
+                          title={isComposerLarge ? 'Shrink reply editor' : 'Make reply editor large'}
+                        >
+                          {isComposerLarge ? (
+                            <>
+                              <Minimize2 className="h-3 w-3" />
+                              <span className="hidden md:inline">Compact</span>
+                            </>
+                          ) : (
+                            <>
+                              <Maximize2 className="h-3 w-3" />
+                              <span className="hidden md:inline">Large</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsComposerMinimized(true)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium whitespace-nowrap transition-colors shrink-0"
+                          title="Minimize reply box to compact bar"
+                        >
+                          <ChevronDown className="h-3 w-3" />
+                          <span className="hidden md:inline">Less</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Rich TipTap Editor (Always rendered cleanly) */}
+                    <CustomEditor
+                      value={newMessage}
+                      isInternal={isInternal}
+                      expanded={isComposerLarge}
+                      searchUsers={searchUsersAsync}
+                      mentionData={mentionData}
+                      placeholder={
+                        isInternal
+                          ? 'Write an internal note for your team (customer will NOT see this)...'
+                          : 'Write a reply to the customer (emailed directly to requester & CCs)...'
+                      }
+                      onSubmitShortcut={handleSendMessage}
+                      onChange={(html, mentions) => {
+                        setNewMessage(html);
+                        setMentionedUsers(mentions);
+                      }}
+                    />
+
+                    {/* Compact User Email Signature Strip (Expandable Preview) */}
+                    {includeSignature && hasUserSignature && (
+                      <div className="mt-1.5 px-2.5 py-1 rounded-lg border border-dashed border-slate-300 bg-slate-50/70">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-medium text-slate-500">
+                            Email signature will be appended with this reply
+                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setShowSignaturePreview(prev => !prev)}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 hover:underline"
+                            >
+                              {showSignaturePreview ? (
+                                <>
+                                  <EyeOff className="h-3 w-3" />
+                                  <span>Hide</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="h-3 w-3" />
+                                  <span>Preview</span>
+                                </>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={toggleIncludeSignature}
+                              className="text-[11px] font-medium text-slate-500 hover:text-red-600"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+                        {showSignaturePreview && (
+                          <div
+                            className="mt-1.5 pt-1.5 border-t border-slate-200 prose prose-sm max-w-none text-xs text-slate-600 max-h-[85px] overflow-y-auto"
+                            dangerouslySetInnerHTML={{ __html: userSignature }}
+                          />
+                        )}
+                      </div>
+                    )}
+
+                    {/* Mentioned Users Bar */}
+                    {mentionedUsers.length > 0 && (
+                      <div className="mt-2.5 flex items-center flex-wrap gap-1.5">
+                        <span className="text-xs font-medium text-slate-500">Notifying:</span>
+                        {Array.from(new Map(mentionedUsers.map(m => [m.id, m])).values()).map((m, i) => {
+                          const name = m.display.startsWith('@') ? m.display.slice(1) : m.display;
+                          return (
+                            <span
+                              key={m.id || i}
+                              className="inline-flex items-center px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium"
+                            >
+                              @{name}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Staged Attachments Strip */}
+                    {attachments.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {attachments.map((file, index) => {
+                          const isImg = file.type.startsWith('image/');
+                          return (
+                            <div
+                              key={`${file.name}-${index}`}
+                              className="inline-flex items-center gap-2 pl-2 pr-1.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs"
+                            >
+                              {isImg ? (
+                                <FileText className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                              ) : (
+                                <File className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                              )}
+                              <span className="font-medium text-slate-800 max-w-[160px] truncate">{file.name}</span>
+                              <span className="text-[11px] text-slate-400">
+                                {file.size > 1024 * 1024
+                                  ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
+                                  : `${Math.max(1, Math.round(file.size / 1024))} KB`}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => removeAttachment(index)}
+                                className="p-0.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                                title="Remove file"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Composer Footer */}
+                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
+                          <Paperclip className="h-3.5 w-3.5 text-slate-500" />
+                          <span>Attach Files</span>
+                          <input
+                            type="file"
+                            multiple
+                            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip"
+                            onChange={handleFileSelect}
+                            className="hidden"
+                          />
+                        </label>
+                        <span className="text-[11px] text-slate-400 hidden sm:inline">
+                          or drag &amp; drop files here
+                        </span>
+                        {hasUserSignature ? (
+                          <button
+                            type="button"
+                            onClick={toggleIncludeSignature}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${includeSignature
+                              ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                              }`}
+                            title="Toggle appending your email signature"
+                          >
+                            <Check className={`h-3 w-3 ${includeSignature ? 'opacity-100' : 'opacity-30'}`} />
+                            <span>Signature {includeSignature ? 'On' : 'Off'}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => navigate('/profile')}
+                            className="text-[11px] font-medium text-blue-600 hover:underline"
+                          >
+                            + Add Signature
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2.5 ml-auto">
+                        <span className="text-[11px] text-slate-400 hidden md:inline">Ctrl + Enter to send</span>
+                        <button
+                          type="button"
+                          onClick={handleSendMessage}
+                          disabled={!hasComposerContent || isCreating}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${isInternal
+                            ? 'bg-amber-600 hover:bg-amber-700'
+                            : 'bg-blue-600 hover:bg-blue-700'
+                            }`}
+                        >
+                          {isCreating ? (
+                            <>
+                              <span className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                              <span>Sending...</span>
+                            </>
+                          ) : (
+                            <>
+                              {isInternal ? <Lock className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
+                              <span>{isInternal ? 'Save Internal Note' : 'Send Public Reply'}</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
+                )
               ) : (
                 <div className="px-5 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
@@ -1794,368 +2119,368 @@ export default function TicketDetail() {
 
         {/* RIGHT INSPECTOR SIDEBAR */}
         {showRightSidebar && (
-        <aside className="lg:col-span-4 space-y-3.5 lg:max-h-[calc(100vh-124px)] lg:overflow-y-auto lg:pr-1">
-          <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ticket Details</span>
-            <button
-              type="button"
-              onClick={toggleRightSidebar}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-              title="Hide right side panel"
-            >
-              <PanelRightClose className="h-3.5 w-3.5" />
-              <span>Hide</span>
-            </button>
-          </div>
-
-          {/* 1. Quick Actions */}
-          <TicketActions
-            ticket={ticket}
-            users={usersData?.data || []}
-            onAllocateTicket={handleAllocateTicket}
-            onMergeTickets={handleMergeTickets}
-            onReopenTicket={handleReopenTicket}
-            onAddAttachment={handleAddAttachment}
-            availableTickets={ticketsData?.data || []}
-            searchUser={searchUser}
-            canAllocate={canAllocate}
-            showAllocateModal={showAllocateModal}
-            setShowAllocateModal={setShowAllocateModal}
-          />
-
-          {/* 2. SLA & Time Tracking Card */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                SLA &amp; Time Tracking
-              </h3>
-              <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getSLAColor(ticket?.sla_status || '')}`}>
-                {ticket?.sla_status || 'N/A'}
-              </span>
+          <aside className="lg:col-span-4 space-y-3.5">
+            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ticket Details</span>
+              <button
+                type="button"
+                onClick={toggleRightSidebar}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                title="Hide right side panel"
+              >
+                <PanelRightClose className="h-3.5 w-3.5" />
+                <span>Hide</span>
+              </button>
             </div>
 
-            {/* Policy Row */}
-            {slaDatas && (
-              <div className="flex items-center justify-between text-xs bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2">
-                <span className="text-slate-500 font-medium">
-                  Policy ({slaDatas.priority})
+            {/* 1. Quick Actions */}
+            <TicketActions
+              ticket={ticket}
+              users={usersData?.data || []}
+              onAllocateTicket={handleAllocateTicket}
+              onMergeTickets={handleMergeTickets}
+              onReopenTicket={handleReopenTicket}
+              onAddAttachment={handleAddAttachment}
+              availableTickets={ticketsData?.data || []}
+              searchUser={searchUser}
+              canAllocate={canAllocate}
+              showAllocateModal={showAllocateModal}
+              setShowAllocateModal={setShowAllocateModal}
+            />
+
+            {/* 2. SLA & Time Tracking Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  SLA &amp; Time Tracking
+                </h3>
+                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getSLAColor(ticket?.sla_status || '')}`}>
+                  {ticket?.sla_status || 'N/A'}
                 </span>
-                <span className="text-slate-700 font-semibold">
-                  {slaDatas.business_hours_only ? 'Business Hours' : '24/7'} · {slaDatas.resolution_time_hours}h Res
+              </div>
+
+              {/* Policy Row */}
+              {slaDatas && (
+                <div className="flex items-center justify-between text-xs bg-slate-50 border border-slate-200/80 rounded-lg px-3 py-2">
+                  <span className="text-slate-500 font-medium">
+                    Policy ({slaDatas.priority})
+                  </span>
+                  <span className="text-slate-700 font-semibold">
+                    {slaDatas.business_hours_only ? 'Business Hours' : '24/7'} · {slaDatas.resolution_time_hours}h Res
+                  </span>
+                </div>
+              )}
+
+              {/* Response & Resolution SLA Breakdown */}
+              <div className="space-y-2">
+                {responseSLA && (
+                  <div className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100">
+                    <div>
+                      <p className="font-medium text-slate-700">First Response SLA</p>
+                      <p className="text-[11px] text-slate-400">
+                        Target: {format(new Date(responseSLA.target_time), 'MMM d, hh:mm a')}
+                      </p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getSLAColor(responseSLA.status)}`}>
+                      {responseSLA.status}
+                    </span>
+                  </div>
+                )}
+
+                {resolutionSLA && (
+                  <div className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100">
+                    <div>
+                      <p className="font-medium text-slate-700">Resolution SLA</p>
+                      <p className="text-[11px] text-slate-400">
+                        Target: {format(new Date(resolutionSLA.target_time), 'MMM d, hh:mm a')}
+                      </p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getSLAColor(resolutionSLA.status)}`}>
+                      {resolutionSLA.status}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Active Time Spent */}
+              <div className="flex items-center justify-between pt-0.5">
+                <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+                  <Clock className={`h-3.5 w-3.5 ${ticket?.status === 'In Progress' ? 'text-orange-500 animate-pulse' : 'text-slate-400'}`} />
+                  <span>Time Spent</span>
+                </div>
+                <span className="text-xs font-mono font-semibold text-slate-900 tabular-nums">
+                  {formatDuration(liveWorkSeconds)}
                 </span>
+              </div>
+            </div>
+
+            {/* 3. People: Requester & Assigned Agent */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">People</h3>
+
+              {/* Requester */}
+              <div className="pb-3 border-b border-slate-100">
+                <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400 block mb-1.5">
+                  Requester
+                </span>
+                <div className="flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold shrink-0">
+                    {getInitials(requesterName)}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-slate-900 truncate">{requesterName}</p>
+                    <p className="text-xs text-slate-500 truncate">{requesterEmail || '—'}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Assigned Agent */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
+                    Assigned Agent
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllocateModal(true)}
+                    disabled={!canAllocate}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    title="Allocate or reassign agent"
+                  >
+                    {ticket?.agents_user ? <UserCheck className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                    <span>{ticket?.agents_user ? 'Reassign' : 'Assign'}</span>
+                  </button>
+                </div>
+
+                {ticket?.agents_user ? (
+                  <div className="flex items-center gap-2.5">
+                    {ticket.agents_user.avatar ? (
+                      <img
+                        src={ticket.agents_user.avatar}
+                        alt={assignedAgentName}
+                        className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="h-8 w-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold shrink-0">
+                        {getInitials(assignedAgentName)}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-900 truncate">{assignedAgentName}</p>
+                      {ticket.agents_user.email && (
+                        <p className="text-xs text-slate-500 truncate">{ticket.agents_user.email}</p>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-lg px-3 py-2">
+                    <User className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Unassigned</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 4. Ticket Properties Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ticket Properties</h3>
+
+              <div className="space-y-3 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-slate-500">Support Type</label>
+                  <InlineSelectBadge
+                    align="right"
+                    value={
+                      ticket?.categories?.category_name ||
+                      ticket?.customers?.customer_support_type?.category_name ||
+                      '—'
+                    }
+                    options={categories.map((c: any) => c.category_name)}
+                    disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
+                    className="text-slate-700 bg-slate-50 border-slate-200"
+                    onChange={(selectedName: string) => {
+                      const selectedCategory = categories.find((c: any) => c.category_name === selectedName);
+                      if (!selectedCategory) return;
+                      updateTicketProgress({
+                        id: ticket.id,
+                        category_id: selectedCategory.id
+                      });
+                    }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-slate-500">Support Level</label>
+                  <InlineSelectBadge
+                    align="right"
+                    value={
+                      supportLevelOptions.find((l: any) => l.id.toString() === ticket?.support_level_id?.toString())
+                        ?.lavel_name || '—'
+                    }
+                    options={supportLevelOptions.map((l: any) => l.lavel_name)}
+                    disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
+                    className="text-indigo-700 bg-indigo-50 border-indigo-200"
+                    onChange={(selectedName: string) => {
+                      const selectedLevel = supportLevelOptions.find((l: any) => l.lavel_name === selectedName);
+                      if (!selectedLevel) return;
+                      updateTicketProgress({
+                        id: ticket.id,
+                        support_level_id: selectedLevel.id
+                      });
+                    }}
+                  />
+                </div>
+
+                <div className="pt-2 border-t border-slate-100 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Source</span>
+                    <span className="font-semibold capitalize text-slate-800">{ticket?.source || '—'}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-500">Created</span>
+                    <span className="font-medium text-slate-800">
+                      {ticket?.created_at ? format(new Date(ticket.created_at), 'MMM d, yyyy · hh:mm a') : '—'}
+                    </span>
+                  </div>
+
+                  {ticket?.updated_at && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">Last Updated</span>
+                      <span className="font-medium text-slate-800">
+                        {formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true })}
+                      </span>
+                    </div>
+                  )}
+
+                  {ticket?.resolved_at && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">Resolved</span>
+                      <span className="font-medium text-emerald-700 flex items-center gap-1">
+                        <CheckCircle className="h-3.5 w-3.5" />
+                        {moment(ticket.resolved_at).calendar(null, {
+                          sameDay: '[Today] hh:mm A',
+                          lastDay: '[Yesterday] hh:mm A',
+                          lastWeek: 'DD/MM/YYYY hh:mm A',
+                          sameElse: 'DD/MM/YYYY hh:mm A'
+                        })}
+                      </span>
+                    </div>
+                  )}
+
+                  {ticket?.closed_at && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">Closed</span>
+                      <span className="font-medium text-slate-700">
+                        {format(new Date(ticket.closed_at), 'MMM d, yyyy · hh:mm a')}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* 5. Customer & Organization */}
+            <CustomerInfoManage ticket={ticket} />
+
+            {/* 6. Merged / Linked Tickets */}
+            {(ticket?.child_tickets?.length > 0 || ticket?.parent_ticket) && (
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Merged Tickets</h3>
+
+                <div className="space-y-2.5">
+                  {ticket?.parent_ticket && (
+                    <div>
+                      <span className="text-[11px] font-semibold text-indigo-700 block mb-1">Parent Ticket</span>
+                      <div
+                        onClick={() => navigate(`/tickets/${ticket.parent_ticket.id}`)}
+                        className="bg-indigo-50/70 hover:bg-indigo-100/70 cursor-pointer border border-indigo-200 rounded-lg p-3 transition-colors space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900">
+                            #{ticket.parent_ticket.ticket_number}
+                          </span>
+                          <PriorityBadge
+                            priority={ticket.parent_ticket?.sla_priority?.priority || ticket.parent_ticket?.priority}
+                          />
+                        </div>
+                        <p className="text-xs text-slate-700 line-clamp-2">{ticket.parent_ticket.subject}</p>
+                        <p className="text-[11px] text-slate-500">Status: {ticket.parent_ticket.status}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {ticket?.child_tickets?.length > 0 && (
+                    <div className="space-y-2">
+                      <span className="text-[11px] font-semibold text-purple-700 block">
+                        Child Tickets ({ticket.child_tickets.length})
+                      </span>
+                      {ticket.child_tickets.map((item: Ticket) => (
+                        <div
+                          onClick={() => navigate(`/tickets/${item.id}`)}
+                          key={item.id}
+                          className="bg-purple-50/50 hover:bg-purple-100/60 cursor-pointer border border-purple-200/80 rounded-lg p-3 transition-colors space-y-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900">#{item.ticket_number}</span>
+                            <PriorityBadge priority={item?.sla_priority?.priority} />
+                          </div>
+                          <p className="text-xs text-slate-700 line-clamp-2">{item.subject}</p>
+                          <p className="text-[11px] text-slate-500">Status: {item.status}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
-            {/* Response & Resolution SLA Breakdown */}
-            <div className="space-y-2">
-              {responseSLA && (
-                <div className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100">
+            {/* 7. Additional Ticket Attachments */}
+            {ticket?.ticket_attachments && ticket.ticket_attachments.length > 0 && (
+              <TicketAttachmentsCard
+                ticketId={ticket}
+                attachments={ticket.ticket_attachments}
+                isLoading={isLoading}
+                canDelete={ticket?.status !== 'Closed' && ticket?.status !== 'Merged'}
+                onPreviewImage={url => setPreviewImage(url)}
+              />
+            )}
+
+            {/* 8. CC Recipients */}
+            <AllocateCCUser ticket={ticket} />
+
+            {/* 9. Customer Satisfaction */}
+            {csRating && (
+              <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Customer Feedback</h3>
+
+                <div className="space-y-2.5">
                   <div>
-                    <p className="font-medium text-slate-700">First Response SLA</p>
-                    <p className="text-[11px] text-slate-400">
-                      Target: {format(new Date(responseSLA.target_time), 'MMM d, hh:mm a')}
-                    </p>
+                    <span className="text-[11px] font-medium text-slate-400">Rating</span>
+                    <div className="flex items-center mt-1">
+                      {[1, 2, 3, 4, 5].map(star => (
+                        <Star
+                          key={star}
+                          className={`h-4 w-4 ${star <= Number(csRating || 0) ? 'text-amber-400 fill-current' : 'text-slate-300'
+                            }`}
+                        />
+                      ))}
+                      <span className="ml-2 text-xs font-semibold text-slate-700">{csRating}/5</span>
+                    </div>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getSLAColor(responseSLA.status)}`}>
-                    {responseSLA.status}
-                  </span>
-                </div>
-              )}
 
-              {resolutionSLA && (
-                <div className="flex items-center justify-between text-xs py-1.5 border-b border-slate-100">
-                  <div>
-                    <p className="font-medium text-slate-700">Resolution SLA</p>
-                    <p className="text-[11px] text-slate-400">
-                      Target: {format(new Date(resolutionSLA.target_time), 'MMM d, hh:mm a')}
-                    </p>
-                  </div>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getSLAColor(resolutionSLA.status)}`}>
-                    {resolutionSLA.status}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Active Time Spent */}
-            <div className="flex items-center justify-between pt-0.5">
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-                <Clock className={`h-3.5 w-3.5 ${ticket?.status === 'In Progress' ? 'text-orange-500 animate-pulse' : 'text-slate-400'}`} />
-                <span>Time Spent</span>
-              </div>
-              <span className="text-xs font-mono font-semibold text-slate-900 tabular-nums">
-                {formatDuration(liveWorkSeconds)}
-              </span>
-            </div>
-          </div>
-
-          {/* 3. People: Requester & Assigned Agent */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-4">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">People</h3>
-
-            {/* Requester */}
-            <div className="pb-3 border-b border-slate-100">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400 block mb-1.5">
-                Requester
-              </span>
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-xs font-bold shrink-0">
-                  {getInitials(requesterName)}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900 truncate">{requesterName}</p>
-                  <p className="text-xs text-slate-500 truncate">{requesterEmail || '—'}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Assigned Agent */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                  Assigned Agent
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowAllocateModal(true)}
-                  disabled={!canAllocate}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200/80 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  title="Allocate or reassign agent"
-                >
-                  {ticket?.agents_user ? <UserCheck className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
-                  <span>{ticket?.agents_user ? 'Reassign' : 'Assign'}</span>
-                </button>
-              </div>
-
-              {ticket?.agents_user ? (
-                <div className="flex items-center gap-2.5">
-                  {ticket.agents_user.avatar ? (
-                    <img
-                      src={ticket.agents_user.avatar}
-                      alt={assignedAgentName}
-                      className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
-                    />
-                  ) : (
-                    <div className="h-8 w-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs font-bold shrink-0">
-                      {getInitials(assignedAgentName)}
+                  {csFeedback && (
+                    <div>
+                      <span className="text-[11px] font-medium text-slate-400">Comment</span>
+                      <p className="text-xs text-slate-800 mt-1 bg-slate-50 p-2.5 rounded-lg border border-slate-200/70">
+                        {csFeedback}
+                      </p>
                     </div>
                   )}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-slate-900 truncate">{assignedAgentName}</p>
-                    {ticket.agents_user.email && (
-                      <p className="text-xs text-slate-500 truncate">{ticket.agents_user.email}</p>
-                    )}
-                  </div>
                 </div>
-              ) : (
-                <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-lg px-3 py-2">
-                  <User className="h-3.5 w-3.5 text-slate-400" />
-                  <span>Unassigned</span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* 4. Ticket Properties Card */}
-          <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ticket Properties</h3>
-
-            <div className="space-y-3 text-sm">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-slate-500">Support Type</label>
-                <InlineSelectBadge
-                  align="right"
-                  value={
-                    ticket?.categories?.category_name ||
-                    ticket?.customers?.customer_support_type?.category_name ||
-                    '—'
-                  }
-                  options={categories.map((c: any) => c.category_name)}
-                  disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
-                  className="text-slate-700 bg-slate-50 border-slate-200"
-                  onChange={(selectedName: string) => {
-                    const selectedCategory = categories.find((c: any) => c.category_name === selectedName);
-                    if (!selectedCategory) return;
-                    updateTicketProgress({
-                      id: ticket.id,
-                      category_id: selectedCategory.id
-                    });
-                  }}
-                />
               </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-slate-500">Support Level</label>
-                <InlineSelectBadge
-                  align="right"
-                  value={
-                    supportLevelOptions.find((l: any) => l.id.toString() === ticket?.support_level_id?.toString())
-                      ?.lavel_name || '—'
-                  }
-                  options={supportLevelOptions.map((l: any) => l.lavel_name)}
-                  disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
-                  className="text-indigo-700 bg-indigo-50 border-indigo-200"
-                  onChange={(selectedName: string) => {
-                    const selectedLevel = supportLevelOptions.find((l: any) => l.lavel_name === selectedName);
-                    if (!selectedLevel) return;
-                    updateTicketProgress({
-                      id: ticket.id,
-                      support_level_id: selectedLevel.id
-                    });
-                  }}
-                />
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Source</span>
-                  <span className="font-semibold capitalize text-slate-800">{ticket?.source || '—'}</span>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Created</span>
-                  <span className="font-medium text-slate-800">
-                    {ticket?.created_at ? format(new Date(ticket.created_at), 'MMM d, yyyy · hh:mm a') : '—'}
-                  </span>
-                </div>
-
-                {ticket?.updated_at && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Last Updated</span>
-                    <span className="font-medium text-slate-800">
-                      {formatDistanceToNow(new Date(ticket.updated_at), { addSuffix: true })}
-                    </span>
-                  </div>
-                )}
-
-                {ticket?.resolved_at && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Resolved</span>
-                    <span className="font-medium text-emerald-700 flex items-center gap-1">
-                      <CheckCircle className="h-3.5 w-3.5" />
-                      {moment(ticket.resolved_at).calendar(null, {
-                        sameDay: '[Today] hh:mm A',
-                        lastDay: '[Yesterday] hh:mm A',
-                        lastWeek: 'DD/MM/YYYY hh:mm A',
-                        sameElse: 'DD/MM/YYYY hh:mm A'
-                      })}
-                    </span>
-                  </div>
-                )}
-
-                {ticket?.closed_at && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-500">Closed</span>
-                    <span className="font-medium text-slate-700">
-                      {format(new Date(ticket.closed_at), 'MMM d, yyyy · hh:mm a')}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* 5. Customer & Organization */}
-          <CustomerInfoManage ticket={ticket} />
-
-          {/* 6. Merged / Linked Tickets */}
-          {(ticket?.child_tickets?.length > 0 || ticket?.parent_ticket) && (
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Merged Tickets</h3>
-
-              <div className="space-y-2.5">
-                {ticket?.parent_ticket && (
-                  <div>
-                    <span className="text-[11px] font-semibold text-indigo-700 block mb-1">Parent Ticket</span>
-                    <div
-                      onClick={() => navigate(`/tickets/${ticket.parent_ticket.id}`)}
-                      className="bg-indigo-50/70 hover:bg-indigo-100/70 cursor-pointer border border-indigo-200 rounded-lg p-3 transition-colors space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-900">
-                          #{ticket.parent_ticket.ticket_number}
-                        </span>
-                        <PriorityBadge
-                          priority={ticket.parent_ticket?.sla_priority?.priority || ticket.parent_ticket?.priority}
-                        />
-                      </div>
-                      <p className="text-xs text-slate-700 line-clamp-2">{ticket.parent_ticket.subject}</p>
-                      <p className="text-[11px] text-slate-500">Status: {ticket.parent_ticket.status}</p>
-                    </div>
-                  </div>
-                )}
-
-                {ticket?.child_tickets?.length > 0 && (
-                  <div className="space-y-2">
-                    <span className="text-[11px] font-semibold text-purple-700 block">
-                      Child Tickets ({ticket.child_tickets.length})
-                    </span>
-                    {ticket.child_tickets.map((item: Ticket) => (
-                      <div
-                        onClick={() => navigate(`/tickets/${item.id}`)}
-                        key={item.id}
-                        className="bg-purple-50/50 hover:bg-purple-100/60 cursor-pointer border border-purple-200/80 rounded-lg p-3 transition-colors space-y-1"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-900">#{item.ticket_number}</span>
-                          <PriorityBadge priority={item?.sla_priority?.priority} />
-                        </div>
-                        <p className="text-xs text-slate-700 line-clamp-2">{item.subject}</p>
-                        <p className="text-[11px] text-slate-500">Status: {item.status}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 7. Additional Ticket Attachments */}
-          {ticket?.ticket_attachments && ticket.ticket_attachments.length > 0 && (
-            <TicketAttachmentsCard
-              ticketId={ticket}
-              attachments={ticket.ticket_attachments}
-              isLoading={isLoading}
-              canDelete={ticket?.status !== 'Closed' && ticket?.status !== 'Merged'}
-              onPreviewImage={url => setPreviewImage(url)}
-            />
-          )}
-
-          {/* 8. CC Recipients */}
-          <AllocateCCUser ticket={ticket} />
-
-          {/* 9. Customer Satisfaction */}
-          {csRating && (
-            <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Customer Feedback</h3>
-
-              <div className="space-y-2.5">
-                <div>
-                  <span className="text-[11px] font-medium text-slate-400">Rating</span>
-                  <div className="flex items-center mt-1">
-                    {[1, 2, 3, 4, 5].map(star => (
-                      <Star
-                        key={star}
-                        className={`h-4 w-4 ${star <= Number(csRating || 0) ? 'text-amber-400 fill-current' : 'text-slate-300'
-                          }`}
-                      />
-                    ))}
-                    <span className="ml-2 text-xs font-semibold text-slate-700">{csRating}/5</span>
-                  </div>
-                </div>
-
-                {csFeedback && (
-                  <div>
-                    <span className="text-[11px] font-medium text-slate-400">Comment</span>
-                    <p className="text-xs text-slate-800 mt-1 bg-slate-50 p-2.5 rounded-lg border border-slate-200/70">
-                      {csFeedback}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </aside>
+            )}
+          </aside>
         )}
       </div>
 

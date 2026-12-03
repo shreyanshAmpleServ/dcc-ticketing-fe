@@ -1,4 +1,4 @@
-import { Button, FormControl, FormHelperText, FormLabel, Modal, ModalClose, ModalDialog, Option, Sheet, Textarea } from '@mui/joy';
+import { Button, Modal, ModalClose, ModalDialog, Option, Sheet } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFormik } from 'formik';
 import React from 'react';
@@ -10,6 +10,7 @@ import CustomFilePicker from 'shared/CustomFilePicker';
 import CustomInput from 'shared/CustomInput';
 import CustomRadioInput from 'shared/CustomRadioInput';
 import CustomSelect from 'shared/CustomSelect';
+import SignatureEditor from 'shared/SignatureEditor';
 import { User } from 'types';
 
 interface ManageUsersProps {
@@ -157,21 +158,14 @@ const ManageUsers: React.FC<ManageUsersProps> = ({ open, setOpen, selected, setS
               ]}
             />
 
-            <FormControl className="lg:col-span-2">
-              <FormLabel>Email Signature</FormLabel>
-              <Textarea
-                name="signature"
-                minRows={3}
-                maxRows={6}
+            <div className="lg:col-span-2">
+              <SignatureEditor
+                label="Email Signature"
                 value={formik.values.signature}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                placeholder={`Best regards,\n${formik.values.first_name || 'Your'} ${formik.values.last_name || 'Name'}\nSupport Team`}
+                onChange={val => formik.setFieldValue('signature', val)}
+                helperText="Supports rich formatting, images, links, or raw HTML."
               />
-              <FormHelperText>
-                Automatically appended when this user sends ticket replies or comments via email.
-              </FormHelperText>
-            </FormControl>
+            </div>
           </div>
 
           <div className="flex justify-end gap-3 pt-5">

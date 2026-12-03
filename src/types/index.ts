@@ -331,3 +331,15 @@ export interface TicketType {
     category_name: string;
   };
 }
+
+export interface MicroService {
+  id: number;
+  service_name: string;
+  category?: string;
+  description: string;
+  is_active: boolean;
+  created_by?: number | null;
+  updated_by?: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
