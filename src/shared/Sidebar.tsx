@@ -6,6 +6,7 @@ import {
   FolderTree,
   LayoutDashboard,
   Settings,
+  Sparkles,
   Ticket,
   User2,
   UserCog,
@@ -27,7 +28,8 @@ const navigation = [
   { name: 'Roles', href: '/roles', icon: UserCog, sectionKey: 'roles' },
   { name: 'Department', href: '/department', icon: Building, sectionKey: 'department' },
   { name: 'Support Type', href: '/support-type', icon: FolderTree, sectionKey: 'support-type' },
-  { name: 'Company', href: '/companies', icon: Building2, sectionKey: 'company' }
+  { name: 'Company', href: '/companies', icon: Building2, sectionKey: 'company' },
+  { name: 'AI Assistant', href: '/ai-assistant', icon: Sparkles }
 ];
 interface SidebarProps {
   isOpen: boolean;

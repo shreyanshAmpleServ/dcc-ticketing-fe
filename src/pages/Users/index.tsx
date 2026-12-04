@@ -55,6 +55,7 @@ const UserManagement = () => {
   };
 
   const client = useQueryClient();
+  const [deletingIds, setDeletingIds] = useState<number[]>([]);
   const { mutate: deleteUser, isPending: deleting } = useMutation({
     mutationFn: deleteUserFn,
     onSuccess: response => {
@@ -62,16 +63,23 @@ const UserManagement = () => {
       setOpen(false);
       setSelected(null);
       client.refetchQueries({ queryKey: ['users'] });
+    },
+    onSettled: () => {
+      setDeletingIds([]);
     }
   });
 
   const handleDeleteUser = (user: User) => {
-    deleteUser({ ids: [Number(user.id)] });
+    const id = Number(user.id);
+    setDeletingIds([id]);
+    deleteUser({ ids: [id] });
   };
   const { data: rolesData } = useQuery({ queryKey: ['roles'], queryFn: () => rolesFn({}) });
 
   const handleDeleteSelected = (selectedKeys: React.Key[]) => {
-    deleteUser({ ids: selectedKeys.map(key => Number(key)) });
+    const ids = selectedKeys.map(key => Number(key));
+    setDeletingIds(ids);
+    deleteUser({ ids });
     setSelectedUserKeys([]);
   };
   const roles = rolesData?.data || [];
@@ -217,7 +225,12 @@ const UserManagement = () => {
                 placement="top"
                 onConfirm={() => handleDeleteUser(record)}
               >
-                <IconButton size="sm" variant="plain" color="danger" loading={deleting}>
+                <IconButton
+                  size="sm"
+                  variant="plain"
+                  color="danger"
+                  loading={deleting && deletingIds.includes(Number(record.id))}
+                >
                   <Trash2 size={16} />
                 </IconButton>
               </PopConfirm>

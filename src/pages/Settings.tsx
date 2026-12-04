@@ -657,6 +657,7 @@ import {
 } from 'services/EmailConfiguration';
 import { createNotificationSetting, notificationSetting } from 'services/NotificationSetting';
 import MicroServicesSettings from 'components/MicroServicesSettings';
+import ZendeskInitialImportSettings from 'components/ZendeskInitialImportSettings';
 import CustomInput from 'shared/CustomInput';
 
 interface EmailConfiguration {
@@ -1304,6 +1305,8 @@ export default function Settings() {
 
         {/* Micro Services (Quick Reply Templates) */}
         <MicroServicesSettings />
+        {/* Zendesk Initial Import */}
+        <ZendeskInitialImportSettings />
         {/* General Settings */}
         {/* <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
           <div className="flex items-center mb-4">

@@ -1,4 +1,5 @@
 import ProfileMenu from 'components/ProfileMenu';
+import AivaAssistant from 'components/AivaAssistant';
 // import { Search } from 'lucide-react';
 import NotificationBell from 'components/NotificationBell';
 import React from 'react';
@@ -48,8 +49,9 @@ const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onToggleCollapse, isCo
           </div>
         </div>
 
-        {/* Right: notifications + profile */}
-        <div className="flex items-center space-x-2 sm:space-x-4">
+        {/* Right: Aiva assistant + notifications + profile */}
+        <div className="flex items-center space-x-2 sm:space-x-3">
+          <AivaAssistant />
           <NotificationBell />
           <ProfileMenu />
         </div>

@@ -188,3 +188,38 @@ export const deleteTicketFn = async (data: { ids: number[] }) => {
     throw error;
   }
 };
+
+export interface ZendeskImportStatus {
+  isImporting: boolean;
+  status: 'idle' | 'running' | 'completed' | 'failed';
+  startedAt?: string;
+  finishedAt?: string;
+  imported: number;
+  skipped: number;
+  failed: number;
+  totalScanned: number;
+  createdFrom?: string | null;
+  excludedStatuses?: string[];
+  error?: string;
+}
+
+export const importZendeskTicketsFn = async (options?: {
+  createdFrom?: string | null;
+  excludedStatuses?: string[];
+}) => {
+  const response = await withToast(() =>
+    axiosInstance.post('/import-zendesk-tickets', {
+      createdFrom: options?.createdFrom || null,
+      excludedStatuses: options?.excludedStatuses
+    })
+  );
+  return response.data;
+};
+
+export const zendeskImportStatusFn = async (): Promise<{
+  success: boolean;
+  data: ZendeskImportStatus;
+}> => {
+  const response = await axiosInstance.get('/import-zendesk-tickets/status');
+  return response.data;
+};

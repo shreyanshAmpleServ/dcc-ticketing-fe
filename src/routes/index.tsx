@@ -31,6 +31,7 @@ import EmailConfigurationsManagement from 'pages/EmailConfiguration';
 import RolesManagement from 'pages/Roles';
 import SLAConfigurations from 'pages/SLAConfiguration';
 import SystemSettingsManagement from 'pages/SystemSetting';
+import AIAssistantPage from 'pages/AIAssistant';
 import { ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 // import AgentsManagement from 'pages/Agents';
@@ -241,6 +242,14 @@ const routes: RouteType[] = [
     status: true,
     requiresAuth: true,
     icon: 'Sliders'
+  },
+  {
+    path: '/ai-assistant',
+    element: <AIAssistantPage />,
+    title: 'AI Assistant',
+    status: true,
+    requiresAuth: true,
+    icon: 'Sparkles'
   }
 ];
 
