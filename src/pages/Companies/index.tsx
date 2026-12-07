@@ -254,6 +254,28 @@ const CompanyManagement = () => {
                   Included automatically in ticket auto-reply and feedback emails.
                 </p>
               </div>
+
+              <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1.5">
+                    <SignatureIcon className="h-3.5 w-3.5 text-slate-400" />
+                    Company Email Footer
+                  </h3>
+                </div>
+                {hasSignatureHtml(company.footer) ? (
+                  <div
+                    className="prose prose-sm max-w-none p-3.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-700 overflow-x-auto"
+                    dangerouslySetInnerHTML={{ __html: company.footer || '' }}
+                  />
+                ) : (
+                  <div className="p-4 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-400 text-center">
+                    No company email footer configured yet. Click Edit Company to add one.
+                  </div>
+                )}
+                <p className="text-[11px] text-slate-400">
+                  Always included by default at the bottom of customer emails and public ticket comment replies.
+                </p>
+              </div>
             </div>
           </div>
         </div>

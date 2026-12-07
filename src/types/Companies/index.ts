@@ -6,6 +6,7 @@ export interface Company {
   contact_phone?: string | null;
   address?: string | null;
   signature?: string | null;
+  footer?: string | null;
   is_active?: boolean | string;
   created_at?: string;
   updated_at?: string;

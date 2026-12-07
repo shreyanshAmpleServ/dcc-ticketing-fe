@@ -24,6 +24,7 @@ const ManageCompany: React.FC<{
       contact_phone: selected?.contact_phone || '',
       address: selected?.address || '',
       signature: selected?.signature || '',
+      footer: selected?.footer || '',
       is_active: selected
         ? selected.is_active === true || selected.is_active === 'Y' || selected.is_active === 'true'
           ? 'true'
@@ -155,6 +156,13 @@ const ManageCompany: React.FC<{
             value={formik.values.signature}
             onChange={val => formik.setFieldValue('signature', val)}
             helperText="Sent automatically in customer auto-reply and satisfaction feedback emails."
+          />
+
+          <SignatureEditor
+            label="Company Email Footer"
+            value={formik.values.footer}
+            onChange={val => formik.setFieldValue('footer', val)}
+            helperText="Always included by default at the bottom of customer emails and public ticket comment replies."
           />
 
           <div>
