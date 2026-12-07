@@ -67,12 +67,12 @@ export interface TrendsParams {
   from: string; // ISO
   to: string; // ISO
 }
-export const dashboardFn = async (): Promise<{
+export const dashboardFn = async (params?: { user_id?: number }): Promise<{
   stats: DashboardStats;
   tickets: Ticket[];
 }> => {
   try {
-    const response = await axiosInstance.get('/getTicketStatus');
+    const response = await axiosInstance.get('/getTicketStatus', { params });
 
     const data = response.data.data;
 

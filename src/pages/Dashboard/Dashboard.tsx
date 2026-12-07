@@ -1,18 +1,20 @@
 import { AlertTriangle, ArrowRight, CheckCircle, Clock, Ticket, TrendingUp } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { Link, useNavigate } from 'react-router-dom';
 import { dashboardFn, DashboardStats } from '../../services/Dashboard';
 // import urgentIllustration from '../../assets/Urgent-rafiki.svg';
 import TicketTable from './TicketTable';
 import UrgentTicketCard from './UrgentTickets';
+import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
+import { useAuth } from 'context/AuthContext';
 
 const Dashboard: React.FC = () => {
+  const { user: authUser } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const navigate = useNavigate();
   // const [tickets, setTickets] = useState<TicketType[]>([]);
   const [loading, setLoading] = useState(true);
-  const didFetch = useRef(false);
 
   // const [selectedTicketKeys, setSelectedTicketKeys] = useState<React.Key[]>([]);
   // const [selected, setSelected] = useState<TicketType | null>(null);
@@ -25,30 +27,30 @@ const Dashboard: React.FC = () => {
 
   // Fetch tickets from dashboard API
   useEffect(() => {
-      const fetchDashboard = async (silent = false) => {
-        try {
-          if (!silent) setLoading(true);
-          const data = await dashboardFn();
-          setStats(data.stats);
-        } catch (error) {
-          if (!silent) {
-            toast.error('Failed to load dashboard data!');
-          }
-          console.error(error);
-        } finally {
-          if (!silent) setLoading(false);
+    const activeUser = authUser || getStoredUser();
+    const fetchDashboard = async (silent = false) => {
+      try {
+        if (!silent) setLoading(true);
+        const data = await dashboardFn(
+          !isAdminUser(activeUser) && activeUser?.id ? { user_id: Number(activeUser.id) } : undefined
+        );
+        setStats(data.stats);
+      } catch (error) {
+        if (!silent) {
+          toast.error('Failed to load dashboard data!');
         }
-      };
-
-      if (!didFetch.current) {
-        didFetch.current = true;
-        fetchDashboard(false);
+        console.error(error);
+      } finally {
+        if (!silent) setLoading(false);
       }
+    };
 
-      const handleRealtime = () => fetchDashboard(true);
-      window.addEventListener('ticket:realtime', handleRealtime);
-      return () => window.removeEventListener('ticket:realtime', handleRealtime);
-    }, []);
+    fetchDashboard(false);
+
+    const handleRealtime = () => fetchDashboard(true);
+    window.addEventListener('ticket:realtime', handleRealtime);
+    return () => window.removeEventListener('ticket:realtime', handleRealtime);
+  }, [authUser?.id, isAdminUser(authUser)]);
 
   // const handleDeleteTicket = (ticket: TicketType) => {
   //   //console.log('Delete ticket', ticket.id);
@@ -101,14 +103,14 @@ const Dashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-gray-600">Welcome back! Here's what's happening with your support tickets.</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Dashboard</h1>
+          <p className="text-xs sm:text-sm text-gray-600">Welcome back! Here's what's happening with your support tickets.</p>
         </div>
         <Link
           to="/tickets"
-          className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors flex items-center"
+          className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 transition-colors inline-flex items-center justify-center text-sm font-medium w-full sm:w-auto shrink-0"
         >
           View All Tickets
           <ArrowRight className="ml-2 h-4 w-4" />
@@ -116,7 +118,7 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-7 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4">
         {statCards.map((stat, index) => (
           <StatCard
             key={index}
@@ -125,10 +127,10 @@ const Dashboard: React.FC = () => {
             onClick={() =>
               navigate('/tickets', {
                 state: {
-                  assigned_agent_id:
-                    JSON.parse(localStorage.getItem('user') as any)?.role_name.toLowerCase() !== 'admin'
-                      ? JSON.parse(localStorage.getItem('user') as any)?.id
-                      : undefined,
+                  assigned_agent_id: !isAdminUser(authUser || getStoredUser())
+                    ? (authUser || getStoredUser())?.id
+                    : undefined,
+                  resolvedToday: stat.title === 'Resolved Today',
                   getStatus:
                     stat.title === 'SLA Breached'
                       ? 'SLA Breached'
@@ -136,7 +138,7 @@ const Dashboard: React.FC = () => {
                         ? 'Open'
                         : stat.title === 'In Progress'
                           ? 'In Progress'
-                          : stat.title === 'Resolved Today'
+                          : stat.title === 'Resolved Today' || stat.title === 'Total Resolved'
                             ? 'Resolved'
                             : stat.title === 'ReOpened'
                               ? 'ReOpened'
@@ -150,8 +152,8 @@ const Dashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Recent Tickets Table */}
-        <div className="lg:col-span-2 bg-white rounded-xl shadow-md border border-gray-200 p-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Recent Tickets</h2>
+        <div className="lg:col-span-2 bg-white rounded-xl shadow-md border border-gray-200 p-3.5 sm:p-6 min-w-0">
+          <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">Recent Tickets</h2>
           <TicketTable
             fetchTickets={true}
           // pageSize={5}

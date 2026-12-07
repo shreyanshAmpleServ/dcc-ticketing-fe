@@ -186,16 +186,16 @@ const RolesManagement = () => {
       ) : (
         <>
           {/* Filters */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-3">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3 sm:p-4">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+          <div className="flex items-center gap-3 w-full">
             <Input
               type="text"
               placeholder="Search Roles..."
               value={search}
               onChange={e => setSearch(e.target.value)}
               startDecorator={<Search size={16} />}
-              sx={{ width: '320px' }}
+              sx={{ width: { xs: '100%', sm: '320px' } }}
             />
           </div>
         </div>

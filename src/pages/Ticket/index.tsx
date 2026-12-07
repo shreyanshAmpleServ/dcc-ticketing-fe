@@ -1,7 +1,7 @@
 // TicketManagement.tsx
 import { Button, IconButton, Input, Option, Select, Stack } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calendar, Edit, Filter, Plus, Trash2, X } from 'lucide-react';
+import { AlertCircle, Calendar, Edit, Filter, Plus, Ticket as TicketIcon, Trash2, User, UserCheck, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { deleteTicketFn, ticketsFn } from '../../services/Ticket';
@@ -76,15 +76,22 @@ const TicketManagement = () => {
     setPageSize(size);
   }, [searchParams]);
   useEffect(() => {
-    if (state && state.getStatus) {
-      if (state) {
-        setShowOwn(true);
-      }
-      if (state?.getStatus == 'ReOpened') {
-        setIsReOpened('ReOpened');
-      } else {
-        setStatusFilter(state?.getStatus);
-      }
+    if (!state) return;
+    setShowOwn(Boolean(state.assigned_agent_id));
+    if (state.getStatus === 'ReOpened') {
+      setIsReOpened('ReOpened');
+      setStatusFilter('all');
+    } else if (state.getStatus) {
+      setIsReOpened('');
+      setStatusFilter(state.getStatus);
+    } else {
+      setIsReOpened('');
+      setStatusFilter('all');
+    }
+    if (state.resolvedToday) {
+      setDateRange([dayjs().startOf('day'), dayjs().endOf('day')]);
+    } else {
+      setDateRange([null, null]);
     }
   }, [state]);
   const AgentData = JSON.parse(localStorage.getItem('user') as any);
@@ -212,25 +219,19 @@ const TicketManagement = () => {
     }
   };
   const handleHoverShow = (e: React.MouseEvent, record: Ticket) => {
-    // If this ticket is already the one being shown, don't restart the logic
-    if (hoveredTicket?.id === record.id && openPopover) return;
-
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    if (hoveredTicket?.id === record.id && openPopover) return;
 
     setAnchorEl(e.currentTarget as HTMLElement);
     setHoveredTicket(record);
     setOpenPopover(true);
   };
   const handleHoverHide = () => {
-    console.log('hover out from ticket');
-    // if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => {
       setOpenPopover(false);
-    }, 200);
-    // hoverTimer.current = setTimeout(() => {
-    //   setHoveredTicket(null);
-    //   setPopupReady(false);
-    // }, 120);
+      setHoveredTicket(null);
+    }, 180);
   };
 
   const columns: CustomTableColumn<Ticket>[] = [
@@ -447,83 +448,136 @@ const TicketManagement = () => {
   // Mobile card view (uses same `tickets` array, no data changes)
   const MobileTicketCard: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
     const isUnseen = isNewTicket(ticket.id);
+    const customerName = ticket.customers?.first_name
+      ? `${ticket.customers.first_name} ${ticket.customers.last_name || ''}`.trim()
+      : ticket.customer_name || '—';
+    const agentName = ticket.agents_user?.first_name
+      ? `${ticket.agents_user.first_name} ${ticket.agents_user.last_name || ''}`.trim()
+      : '';
+    const supportLevelLabel =
+      supportLevelOptions.find(opt => opt.id == ticket.support_level_id)?.lavel_name || '';
+
     return (
       <div
-        className={`border rounded-lg p-4 shadow-sm hover:shadow-md transition-colors cursor-pointer ${isUnseen ? 'bg-blue-50 border-blue-200' : 'bg-white border-gray-100'
-          }`}
+        className={`rounded-xl border p-3.5 shadow-xs hover:shadow-md transition-all cursor-pointer ${
+          isUnseen ? 'bg-blue-50/80 border-blue-200' : 'bg-white border-slate-200/80'
+        }`}
         onClick={() => {
           markTicketAsSeen(ticket.id);
           navigate(`/tickets/${ticket.id}`);
         }}
       >
-        <div className="flex justify-between items-start gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-500">#{ticket.ticket_number}</span>
-              {isUnseen && (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
-                  NEW
-                </span>
-              )}
-              <span className={`ml-1 px-2 py-0.5 rounded-full text-xs font-medium ${getStatusColor(ticket.status)}`}>
-                {ticket.status}
+        {/* Header: Ticket #, Badges & Actions */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
+              #{ticket.ticket_number}
+            </span>
+            {isUnseen && (
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-600 text-white">
+                NEW
               </span>
-            </div>
-
-            <h3 className="mt-2 text-sm font-semibold text-gray-900 line-clamp-2">{ticket.subject}</h3>
-
-            <p className="mt-2 text-xs text-gray-600 truncate">
-              {ticket.customer_name ||
-                (ticket.customers ? `${ticket.customers.first_name} ${ticket.customers.last_name}` : '')}
-            </p>
-
-            <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
-              {ticket.sla_priority?.priority && <span className="font-medium">{ticket.sla_priority.priority}</span>}
-              <span className={`ml-2 px-2 py-0.5 rounded text-xs ${getSLAStatusColor(ticket?.sla_status || '')}`}>
-                {ticket.sla_status}
+            )}
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusColor(ticket.status)}`}>
+              {ticket.status}
+            </span>
+            {supportLevelLabel && (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700">
+                {supportLevelLabel}
               </span>
-            </div>
+            )}
           </div>
 
-          <div className="flex-shrink-0 flex flex-col items-end gap-2">
-            <div className="flex gap-1">
+          <div className="flex items-center gap-0.5 shrink-0 -mr-1 -mt-1">
+            <IconButton
+              size="sm"
+              variant="plain"
+              color="primary"
+              onClick={e => {
+                e.stopPropagation();
+                setSelected(ticket);
+                setOpen(true);
+              }}
+              aria-label="Edit ticket"
+            >
+              <Edit size={15} />
+            </IconButton>
+
+            <PopConfirm
+              title="Delete Ticket"
+              description={`Delete ticket "${ticket.subject}"?`}
+              okText="Delete"
+              cancelText="Cancel"
+              placement="top"
+              onConfirm={(e?: any) => {
+                e?.stopPropagation?.();
+                handleDeleteTicket(ticket);
+              }}
+            >
               <IconButton
                 size="sm"
                 variant="plain"
-                color="primary"
-                onClick={e => {
-                  e.stopPropagation();
-                  setSelected(ticket);
-                  setOpen(true);
-                }}
-                aria-label="Edit ticket"
+                color="danger"
+                onClick={e => e.stopPropagation()}
+                aria-label="Delete ticket"
               >
-                <Edit size={14} />
+                <Trash2 size={15} />
               </IconButton>
-
-              <PopConfirm
-                title="Delete Ticket"
-                description={`Delete ticket "${ticket.subject}"?`}
-                okText="Delete"
-                cancelText="Cancel"
-                placement="top"
-                onConfirm={(e?: any) => {
-                  e?.stopPropagation?.();
-                  handleDeleteTicket(ticket);
-                }}
-              >
-                <IconButton
-                  size="sm"
-                  variant="plain"
-                  color="danger"
-                  onClick={e => e.stopPropagation()}
-                  aria-label="Delete ticket"
-                >
-                  <Trash2 size={14} />
-                </IconButton>
-              </PopConfirm>
-            </div>
+            </PopConfirm>
           </div>
+        </div>
+
+        {/* Subject */}
+        <h3 className="mt-2 text-sm font-semibold text-slate-900 leading-snug line-clamp-2 break-words">
+          {ticket.subject}
+        </h3>
+
+        {/* Customer & Assigned Agent */}
+        <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs">
+          <div className="flex items-center gap-1.5 text-slate-600 min-w-0">
+            <User size={13} className="text-slate-400 shrink-0" />
+            <span className="truncate capitalize" title={customerName}>
+              {customerName}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-slate-600 min-w-0">
+            <UserCheck size={13} className="text-slate-400 shrink-0" />
+            <span
+              className={`truncate ${agentName ? 'text-slate-700' : 'text-slate-400 italic'}`}
+              title={agentName || 'Unassigned'}
+            >
+              {agentName || 'Unassigned'}
+            </span>
+          </div>
+        </div>
+
+        {/* Footer: Priority, SLA & Date */}
+        <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 flex-wrap">
+            {ticket.sla_priority?.priority && (
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium text-[11px]">
+                {ticket.sla_priority.priority}
+              </span>
+            )}
+            {ticket.sla_status && (
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getSLAStatusColor(ticket.sla_status)}`}
+              >
+                SLA: {ticket.sla_status}
+              </span>
+            )}
+          </div>
+          {ticket.created_at && (
+            <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 shrink-0">
+              <Calendar size={11} />
+              {moment(ticket.created_at).calendar(null, {
+                sameDay: '[Today] h:mm A',
+                lastDay: '[Yesterday] h:mm A',
+                lastWeek: 'D MMM',
+                sameElse: 'D MMM YYYY'
+              })}
+            </span>
+          )}
         </div>
       </div>
     );
@@ -536,9 +590,11 @@ const TicketManagement = () => {
     const current = pagination?.current_page || currentPage;
 
     return (
-      <div className="flex items-center justify-between mt-3">
-        <div className="text-sm text-gray-600">
-          Page {current} of {totalPages}
+      <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between mt-3 shadow-xs">
+        <div className="text-xs text-slate-600">
+          Page <span className="font-semibold text-slate-900">{current}</span> of{' '}
+          <span className="font-semibold text-slate-900">{totalPages}</span>
+          <span className="text-slate-400 ml-1.5">({total} total)</span>
         </div>
         <div className="flex gap-2">
           <Button
@@ -606,28 +662,37 @@ const TicketManagement = () => {
             {isLiveConnected ? 'Live' : 'Auto-Sync'}
           </span>
         </div>
-        <div className="flex gap-2 items-center w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto justify-end">
+          <Button
+            variant="outlined"
+            color="warning"
+            startDecorator={<AlertCircle size={16} />}
+            onClick={() => navigate('/tickets/unsolved')}
+            className="flex-1 sm:flex-none whitespace-nowrap"
+          >
+            Unsolved Tickets
+          </Button>
           <Button
             startDecorator={<Plus size={16} />}
             onClick={() => {
               setSelected(null);
               setOpen(true);
             }}
-            className="w-full sm:w-auto"
+            className="flex-1 sm:flex-none whitespace-nowrap"
           >
             Add Ticket
           </Button>
           <PrintRounded
-            className="cursor-pointer !text-primary-700 hover:scale-105 transition"
+            className="cursor-pointer !text-primary-700 hover:scale-105 transition shrink-0"
             onClick={() => setShowPrintModal(true)}
           />
         </div>
       </div>
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3">
-        <div className="flex items-start gap-2">
-          <div className="flex-1 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 mb-2">
+        <div className="flex flex-col sm:flex-row sm:items-start gap-2.5">
+          <div className="flex-1 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
             {/* Search Input */}
-            <div className="w-full">
+            <div className="col-span-2 sm:col-span-1 w-full">
               <Input
                 placeholder="Search Tickets..."
                 value={search}
@@ -637,7 +702,7 @@ const TicketManagement = () => {
               />
             </div>
             {/* Agent Filter */}
-            <div className="w-full">
+            <div className="col-span-2 sm:col-span-1 w-full">
               <AgentFilter
                 agentFilter={showOwn}
                 onChange={(id: any) => {
@@ -647,7 +712,7 @@ const TicketManagement = () => {
               />
             </div>
             {/* Status Filter */}
-            <div className="w-full">
+            <div className="col-span-1 w-full">
               <Select
                 value={statusFilter}
                 placeholder="Select Status"
@@ -655,7 +720,7 @@ const TicketManagement = () => {
                 sx={{ width: '100%' }}
               >
                 <Option value="all">All Status</Option>
-                {(AgentData?.role_name === 'Admin' ? adminStatuses : statuses).map(s => (
+                {(isAdmin ? adminStatuses : statuses).map(s => (
                   <Option key={s} value={s}>
                     {s}
                   </Option>
@@ -663,7 +728,7 @@ const TicketManagement = () => {
               </Select>
             </div>
             {/* Customer Filter */}
-            <div className="w-full">
+            <div className="col-span-2 sm:col-span-1 w-full">
               <Autocomplete
                 options={customers}
                 className="w-full !py-0 -pt-1"
@@ -684,60 +749,28 @@ const TicketManagement = () => {
               />
             </div>
             {/* Assign To Me Button */}
-            {/* {!state?.assigned_agent_id && */}
-            <div className="w-full flex items-center">
+            <div className="col-span-1 w-full flex items-center">
               <button
                 onClick={() => {
                   setShowOwn(!showOwn);
                   setAgentFilter('');
                 }}
-                className={`w-full py-1.5 px-4 rounded border transition-all duration-200 ${showOwn
-                  ? 'border-blue-400 bg-blue-500 bg-opacity-30 text-blue-700'
-                  : 'border-gray-300 bg-white hover:bg-gray-50'
-                  } shadow hover:shadow-md cursor-pointer text-center font-medium`}
+                className={`w-full py-1.5 px-3 rounded border transition-all duration-200 text-sm whitespace-nowrap ${
+                  showOwn
+                    ? 'border-blue-400 bg-blue-500 bg-opacity-30 text-blue-700'
+                    : 'border-gray-300 bg-white hover:bg-gray-50'
+                } shadow hover:shadow-md cursor-pointer text-center font-medium`}
               >
                 Assign To Me
               </button>
             </div>
-
-            {/* {isDateFilter && (
-              <>
-                <div className="w-full flex col-span-2">
-                  <DateRangePicker
-                    value={dateRange}
-                    onChange={(newValue: any) => setDateRange(newValue)}
-                    slotProps={{
-                      textField: {
-                        size: 'small',
-                        fullWidth: true
-                      }
-                    }}
-                    calendars={2}
-                  />
-                  <div
-                    // onClick={() => {
-                    //   setIsShortDate(!isShortDate);
-                    // }}
-                    onClick={e => setDateMenuAnchor(e.currentTarget)}
-                    className="!w-10 !ml-[-3px] !z-50 !cursor-pointer !bg-gray-500 !text-white !text-center !rounded flex justify-center items-center"
-                  >
-                    {' '}
-                    <FilterList className="!h-[1.3rem]" />
-                  </div>
-                </div>
-              </>
-            )} */}
           </div>
           <Button
             onClick={e => setDateMenuAnchor(e.currentTarget)}
-            // onClick={() => {
-
-            //   setIsDateFilter(!isDateFilter);
-            // }}
-            className=" h-fit"
+            className="w-full sm:w-auto h-fit shrink-0"
           >
-            {' '}
-            <Filter />
+            <Filter size={16} />
+            <span className="sm:hidden ml-1.5 text-xs font-medium">Date Filter</span>
           </Button>
           <Menu
             anchorEl={dateMenuAnchor}
@@ -945,7 +978,7 @@ const TicketManagement = () => {
           >
             {' '}
             <Option value="all">All Status</Option>{' '}
-            {(AgentData?.role_name === 'Admin' ? adminStatuses : statuses).map(s => (
+            {(isAdmin ? adminStatuses : statuses).map(s => (
               <Option key={s} value={s}>
                 {' '}
                 {s}{' '}
@@ -1003,7 +1036,7 @@ const TicketManagement = () => {
             >
               {' '}
               <Option value="all">All Status</Option>{' '}
-              {(AgentData?.role_name === 'Admin' ? adminStatuses : statuses).map(s => (
+              {(isAdmin ? adminStatuses : statuses).map(s => (
                 <Option key={s} value={s}>
                   {' '}
                   {s}{' '}
@@ -1119,7 +1152,15 @@ const TicketManagement = () => {
         {isLoading ? (
           <div className="text-center py-12">Loading...</div>
         ) : tickets.length === 0 ? (
-          <></>
+          <div className="bg-white rounded-xl border border-slate-200 text-center py-12 px-4">
+            <TicketIcon className="mx-auto h-10 w-10 text-slate-300" />
+            <h3 className="mt-2 text-sm font-semibold text-slate-800">No tickets found</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              {search || statusFilter !== 'all' || customerFilter || agentFilter || showOwn
+                ? 'Try adjusting your search or filter criteria.'
+                : 'Get started by adding your first ticket.'}
+            </p>
+          </div>
         ) : (
           // <div className="text-center py-12">
           //   <Users className="mx-auto h-12 w-12 text-gray-400" />
@@ -1148,38 +1189,39 @@ const TicketManagement = () => {
         sx={{
           zIndex: 1500
         }}
-        placement="top"
+        placement="bottom-start"
         modifiers={[
           {
             name: 'offset',
             options: {
               offset: [0, 8]
             }
+          },
+          {
+            name: 'flip',
+            enabled: true,
+            options: {
+              fallbackPlacements: ['top-start', 'right-start', 'bottom-end', 'top-end']
+            }
+          },
+          {
+            name: 'preventOverflow',
+            enabled: true,
+            options: {
+              padding: 16,
+              altAxis: true,
+              tether: false
+            }
           }
         ]}
       >
         <Box
           onMouseEnter={() => {
-            hoverTimer.current = setTimeout(() => {
-              setOpenPopover(false);
-              setHoveredTicket(null);
-            }, 150);
+            if (hoverTimer.current) clearTimeout(hoverTimer.current);
           }}
-          // onMouseEnter={() => {
-          //   if (hoverTimer.current) clearTimeout(hoverTimer.current);
-          // }}
-          onMouseLeave={() => {
-            hoverTimer.current = setTimeout(() => {
-              setOpenPopover(false);
-              setHoveredTicket(null);
-            }, 150);
-          }}
+          onMouseLeave={handleHoverHide}
           sx={{
-            // maxWidth: 420,
-            // p: 2,
-            bgcolor: 'background.paper',
-            borderRadius: 2,
-            boxShadow: 6,
+            borderRadius: '12px',
             zIndex: 1500
           }}
         >

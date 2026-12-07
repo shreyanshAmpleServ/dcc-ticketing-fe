@@ -223,3 +223,60 @@ export const zendeskImportStatusFn = async (): Promise<{
   const response = await axiosInstance.get('/import-zendesk-tickets/status');
   return response.data;
 };
+
+export interface UnsolvedTicketItem {
+  id: number;
+  ticket_number: string;
+  subject: string;
+  status: string;
+  sla_status: string;
+  priority: string;
+  customer_name: string;
+  customer_email: string;
+  created_at: string;
+  updated_at: string;
+  is_unassigned: boolean;
+}
+
+export interface UnsolvedUserGroup {
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+    department: string;
+    isSupportHead: boolean;
+  };
+  totalUnsolved: number;
+  openCount: number;
+  inProgressCount: number;
+  breachedCount: number;
+  unassignedCount: number;
+  tickets: UnsolvedTicketItem[];
+}
+
+export interface UnsolvedTicketsByUserResponse {
+  success: boolean;
+  data: {
+    summary: {
+      totalUnsolved: number;
+      assignedCount: number;
+      unassignedToHeadCount: number;
+      breachedCount: number;
+      userCount: number;
+    };
+    supportHeadUser: {
+      id: number;
+      name: string;
+      email: string;
+      role: string;
+      department: string;
+    };
+    groups: UnsolvedUserGroup[];
+  };
+}
+
+export const unsolvedTicketsByUserFn = async (): Promise<UnsolvedTicketsByUserResponse> => {
+  const response = await axiosInstance.get('/ticket-unsolved-by-user');
+  return response.data;
+};

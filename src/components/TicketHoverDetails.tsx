@@ -1,115 +1,171 @@
-import { Typography } from '@mui/joy';
+import { Clock, MessageSquare, User, UserCheck, ArrowUpRight } from 'lucide-react';
 import moment from 'moment';
 import React from 'react';
-import { Ticket } from 'types'; // <-- your existing ticket type
+import { Link } from 'react-router-dom';
+import { Ticket } from 'types';
 
 interface TicketPreviewPopoverProps {
   ticket: Ticket | null;
 }
 
+const getStatusBadgeClasses = (status?: string) => {
+  switch ((status || '').toLowerCase()) {
+    case 'open':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    case 'in progress':
+      return 'bg-sky-50 text-sky-700 border-sky-200';
+    case 'resolved':
+      return 'bg-teal-50 text-teal-700 border-teal-200';
+    case 'closed':
+      return 'bg-slate-100 text-slate-600 border-slate-200';
+    case 'merged':
+      return 'bg-purple-50 text-purple-700 border-purple-200';
+    case 'reopen':
+      return 'bg-amber-50 text-amber-700 border-amber-200';
+    default:
+      return 'bg-slate-100 text-slate-700 border-slate-200';
+  }
+};
+
+const getSlaBadgeClasses = (sla?: string | null) => {
+  switch ((sla || '').toLowerCase()) {
+    case 'breached':
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+    case 'within':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    case 'met':
+      return 'bg-violet-50 text-violet-700 border-violet-200';
+    default:
+      return 'bg-slate-50 text-slate-600 border-slate-200';
+  }
+};
+
+const htmlToPlainText = (html: string = ''): string => {
+  if (!html) return '';
+  const div = document.createElement('div');
+  div.innerHTML = html;
+  return (div.textContent || '').replace(/\s+/g, ' ').trim();
+};
+
+const truncateWords = (text: string, maxWords: number) => {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= maxWords) return words.join(' ');
+  return words.slice(0, maxWords).join(' ') + '...';
+};
+
 const TicketPreviewPopover: React.FC<TicketPreviewPopoverProps> = ({ ticket }) => {
   if (!ticket) return null;
-  const popref = React.useRef<HTMLDivElement>(null);
 
-  // console.log('Rendering TicketPreviewPopover for ticket:', popref.current?.offsetHeight);
-  // const customerName = ticket.customers
-  //   ? `${ticket.customers.first_name} ${ticket.customers.last_name}`
-  //   : ticket.customer_name || 'Unknown';
-  const getShortDescription = () => {
-    const text = ticket?.sort_description || ticket?.email_body_text || '';
+  const customerName = ticket.customers
+    ? `${ticket.customers.first_name || ''} ${ticket.customers.last_name || ''}`.trim()
+    : ticket.customer_name || 'Unknown Customer';
 
-    const words = text.trim().split(/\s+/);
+  const agentName = ticket.agents_user
+    ? `${ticket.agents_user.first_name || ''} ${ticket.agents_user.last_name || ''}`.trim()
+    : ticket.users
+    ? `${ticket.users.first_name || ''} ${ticket.users.last_name || ''}`.trim()
+    : '';
 
-    // If more than 50 words → return first 30 words + "..."
-    if (words.length > 50) {
-      return words.slice(0, 50).join(' ') + '...';
-    }
+  const rawDescription = ticket.sort_description || ticket.email_body_text || ticket.description || '';
+  const descriptionText = truncateWords(htmlToPlainText(rawDescription), 40);
 
-    return text;
-  };
-  const htmlToPlainText = (html: string = ''): string => {
-    if (!html) return '';
+  const rawComment = ticket.sort_comment || ticket.ticket_comments?.[0]?.comment_text || '';
+  const commentText = truncateWords(htmlToPlainText(rawComment), 32);
+  const commentDate = ticket.ticket_comments?.[0]?.created_at;
 
-    const div = document.createElement('div');
-    div.innerHTML = html;
+  const priorityLabel = ticket.sla_priority?.priority;
 
-    return (div.textContent || '').replace(/\s+/g, ' ').trim();
-  };
-  const rawHtml = ticket.ticket_comments?.[0]?.comment_text || '';
-  const plainText = htmlToPlainText(rawHtml);
-  const words = plainText.split(' ').filter(Boolean);
-  const hasMinWords = words.length >= 30;
-  const getFirstNWords = (text: string, count: number) => text.split(' ').slice(0, count).join(' ');
-
-  // console.log('Anta  : ', rawHtml, plainText, words, hasMinWords, getFirstNWords(plainText, 30));
   return (
-    <div ref={popref} className="lg:w-[40vw] w-80  p-4 rounded-lg shadow-2xl bg-white border border-gray-200 space-y-1">
-      {/* Ticket Status */}
-      <span className="px-2 py-1 text-xs rounded-full bg-red-100 text-red-700 font-medium">{ticket.status}</span>
+    <div className="w-[340px] sm:w-[440px] md:w-[480px] max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-slate-200/90 shadow-2xl ring-1 ring-black/5 overflow-hidden">
+      {/* Header Strip */}
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-white text-slate-700 border border-slate-200 shadow-2xs">
+            #{ticket.ticket_number}
+          </span>
+          <span
+            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${getStatusBadgeClasses(
+              ticket.status
+            )}`}
+          >
+            {ticket.status}
+          </span>
+          {ticket.sla_status && (
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${getSlaBadgeClasses(
+                ticket.sla_status
+              )}`}
+            >
+              SLA: {ticket.sla_status}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 shrink-0 text-[11px] text-slate-500">
+          {priorityLabel && (
+            <span className="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-700 font-medium">{priorityLabel}</span>
+          )}
+          {ticket.created_at && (
+            <span className="inline-flex items-center gap-1 text-slate-400">
+              <Clock className="w-3 h-3" />
+              {moment(ticket.created_at).fromNow()}
+            </span>
+          )}
+        </div>
+      </div>
 
-      {/* Ticket ID */}
-      {/* <Typography level="body-sm" fontWeight="lg">
-        Ticket #{ticket.ticket_number}
-      </Typography> */}
+      {/* Main Body */}
+      <div className="px-4 py-3 space-y-2.5">
+        <div>
+          <h4 className="text-sm font-semibold text-slate-900 leading-snug break-words">{ticket.subject}</h4>
+          {descriptionText && (
+            <p className="mt-1 text-xs text-slate-600 leading-relaxed line-clamp-3 break-words">{descriptionText}</p>
+          )}
+        </div>
 
-      {/* Subject */}
-      <Typography level="body-sm" fontWeight="base" className="!text-black !font-semibold !leading-4 !break-words">
-        {ticket.subject}
-      </Typography>
-
-      {/* Description / Body Preview */}
-      <Typography className="!text-gray-700 !text-xs line-clamp-3">{getShortDescription()}</Typography>
-
-      {/* Latest Comment */}
-      {(ticket?.sort_comment || ticket?.ticket_comments?.length > 0) && (
-        <div className="mt-2 border-t pt-2">
-          <Typography level="body-xs" className="!text-sky-600 !text-sm">
-            Latest comment
-          </Typography>
-          <Typography level="body-sm" className="line-clamp">
-            {ticket?.sort_comment ? (
-              ticket?.sort_comment
-            ) : ticket.ticket_comments?.[0]?.comment_text ? (
-              // <p
-              //   className="mt-2 text-sm mail-description hide-scroller text-gray-700 whitespace-pre-wrap"
-              //   dangerouslySetInnerHTML={{ __html: ticket.ticket_comments?.[0]?.comment_text || '' }}
-              // />
-              hasMinWords ? (
-                <p className="!text-gray-600 !text-xs line-clamp-3 whitespace-pre-wrap">
-                  {getFirstNWords(plainText, 30)}...
-                </p>
-              ) : (
-                <p className="!text-gray-600 !text-xs line-clamp-3 whitespace-pre-wrap">{plainText}</p>
-              )
-            ) : (
-              ''
-            )}
-          </Typography>
-          {ticket.ticket_comments && (
-            <div className="!text-end !text-xs !text-gray-400">
-              {ticket.ticket_comments?.[0]?.created_at
-                ? moment(ticket.ticket_comments[0].created_at).calendar(null, {
+        {/* Latest Comment */}
+        {commentText && (
+          <div className="rounded-lg bg-sky-50/70 border border-sky-100 px-3 py-2 space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-700">
+                <MessageSquare className="w-3 h-3" />
+                Latest comment
+              </span>
+              {commentDate && (
+                <span className="text-[11px] text-slate-400">
+                  {moment(commentDate).calendar(null, {
                     sameDay: '[Today] hh:mm A',
                     lastDay: '[Yesterday] hh:mm A',
                     lastWeek: 'DD/MM/YYYY hh:mm A',
                     sameElse: 'DD/MM/YYYY hh:mm A'
-                  })
-                : '-'}
+                  })}
+                </span>
+              )}
             </div>
-          )}
+            <p className="text-xs text-slate-700 leading-relaxed line-clamp-3 break-words">{commentText}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Footer Metadata & Action */}
+      <div className="flex items-center justify-between gap-3 px-4 py-2 bg-slate-50/70 border-t border-slate-100 text-[11px] text-slate-500">
+        <div className="flex items-center gap-3 min-w-0 truncate">
+          <span className="inline-flex items-center gap-1 truncate" title={customerName}>
+            <User className="w-3 h-3 text-slate-400 shrink-0" />
+            <span className="truncate">{customerName || 'Unknown'}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 truncate" title={agentName || 'Unassigned'}>
+            <UserCheck className="w-3 h-3 text-slate-400 shrink-0" />
+            <span className="truncate">{agentName || 'Unassigned'}</span>
+          </span>
         </div>
-      )}
-
-      {/* Footer */}
-      {/* <div className="flex justify-between items-center pt-2">
-        <Typography level="body-xs" className="text-gray-500">
-          {customerName}
-        </Typography>
-
-        <Link to={`/tickets/${ticket.id}`} className="text-blue-600 text-xs underline hover:text-blue-800">
-          View ticket →
+        <Link
+          to={`/tickets/${ticket.id}`}
+          className="inline-flex items-center gap-0.5 font-medium text-blue-600 hover:text-blue-700 shrink-0"
+        >
+          Open
+          <ArrowUpRight className="w-3 h-3" />
         </Link>
-      </div> */}
+      </div>
     </div>
   );
 };

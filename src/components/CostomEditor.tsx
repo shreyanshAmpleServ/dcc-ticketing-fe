@@ -16,6 +16,7 @@ interface CustomEditorProps {
   placeholder?: string;
   onSubmitShortcut?: () => void;
   expanded?: boolean;
+  editorHeight?: number | null;
 }
 
 export default function CustomEditor({
@@ -25,7 +26,8 @@ export default function CustomEditor({
   isInternal,
   placeholder,
   onSubmitShortcut,
-  expanded = false
+  expanded = false,
+  editorHeight = null
 }: CustomEditorProps) {
   const isSettingContent = useRef(false);
   const searchUsersRef = useRef(searchUsers);
@@ -59,8 +61,8 @@ export default function CustomEditor({
     editorProps: {
       attributes: {
         class: `${
-          expanded ? 'min-h-[190px] max-h-[360px]' : 'min-h-[52px] max-h-[115px]'
-        } overflow-y-auto px-3 py-2 outline-none focus:outline-none prose prose-sm max-w-none text-xs sm:text-sm text-slate-800 leading-relaxed transition-all`
+          expanded ? 'min-h-[240px] max-h-[480px]' : 'min-h-[110px] max-h-[220px]'
+        } overflow-y-auto px-3 py-2.5 outline-none focus:outline-none prose prose-sm max-w-none text-xs sm:text-sm text-slate-800 leading-relaxed transition-all`
       },
       handleKeyDown(_, event) {
         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -253,7 +255,14 @@ export default function CustomEditor({
       </div>
 
       {/* Editor Surface */}
-      <div className="relative">
+      <div
+        className="relative [&_.ProseMirror]:resize-y"
+        style={
+          editorHeight
+            ? { height: `${editorHeight}px`, minHeight: '96px', maxHeight: '60vh', overflowY: 'auto' }
+            : undefined
+        }
+      >
         {isEmpty && placeholder && (
           <div className="pointer-events-none absolute top-3 left-3.5 text-sm text-slate-400 select-none">
             {placeholder}

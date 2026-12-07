@@ -15,7 +15,7 @@ import UserManagement from 'pages/Users';
 import UserDetail from 'pages/Users/UserDetail';
 // import Tickets from 'pages/Tickets';
 import TicketManagement from 'pages/Ticket';
-// import TicketManagement from 'pages/Ticket';
+import UnsolvedTicketsPage from 'pages/Ticket/UnsolvedTickets';
 import NotificationsPage from 'components/AllNotifications';
 import ForgotPasswordOtp from 'components/forgetPasswordOTP';
 import ForgotPassword from 'components/ForgetPasswords';
@@ -90,6 +90,15 @@ const routes: RouteType[] = [
     status: true,
     requiresAuth: true,
     icon: 'Ticket'
+  },
+  {
+    path: '/tickets/unsolved',
+    element: <UnsolvedTicketsPage />,
+    title: 'Unsolved Tickets',
+    status: true,
+    requiresAuth: true,
+    sectionKey: 'tickets',
+    icon: 'AlertCircle'
   },
   {
     path: '/support-type',

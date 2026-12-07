@@ -28,28 +28,68 @@ import {
 } from 'services/Aiva';
 
 const SUGGESTED_QUESTIONS = [
-  'Summary of open and breached tickets',
-  'Show unassigned tickets',
-  'Agent workload and performance',
-  'Top customers by ticket count',
-  'What are our active SLA rules?'
+  {
+    title: 'Open & Breached Tickets',
+    prompt: 'Summary of open and breached tickets'
+  },
+  {
+    title: 'Unassigned Queue',
+    prompt: 'Show unassigned tickets'
+  },
+  {
+    title: 'Agent Workload',
+    prompt: 'Agent workload and performance'
+  },
+  {
+    title: 'Top Customers',
+    prompt: 'Top customers by ticket count'
+  }
 ];
 
-function renderFormattedMessage(text: string) {
+function renderInlineParts(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, pIdx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={pIdx} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code
+          key={pIdx}
+          className="px-1 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[11px]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={pIdx}>{part}</React.Fragment>;
+  });
+}
+
+function renderFormattedMessage(text: string, isUser = false) {
   return text.split('\n').map((line, lineIdx) => {
-    const parts = line.split(/(\*\*[^*]+\*\*)/g);
+    const trimmed = line.trim();
+    if (trimmed === '') {
+      return <div key={lineIdx} className="h-1.5" />;
+    }
+
+    const bulletMatch = trimmed.match(/^(?:\*|-|•)\s+(.*)$/);
+    if (bulletMatch && !isUser) {
+      return (
+        <div key={lineIdx} className="flex items-start gap-1.5 pl-0.5 py-0.5">
+          <span className="text-indigo-500 font-bold leading-5 shrink-0">•</span>
+          <span className="flex-1 min-w-0">{renderInlineParts(bulletMatch[1])}</span>
+        </div>
+      );
+    }
+
     return (
-      <div key={lineIdx} className={line.trim() === '' ? 'h-2' : ''}>
-        {parts.map((part, pIdx) => {
-          if (part.startsWith('**') && part.endsWith('**')) {
-            return (
-              <strong key={pIdx} className="font-semibold">
-                {part.slice(2, -2)}
-              </strong>
-            );
-          }
-          return <React.Fragment key={pIdx}>{part}</React.Fragment>;
-        })}
+      <div key={lineIdx} className="py-0.5">
+        {isUser ? line : renderInlineParts(line)}
       </div>
     );
   });
@@ -246,366 +286,444 @@ export function AivaChatPanel({
     }
   };
 
-  return (
-    <div
-      className={
-        variant === 'page'
-          ? 'w-full h-full bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden'
-          : 'relative w-full sm:w-[450px] max-w-full h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col z-10'
-      }
-    >
-      {/* Header */}
-      <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-indigo-50 via-white to-blue-50 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <img
-            src={aivaLogo}
-            alt="Aiva"
-            className="h-9 w-9 rounded-full object-cover border border-indigo-200 bg-white shadow-sm shrink-0"
-          />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-slate-900 truncate">Aiva</h2>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700">
-                <Clock className="h-2.5 w-2.5" />
-                24h History
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-500 truncate">
-              Ticketing, SLA, Users &amp; Customer AI Assistant
-            </p>
-          </div>
-        </div>
+  const isPage = variant === 'page';
 
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            type="button"
-            disabled={isCreatingSession || isAsking}
-            onClick={() => createNewChat()}
-            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 text-[11px] font-semibold transition-colors"
-            title="Start a new chat"
-          >
-            <MessageSquarePlus className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">New Chat</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowHistoryPanel(prev => !prev)}
-            className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors ${
-              showHistoryPanel
-                ? 'bg-indigo-600 border-indigo-600 text-white'
-                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-            }`}
-            title="View 24-hour chat history"
-          >
-            <History className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">History</span>
-            {sessions.length > 0 && (
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] ${
-                  showHistoryPanel ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                }`}
-              >
-                {sessions.length}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              const next = !voiceReplyEnabled;
-              setVoiceReplyEnabled(next);
-              if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                window.speechSynthesis.cancel();
-              }
-            }}
-            className={`p-1.5 rounded-lg border text-xs transition-colors ${
-              voiceReplyEnabled
-                ? 'bg-indigo-100 border-indigo-200 text-indigo-700'
-                : 'border-slate-200 text-slate-500 hover:bg-slate-100'
-            }`}
-            title={voiceReplyEnabled ? 'Mute voice replies' : 'Speak replies aloud'}
-          >
-            {voiceReplyEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
-          </button>
-
-          {variant === 'drawer' && onClose && (
+  const historyListContent = (
+    <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2">
+      <div className="flex items-center justify-between gap-2 px-1.5">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          24h History ({sessions.length})
+        </span>
+        <div className="flex items-center gap-2">
+          {sessions.length > 0 && (
             <button
               type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-              title="Close Aiva"
+              disabled={isClearing}
+              onClick={() => clearHistory(null)}
+              className="text-[11px] font-medium text-slate-400 hover:text-red-600 transition-colors"
+              title="Clear all 24h chats"
             >
-              <X className="h-4 w-4" />
+              Clear all
+            </button>
+          )}
+          {isPage && (
+            <button
+              type="button"
+              onClick={() => setShowHistoryPanel(false)}
+              className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+              title="Close history"
+            >
+              <X className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
       </div>
 
-      {/* History View OR Active Chat View */}
-      {showHistoryPanel ? (
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                24-Hour Chat History ({sessions.length})
-              </h3>
-              <p className="text-[11px] text-slate-400">
-                Chats older than 24 hours are automatically removed.
-              </p>
-            </div>
-            {sessions.length > 0 && (
-              <button
-                type="button"
-                disabled={isClearing}
-                onClick={() => clearHistory(null)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-semibold transition-colors"
-              >
-                <Trash2 className="h-3 w-3" />
-                <span>Clear All</span>
-              </button>
-            )}
-          </div>
-
-          {sessions.length === 0 ? (
-            <div className="bg-white rounded-xl border border-slate-200 p-8 text-center space-y-2">
-              <History className="h-7 w-7 text-slate-300 mx-auto" />
-              <p className="text-xs font-medium text-slate-700">No chat history in the last 24 hours</p>
-              <p className="text-[11px] text-slate-400">
-                Start a new chat to ask Aiva about tickets, SLA, users, or customers.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {sessions.map(session => {
-                const isActive = session.id === activeSessionId;
-                return (
-                  <div
-                    key={session.id}
-                    className={`group flex items-start justify-between gap-2 p-3 rounded-xl border transition-all cursor-pointer ${
-                      isActive
-                        ? 'bg-indigo-50/70 border-indigo-300 shadow-sm'
-                        : 'bg-white border-slate-200 hover:border-indigo-200 hover:bg-slate-50'
-                    }`}
-                    onClick={() => {
-                      setSelectedSessionId(session.id);
-                      setShowHistoryPanel(false);
-                    }}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-semibold text-slate-900 truncate">
-                          {session.title}
-                        </span>
-                        {isActive && (
-                          <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-semibold shrink-0">
-                            Active
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{session.preview}</p>
-                      <p className="text-[10px] text-slate-400 mt-1">
-                        {moment(session.updatedAt).format('hh:mm A')} · {session.messageCount}{' '}
-                        {session.messageCount === 1 ? 'message' : 'messages'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isClearing}
-                      onClick={e => {
-                        e.stopPropagation();
-                        clearHistory(session.id);
-                      }}
-                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0"
-                      title="Delete this chat"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {sessions.length === 0 ? (
+        <div className="px-3 py-8 text-center space-y-1.5">
+          <History className="h-5 w-5 text-slate-300 mx-auto" />
+          <p className="text-xs font-medium text-slate-500">No recent chats</p>
+          <p className="text-[11px] text-slate-400">
+            Chats from the last 24h appear here.
+          </p>
         </div>
       ) : (
-        <>
-          {/* Quick Prompts Bar */}
-          <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mb-1.5">
-              <Sparkles className="h-3 w-3 text-indigo-500" />
-              <span>Quick Questions</span>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {SUGGESTED_QUESTIONS.map(q => (
+        <div className="space-y-1">
+          {sessions.map(session => {
+            const isActive = session.id === activeSessionId;
+            return (
+              <div
+                key={session.id}
+                className={`group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-primary-50 text-primary-800 border border-primary-200 font-medium'
+                    : 'text-slate-700 hover:bg-white border border-transparent'
+                }`}
+                onClick={() => {
+                  setSelectedSessionId(session.id);
+                  if (!isPage) setShowHistoryPanel(false);
+                }}
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs truncate">{session.title}</div>
+                  <div className="text-[10px] text-slate-400 mt-0.5">
+                    {moment(session.updatedAt).format('hh:mm A')} · {session.messageCount}{' '}
+                    {session.messageCount === 1 ? 'msg' : 'msgs'}
+                  </div>
+                </div>
                 <button
-                  key={q}
                   type="button"
-                  disabled={isAsking}
-                  onClick={() => handleSend(q)}
-                  className="px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/60 text-[11px] font-medium text-slate-700 transition-colors text-left"
+                  disabled={isClearing}
+                  onClick={e => {
+                    e.stopPropagation();
+                    clearHistory(session.id);
+                  }}
+                  className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 opacity-0 group-hover:opacity-100"
+                  title="Delete this chat"
                 >
-                  {q}
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Chat Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/40">
-            {historyLoading ? (
-              <div className="text-center py-8 text-xs text-slate-400">
-                Loading today&apos;s conversation...
               </div>
-            ) : history.length === 0 ? (
-              <div className="text-center py-10 px-4 space-y-2.5">
-                <img
-                  src={aivaLogo}
-                  alt="Aiva"
-                  className="h-14 w-14 rounded-full mx-auto object-cover border border-indigo-200 shadow-sm bg-white"
-                />
-                <h3 className="text-sm font-semibold text-slate-900">Hi! I&apos;m Aiva</h3>
-                <p className="text-xs text-slate-500 leading-relaxed max-w-xs mx-auto">
-                  Ask me anything about tickets (e.g. &ldquo;Status of #13458&rdquo;), SLA breaches,
-                  agents, or customers. Your chat history is stored for 24 hours only.
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div
+      className={
+        isPage
+          ? 'w-full h-full bg-white rounded-xl shadow-sm border border-gray-200 flex overflow-hidden'
+          : 'w-full sm:w-[460px] max-w-full h-full bg-white shadow-2xl border-l border-gray-200 flex flex-col pointer-events-auto'
+      }
+    >
+      {/* Main Column */}
+      <div className="flex-1 min-w-0 flex flex-col h-full bg-slate-50/40">
+        {/* Minimal Standard Header */}
+        <div
+          className={`px-4 sm:px-5 py-2.5 border-b border-gray-200 bg-white ${
+            isPage
+              ? 'flex flex-wrap items-center justify-between gap-2'
+              : 'space-y-2'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <img
+                src={aivaLogo}
+                alt="Aiva"
+                className="h-8 w-8 rounded-full object-cover border border-primary-200 bg-white shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-gray-900 whitespace-nowrap">
+                    Aiva
+                  </h2>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-50 text-primary-700 border border-primary-200/80 whitespace-nowrap shrink-0">
+                    <Clock className="h-2.5 w-2.5 text-primary-600" />
+                    24h History
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-500 truncate">
+                  AI assistant for tickets, SLAs, users, and customers
                 </p>
               </div>
-            ) : (
-              history.map(msg => {
-                const isUser = msg.role === 'user';
-                return (
-                  <div
-                    key={msg.id}
-                    className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
-                  >
-                    <div
-                      className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow-sm ${
-                        isUser
-                          ? 'bg-blue-600 text-white rounded-br-sm'
-                          : 'bg-white border border-slate-200 text-slate-800 rounded-bl-sm'
-                      }`}
-                    >
-                      <div className="space-y-0.5 break-words">
-                        {renderFormattedMessage(msg.content)}
-                      </div>
+            </div>
 
-                      {!isUser && msg.reason && (
-                        <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
-                          <strong className="font-semibold">Note:</strong> {msg.reason}
-                        </div>
-                      )}
-
-                      {!isUser && msg.links && msg.links.length > 0 && (
-                        <div className="mt-2 pt-2 border-t border-slate-100 flex flex-wrap gap-1.5">
-                          {msg.links.map(link => (
-                            <button
-                              key={link.path}
-                              type="button"
-                              onClick={() => {
-                                navigate(link.path);
-                                if (variant === 'drawer' && onClose) onClose();
-                              }}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition-colors"
-                            >
-                              <span>{link.label}</span>
-                              <ArrowUpRight className="h-3 w-3" />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-
-                      <div
-                        className={`mt-1 text-[10px] ${
-                          isUser ? 'text-blue-100 text-right' : 'text-slate-400'
-                        }`}
-                      >
-                        {moment(msg.timestamp).format('hh:mm A')}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-
-            {isAsking && (
-              <div className="flex justify-start">
-                <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-xs text-slate-500 shadow-sm">
-                  Aiva is checking the ticketing system...
-                </div>
-              </div>
-            )}
-
-            {lastErrorReason && (
-              <div className="flex justify-start">
-                <div className="max-w-[90%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-xs bg-red-50 border border-red-200 text-red-700 shadow-sm">
-                  <strong className="font-semibold">Question could not proceed:</strong>{' '}
-                  {lastErrorReason}
-                </div>
-              </div>
-            )}
-
-            <div ref={messagesEndRef} />
-          </div>
-
-          {/* Voice + Text Input Bar */}
-          <div className="p-3 border-t border-slate-200 bg-white">
-            {isListening && (
-              <div className="mb-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center justify-between">
-                <span className="inline-flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-red-600 animate-ping" />
-                  Listening... Speak your ticketing question
-                </span>
+            {!isPage && (
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={toggleVoiceInput}
-                  className="text-[11px] font-semibold underline"
+                  onClick={() => {
+                    const next = !voiceReplyEnabled;
+                    setVoiceReplyEnabled(next);
+                    if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                      window.speechSynthesis.cancel();
+                    }
+                  }}
+                  className={`p-1.5 rounded-lg border text-xs transition-colors ${
+                    voiceReplyEnabled
+                      ? 'bg-primary-50 border-primary-200 text-primary-700'
+                      : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'
+                  }`}
+                  title={voiceReplyEnabled ? 'Mute voice replies' : 'Speak replies aloud'}
                 >
-                  Stop
+                  {voiceReplyEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                 </button>
+
+                {onClose && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+                    title="Close Aiva"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             )}
+          </div>
 
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={toggleVoiceInput}
-                disabled={isAsking}
-                className={`p-2.5 rounded-xl border transition-all shrink-0 ${
-                  isListening
-                    ? 'bg-red-600 border-red-600 text-white shadow-sm animate-pulse'
-                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200'
-                }`}
-                title={isListening ? 'Stop listening' : 'Speak to ask Aiva'}
+                disabled={isCreatingSession || isAsking}
+                onClick={() => createNewChat()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-primary-50 hover:border-primary-200 text-gray-700 hover:text-primary-700 text-xs font-medium transition-colors whitespace-nowrap"
+                title="Start a new chat"
               >
-                {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                <MessageSquarePlus className="h-3.5 w-3.5 text-primary-600" />
+                <span>New Chat</span>
               </button>
 
-              <input
-                type="text"
-                value={input}
-                onChange={e => setInput(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                placeholder="Ask about tickets, SLA, users, customers..."
-                className="flex-1 min-w-0 px-3 py-2 text-xs sm:text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-
               <button
                 type="button"
-                disabled={!input.trim() || isAsking}
-                onClick={() => handleSend()}
-                className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white transition-colors shrink-0 shadow-sm"
-                title="Send question"
+                onClick={() => setShowHistoryPanel(prev => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                  showHistoryPanel
+                    ? 'bg-primary-600 border-primary-600 text-white'
+                    : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                }`}
+                title="View 24-hour chat history"
               >
-                <Send className="h-4 w-4" />
+                <History className="h-3.5 w-3.5" />
+                <span>History</span>
+                {sessions.length > 0 && (
+                  <span
+                    className={`px-1.5 rounded-full text-[10px] ${
+                      showHistoryPanel ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {sessions.length}
+                  </span>
+                )}
               </button>
             </div>
+
+            {isPage && (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !voiceReplyEnabled;
+                  setVoiceReplyEnabled(next);
+                  if (!next && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                  }
+                }}
+                className={`p-1.5 rounded-lg border text-xs transition-colors ${
+                  voiceReplyEnabled
+                    ? 'bg-primary-50 border-primary-200 text-primary-700'
+                    : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'
+                }`}
+                title={voiceReplyEnabled ? 'Mute voice replies' : 'Speak replies aloud'}
+              >
+                {voiceReplyEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </button>
+            )}
           </div>
-        </>
+        </div>
+
+        {/* History View (drawer only) OR Active Chat View */}
+        {!isPage && showHistoryPanel ? (
+          <div className="flex-1 overflow-y-auto bg-slate-50/70 flex flex-col">
+            {historyListContent}
+          </div>
+        ) : (
+          <>
+            {/* Chat Messages */}
+            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
+              <div className={isPage ? 'max-w-3xl mx-auto space-y-5' : 'space-y-4'}>
+                {historyLoading ? (
+                  <div className="text-center py-12 text-xs text-slate-400">
+                    Loading conversation...
+                  </div>
+                ) : history.length === 0 ? (
+                  <div className="py-8 sm:py-12 px-2 flex flex-col items-center text-center space-y-5">
+                    <div className="space-y-2">
+                      <img
+                        src={aivaLogo}
+                        alt="Aiva"
+                        className="h-14 w-14 rounded-full mx-auto object-cover border border-primary-200 shadow-sm bg-white"
+                      />
+                      <h3 className="text-lg font-semibold text-gray-900">
+                        How can I help with your tickets?
+                      </h3>
+                      <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
+                        Ask or speak naturally about ticket statuses, SLA breaches, agents, or
+                        customers. History is kept for 24 hours.
+                      </p>
+                    </div>
+
+                    <div
+                      className={`grid gap-2.5 w-full ${
+                        isPage ? 'grid-cols-1 sm:grid-cols-2 max-w-xl' : 'grid-cols-1'
+                      }`}
+                    >
+                      {SUGGESTED_QUESTIONS.map(item => (
+                        <button
+                          key={item.prompt}
+                          type="button"
+                          disabled={isAsking}
+                          onClick={() => handleSend(item.prompt)}
+                          className="p-3 rounded-xl border border-gray-200 bg-white hover:bg-primary-50/60 hover:border-primary-300 text-left transition-all group shadow-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-gray-800 group-hover:text-primary-700">
+                              {item.title}
+                            </span>
+                            <Sparkles className="h-3.5 w-3.5 text-gray-400 group-hover:text-primary-600 shrink-0" />
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-0.5 truncate">
+                            {item.prompt}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  history.map(msg => {
+                    const isUser = msg.role === 'user';
+                    if (isUser) {
+                      return (
+                        <div key={msg.id} className="flex justify-end">
+                          <div className="max-w-[82%] rounded-2xl rounded-br-sm px-4 py-2.5 bg-primary-600 text-white text-xs sm:text-sm leading-relaxed shadow-xs">
+                            <div className="break-words">{msg.content}</div>
+                            <div className="mt-1 text-[10px] text-primary-100 text-right">
+                              {moment(msg.timestamp).format('hh:mm A')}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div key={msg.id} className="flex items-start gap-3">
+                        <img
+                          src={aivaLogo}
+                          alt="Aiva"
+                          className="h-7 w-7 rounded-full object-cover border border-primary-200 bg-white shrink-0 mt-0.5"
+                        />
+                        <div className="flex-1 min-w-0 space-y-1.5">
+                          <div className="rounded-2xl rounded-tl-sm px-4 py-3 bg-white border border-gray-200 text-slate-800 text-xs sm:text-[13px] leading-relaxed shadow-xs">
+                            <div className="space-y-0.5 break-words">
+                              {renderFormattedMessage(msg.content, false)}
+                            </div>
+
+                            {msg.reason && (
+                              <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+                                <strong className="font-semibold">Note:</strong> {msg.reason}
+                              </div>
+                            )}
+
+                            {msg.links && msg.links.length > 0 && (
+                              <div className="mt-2.5 pt-2 border-t border-gray-100 flex flex-wrap gap-1.5">
+                                {msg.links.map(link => (
+                                  <button
+                                    key={link.path}
+                                    type="button"
+                                    onClick={() => {
+                                      navigate(link.path);
+                                      if (variant === 'drawer' && onClose) onClose();
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-50 border border-primary-200 hover:bg-primary-100 text-primary-700 text-[11px] font-medium transition-colors"
+                                  >
+                                    <span>{link.label}</span>
+                                    <ArrowUpRight className="h-3 w-3" />
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-400 pl-1">
+                            Aiva · {moment(msg.timestamp).format('hh:mm A')}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+
+                {isAsking && (
+                  <div className="flex items-start gap-3">
+                    <img
+                      src={aivaLogo}
+                      alt="Aiva"
+                      className="h-7 w-7 rounded-full object-cover border border-primary-200 bg-white shrink-0 mt-0.5 animate-pulse"
+                    />
+                    <div className="rounded-2xl rounded-tl-sm px-4 py-2.5 bg-white border border-gray-200 text-xs text-slate-500">
+                      Thinking...
+                    </div>
+                  </div>
+                )}
+
+                {lastErrorReason && (
+                  <div className="rounded-xl px-3.5 py-2.5 text-xs bg-red-50 border border-red-200 text-red-700">
+                    <strong className="font-semibold">Question could not proceed:</strong>{' '}
+                    {lastErrorReason}
+                  </div>
+                )}
+
+                <div ref={messagesEndRef} />
+              </div>
+            </div>
+
+            {/* Floating Standard Composer */}
+            <div className="px-4 sm:px-6 pb-3 pt-2 bg-white border-t border-gray-100">
+              <div className={isPage ? 'max-w-3xl mx-auto' : ''}>
+                {isListening && (
+                  <div className="mb-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center justify-between">
+                    <span className="inline-flex items-center gap-2">
+                      <span className="h-2 w-2 rounded-full bg-red-600 animate-ping" />
+                      Listening... Speak your ticketing question
+                    </span>
+                    <button
+                      type="button"
+                      onClick={toggleVoiceInput}
+                      className="text-[11px] font-semibold underline"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 px-3 py-2 rounded-2xl border border-gray-200 bg-slate-50/70 focus-within:bg-white focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-100 transition-all shadow-xs">
+                  <input
+                    type="text"
+                    value={input}
+                    onChange={e => setInput(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSend();
+                      }
+                    }}
+                    placeholder="Ask Aiva about tickets, SLA, users, or customers..."
+                    className="flex-1 min-w-0 bg-transparent px-1 py-1 text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={toggleVoiceInput}
+                    disabled={isAsking}
+                    className={`p-2 rounded-xl transition-all shrink-0 ${
+                      isListening
+                        ? 'bg-red-600 text-white animate-pulse'
+                        : 'text-gray-500 hover:bg-gray-200/70 hover:text-primary-700'
+                    }`}
+                    title={isListening ? 'Stop listening' : 'Speak to ask Aiva'}
+                  >
+                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={!input.trim() || isAsking}
+                    onClick={() => handleSend()}
+                    className="p-2 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:bg-gray-200 disabled:text-gray-400 text-white transition-colors shrink-0"
+                    title="Send question"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <p className="text-[10px] text-center text-gray-400 mt-1.5">
+                  Aiva answers using live ticketing data · Chat history is retained for 24 hours
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Right-side Collapsible History Panel in Full-Screen Mode */}
+      {isPage && showHistoryPanel && (
+        <aside className="w-72 sm:w-80 shrink-0 border-l border-gray-200 bg-slate-50/80 flex flex-col">
+          {historyListContent}
+        </aside>
       )}
     </div>
   );
@@ -619,28 +737,24 @@ export default function AivaAssistant() {
       {/* Header Trigger Button */}
       <button
         type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 transition-all shadow-sm"
+        onClick={() => setOpen(prev => !prev)}
+        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full border border-primary-200 bg-primary-50/80 hover:bg-primary-100 text-primary-800 transition-all shadow-sm"
         title="Ask Aiva AI Assistant"
       >
         <span className="relative flex h-6 w-6 shrink-0">
           <img
             src={aivaLogo}
             alt="Aiva"
-            className="h-6 w-6 rounded-full object-cover border border-indigo-200 bg-white"
+            className="h-6 w-6 rounded-full object-cover border border-primary-200 bg-white"
           />
           <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
         </span>
         <span className="hidden sm:inline text-xs font-semibold tracking-tight">Aiva</span>
       </button>
 
-      {/* Slide-Over Aiva Assistant Drawer */}
+      {/* Non-blocking Slide-Over Aiva Drawer (keeps page behind scrollable) */}
       {open && (
-        <div className="fixed inset-0 z-[70] flex justify-end">
-          <div
-            className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px]"
-            onClick={() => setOpen(false)}
-          />
+        <div className="fixed inset-y-0 right-0 z-[70] flex justify-end pointer-events-none max-w-full">
           <AivaChatPanel variant="drawer" isOpen={open} onClose={() => setOpen(false)} />
         </div>
       )}

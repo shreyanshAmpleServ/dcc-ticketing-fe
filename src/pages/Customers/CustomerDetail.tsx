@@ -42,7 +42,13 @@ const CustomerDetail: React.FC = () => {
     enabled: Number.isFinite(customerId) && customerId > 0
   });
 
-  const reportData: (TicketReportPayload & { customer?: any; total_ticket_limit?: number | null }) | undefined =
+  const reportData:
+    | (TicketReportPayload & {
+        customer?: any;
+        total_ticket_limit?: number | null;
+        support_level_counts?: Record<string, number>;
+      })
+    | undefined =
     reportRes?.data;
   const customer = reportData?.customer;
   const fullName = customer
@@ -141,6 +147,24 @@ const CustomerDetail: React.FC = () => {
             <div className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-700">
               Total Tickets: {reportData?.summary?.total_tickets ?? 0}
             </div>
+            {reportData?.support_level_counts && (
+              <>
+                <div className="px-2.5 py-1.5 rounded-lg bg-sky-50 border border-sky-200 text-xs font-semibold text-sky-700">
+                  L1: {reportData.support_level_counts.L1 ?? 0}
+                </div>
+                <div className="px-2.5 py-1.5 rounded-lg bg-purple-50 border border-purple-200 text-xs font-semibold text-purple-700">
+                  L2: {reportData.support_level_counts.L2 ?? 0}
+                </div>
+                <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-700">
+                  Request: {(reportData.support_level_counts.CR ?? 0) + (reportData.support_level_counts.REQUEST ?? 0)}
+                </div>
+                {(reportData.support_level_counts.L3 ?? 0) > 0 && (
+                  <div className="px-2.5 py-1.5 rounded-lg bg-teal-50 border border-teal-200 text-xs font-semibold text-teal-700">
+                    L3: {reportData.support_level_counts.L3}
+                  </div>
+                )}
+              </>
+            )}
             {isAdmin && (
               <button
                 type="button"

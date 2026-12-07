@@ -16,6 +16,7 @@ interface Props {
     customer_ticket_count?: number;
     customer_year_ticket_count?: number;
     customer_ticket_history?: any[];
+    customer_support_level_counts?: Record<string, number>;
     customers?: any;
   };
 }
@@ -53,6 +54,15 @@ export default function CustomerInfoManage({ ticket }: Props) {
   const hasCustomerRecord = Boolean(ticket?.customer_id || customer?.id);
   const customerTicketCount = ticket?.customer_ticket_count ?? 0;
   const customerYearTicketCount = ticket?.customer_year_ticket_count ?? 0;
+  const supportLevelCounts = ticket?.customer_support_level_counts || {};
+  const l1Count = supportLevelCounts.L1 ?? 0;
+  const l2Count = supportLevelCounts.L2 ?? 0;
+  const l3Count = supportLevelCounts.L3 ?? 0;
+  const requestCount = (supportLevelCounts.CR ?? 0) + (supportLevelCounts.REQUEST ?? 0);
+  const prCount = supportLevelCounts.PR ?? 0;
+  const otherSupportCount = Object.entries(supportLevelCounts)
+    .filter(([k]) => !['L1', 'L2', 'L3', 'CR', 'REQUEST', 'PR'].includes(k))
+    .reduce((sum, [, v]) => sum + (Number(v) || 0), 0);
   const currentYear = new Date().getFullYear();
   const recentTickets = ticket?.customer_ticket_history || [];
   const ticketLimit = customer?.total_ticket_limit;
@@ -217,6 +227,45 @@ export default function CustomerInfoManage({ ticket }: Props) {
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-blue-50 text-blue-700 border-blue-200">
                   {customerTicketCount} total
                 </span>
+              </div>
+
+              {/* Support Type Wise Ticket Count */}
+              <div className="pt-2 border-t border-slate-100">
+                <span className="block text-[11px] font-medium text-slate-500 mb-1.5">
+                  Tickets by Support Type
+                </span>
+                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                  <div className="flex items-center justify-between px-2 py-1 rounded-md bg-blue-50/80 border border-blue-100 text-blue-700">
+                    <span className="font-medium">L1</span>
+                    <span className="font-bold">{l1Count}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-2 py-1 rounded-md bg-indigo-50/80 border border-indigo-100 text-indigo-700">
+                    <span className="font-medium">L2</span>
+                    <span className="font-bold">{l2Count}</span>
+                  </div>
+                  <div className="flex items-center justify-between px-2 py-1 rounded-md bg-amber-50/80 border border-amber-100 text-amber-700">
+                    <span className="font-medium">Request</span>
+                    <span className="font-bold">{requestCount}</span>
+                  </div>
+                  {l3Count > 0 && (
+                    <div className="flex items-center justify-between px-2 py-1 rounded-md bg-purple-50/80 border border-purple-100 text-purple-700">
+                      <span className="font-medium">L3</span>
+                      <span className="font-bold">{l3Count}</span>
+                    </div>
+                  )}
+                  {prCount > 0 && (
+                    <div className="flex items-center justify-between px-2 py-1 rounded-md bg-teal-50/80 border border-teal-100 text-teal-700">
+                      <span className="font-medium">Roadmap</span>
+                      <span className="font-bold">{prCount}</span>
+                    </div>
+                  )}
+                  {otherSupportCount > 0 && (
+                    <div className="flex items-center justify-between px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-600">
+                      <span className="font-medium">Other</span>
+                      <span className="font-bold">{otherSupportCount}</span>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

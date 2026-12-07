@@ -6,6 +6,8 @@ import { useNavigate } from 'react-router-dom';
 import { ticketsListFn } from '../../services/Ticket';
 import Loader from '../../components/Loader';
 import { useNotifications } from 'context/NotificationContext';
+import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
+import { useAuth } from 'context/AuthContext';
 
 interface UrgentTicketCardProps {
   limit?: number;
@@ -15,21 +17,24 @@ interface UrgentTicketCardProps {
 const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProps) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
   const { isNewTicket, markTicketAsSeen, syncKnownTickets } = useNotifications();
+
+  const activeUser = authUser || getStoredUser();
+  const isAdmin = isAdminUser(activeUser);
+  const scopedAgentId = !isAdmin ? activeUser?.id : undefined;
 
   // Fetch tickets
   const { data: ticketsData, isLoading } = useQuery({
-    queryKey: ['tickets'],
+    queryKey: ['dashboard-urgent-tickets', activeUser?.id, isAdmin],
     queryFn: () =>
       ticketsListFn({
         page: 1,
         limit: 1000,
-        assigned_agent_id:
-          JSON.parse(localStorage.getItem('user') as any)?.role_name.toLowerCase() !== 'admin'
-            ? JSON.parse(localStorage.getItem('user') as any)?.id
-            : undefined,
+        assigned_agent_id: scopedAgentId,
         priority: 'Critical'
-      })
+      }),
+    enabled: isAdmin || Boolean(scopedAgentId)
   });
 
   const tickets: TicketType[] = ticketsData?.data || [];

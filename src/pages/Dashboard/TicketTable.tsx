@@ -1,11 +1,13 @@
 import { CircularProgress, Input, Option, Select } from '@mui/joy';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Ticket as TicketType } from 'types';
 import Loader from '../../components/Loader';
 import { ticketsListFn } from '../../services/Ticket';
 import { useNotifications } from 'context/NotificationContext';
+import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
+import { useAuth } from 'context/AuthContext';
 
 interface TicketTableProps {
   tickets?: TicketType[];
@@ -17,10 +19,15 @@ const statuses = ['Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Br
 
 const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps) => {
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
   const { isNewTicket, markTicketAsSeen, syncKnownTickets } = useNotifications();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  const activeUser = authUser || getStoredUser();
+  const isAdmin = isAdminUser(activeUser);
+  const scopedAgentId = !isAdmin ? activeUser?.id : undefined;
 
   const limit = 30;
 
@@ -28,17 +35,14 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
   // ✅ INFINITE SCROLL QUERY
   // --------------------------------------------------------------------
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
-    queryKey: ['ticket', search, statusFilter],
+    queryKey: ['dashboard-recent-tickets', activeUser?.id, isAdmin, search, statusFilter],
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       ticketsListFn({
         page: pageParam as number,
         limit,
         search: search || undefined,
-        assigned_agent_id:
-          JSON.parse(localStorage.getItem('user') as any)?.role_name?.toLowerCase() !== 'admin'
-            ? JSON.parse(localStorage.getItem('user') as any)?.id
-            : undefined,
+        assigned_agent_id: scopedAgentId,
         status: statusFilter !== 'all' ? statusFilter : undefined
       }),
     getNextPageParam: (lastPage: any, pages) => {
@@ -47,7 +51,7 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
 
       return loaded < total ? pages.length + 1 : undefined;
     },
-    enabled: fetchTickets
+    enabled: fetchTickets && (isAdmin || Boolean(scopedAgentId))
   });
 
   // Merge all page results
@@ -116,20 +120,20 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
   return (
     <div className="space-y-3">
       {/* Filters */}
-      <div className="bg-white rounded-lg flex gap-3">
+      <div className="bg-white rounded-lg flex flex-col sm:flex-row gap-2.5 sm:gap-3">
         <Input
           placeholder="Search Tickets..."
           value={search}
           className="!text-sm"
           onChange={e => setSearch(e.target.value)}
-          sx={{ width: '200px' }}
+          sx={{ width: { xs: '100%', sm: '200px' } }}
         />
 
         <Select
           value={statusFilter}
           className="!text-sm"
           onChange={(_, v) => setStatusFilter(v || 'all')}
-          sx={{ width: '200px' }}
+          sx={{ width: { xs: '100%', sm: '200px' } }}
         >
           <Option className="!text-sm" value="all">
             All Status
@@ -144,9 +148,9 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
       </div>
 
       {/* Ticket Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        {/* Table Header */}
-        <div className="sticky top-0 bg-slate-200 rounded-t-lg z-10 border-b border-gray-200 px-4 py-2 font-medium flex text-xs">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+        {/* Table Header (Desktop) */}
+        <div className="hidden md:flex sticky top-0 bg-slate-200 rounded-t-lg z-10 border-b border-gray-200 px-4 py-2 font-medium text-xs">
           <div className="flex-[1]">TICKET NO</div>
           <div className="flex-[2] pl-10">SUBJECT</div>
           <div className="flex-[1.5]">CUSTOMER</div>
@@ -164,52 +168,95 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
             <>
               {displayedTickets.map((row: TicketType) => {
                 const isUnseen = isNewTicket(row.id);
+                const customerName = row.customers
+                  ? `${row.customers.first_name} ${row.customers.last_name}`
+                  : row.customer_name;
                 return (
-                  <div
-                    key={row.id}
-                    onClick={() => {
-                      markTicketAsSeen(row.id);
-                      navigate(`/tickets/${row?.id}`);
-                    }}
-                    className={`flex border-b hover:cursor-pointer gap-2 border-gray-100 px-2 py-2 text-xs transition-colors ${
-                      isUnseen ? 'bg-blue-50 hover:bg-blue-100/70' : 'hover:bg-green-50'
-                    }`}
-                  >
-                    <div className="flex-[1.3] flex items-center gap-1.5">
-                      <span className={`underline hover:text-red-600 ${isUnseen ? 'font-semibold text-blue-800' : ''}`}>
-                        {row.ticket_number}
-                      </span>
-                      {isUnseen && (
-                        <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
-                          NEW
+                  <React.Fragment key={row.id}>
+                    {/* Desktop Row */}
+                    <div
+                      onClick={() => {
+                        markTicketAsSeen(row.id);
+                        navigate(`/tickets/${row?.id}`);
+                      }}
+                      className={`hidden md:flex border-b hover:cursor-pointer gap-2 border-gray-100 px-2 py-2 text-xs transition-colors ${
+                        isUnseen ? 'bg-blue-50 hover:bg-blue-100/70' : 'hover:bg-green-50'
+                      }`}
+                    >
+                      <div className="flex-[1.3] flex items-center gap-1.5">
+                        <span className={`underline hover:text-red-600 ${isUnseen ? 'font-semibold text-blue-800' : ''}`}>
+                          {row.ticket_number}
                         </span>
-                      )}
+                        {isUnseen && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+                            NEW
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex-[2] break-words overflow-hidden">{row.subject}</div>
+
+                      <div className="flex-[2]">{customerName}</div>
+
+                      <div className="flex-[1] text-center">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(row.status || '')}`}
+                        >
+                          {row.status}
+                        </span>
+                      </div>
+
+                      <div className="flex-[1] text-center">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getSLAStatusColor(
+                            row.sla_status || ''
+                          )}`}
+                        >
+                          {row.sla_status}
+                        </span>
+                      </div>
                     </div>
 
-                  <div className="flex-[2] break-words overflow-hidden">{row.subject}</div>
-
-                  <div className="flex-[2]">
-                    {row.customers ? `${row.customers.first_name} ${row.customers.last_name}` : row.customer_name}
-                  </div>
-
-                  <div className="flex-[1] text-center">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(row.status || '')}`}
+                    {/* Mobile Card */}
+                    <div
+                      onClick={() => {
+                        markTicketAsSeen(row.id);
+                        navigate(`/tickets/${row?.id}`);
+                      }}
+                      className={`md:hidden border-b border-gray-100 p-3 space-y-1.5 cursor-pointer transition-colors ${
+                        isUnseen ? 'bg-blue-50/80' : 'hover:bg-slate-50'
+                      }`}
                     >
-                      {row.status}
-                    </span>
-                  </div>
-
-                  <div className="flex-[1] text-center">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getSLAStatusColor(
-                        row.sla_status || ''
-                      )}`}
-                    >
-                      {row.sla_status}
-                    </span>
-                  </div>
-                </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-semibold text-blue-700 underline">#{row.ticket_number}</span>
+                          {isUnseen && (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-600 text-white">
+                              NEW
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusColor(row.status || '')}`}
+                          >
+                            {row.status}
+                          </span>
+                          {row.sla_status && (
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getSLAStatusColor(
+                                row.sla_status
+                              )}`}
+                            >
+                              {row.sla_status}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs font-semibold text-slate-900 line-clamp-2 break-words">{row.subject}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{customerName || '—'}</p>
+                    </div>
+                  </React.Fragment>
                 );
               })}
 

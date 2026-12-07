@@ -217,7 +217,9 @@ export default function TicketDetail() {
     const saved = localStorage.getItem('ticket_detail_show_right_panel');
     return saved !== 'false';
   });
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isComposerLarge, setIsComposerLarge] = useState(false);
+  const [composerHeight, setComposerHeight] = useState<number | null>(null);
   const [isComposerMinimized, setIsComposerMinimized] = useState(true);
   const [showSignaturePreview, setShowSignaturePreview] = useState(false);
   const [isConversationScrollable, setIsConversationScrollable] = useState(false);
@@ -249,6 +251,47 @@ export default function TicketDetail() {
       return next;
     });
   }, []);
+
+  const handlePanelButtonClick = useCallback(() => {
+    const desktopMinWidth = sidebarCollapsed ? 1024 : 1280;
+    if (typeof window !== 'undefined' && window.innerWidth < desktopMinWidth) {
+      setMobileDrawerOpen(prev => !prev);
+    } else {
+      toggleRightSidebar();
+    }
+  }, [sidebarCollapsed, toggleRightSidebar]);
+
+  const startComposerResize = useCallback(
+    (clientY: number) => {
+      const startY = clientY;
+      const editorEl = composerRef.current?.querySelector('.ProseMirror') as HTMLElement | null;
+      const startHeight =
+        composerHeight || editorEl?.getBoundingClientRect().height || (isComposerLarge ? 240 : 120);
+
+      const onMove = (moveY: number) => {
+        const delta = startY - moveY;
+        const next = Math.min(Math.max(startHeight + delta, 96), Math.round(window.innerHeight * 0.6));
+        setComposerHeight(next);
+      };
+
+      const handleMouseMove = (ev: MouseEvent) => onMove(ev.clientY);
+      const handleTouchMove = (ev: TouchEvent) => {
+        if (ev.touches[0]) onMove(ev.touches[0].clientY);
+      };
+      const cleanup = () => {
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', cleanup);
+        window.removeEventListener('touchmove', handleTouchMove);
+        window.removeEventListener('touchend', cleanup);
+      };
+
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', cleanup);
+      window.addEventListener('touchmove', handleTouchMove, { passive: true });
+      window.addEventListener('touchend', cleanup);
+    },
+    [composerHeight, isComposerLarge]
+  );
 
   const client = useQueryClient();
   const { markTicketAsSeen } = useNotifications();
@@ -880,234 +923,257 @@ export default function TicketDetail() {
       {/* PINNED TOP WORKSPACE COMMAND BAR */}
       <div
         ref={headerBarRef}
-        className={`fixed top-16 right-0 left-0 ${sidebarCollapsed ? 'md:left-16' : 'md:left-64'
-          } z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm transition-all duration-300`}
+        className={`fixed top-16 right-0 left-0 ${
+          sidebarCollapsed ? 'md:left-16' : 'md:left-64'
+        } z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-xs transition-all duration-300`}
       >
+        <div
+          className={`px-3 sm:px-5 py-2 flex flex-col gap-2 ${
+            sidebarCollapsed
+              ? 'lg:flex-row lg:items-center lg:justify-between lg:gap-3'
+              : 'xl:flex-row xl:items-center xl:justify-between xl:gap-3'
+          }`}
+        >
+          {/* Left: Back, Ticket # & Subject (+ Mobile Print/Edit) */}
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-200/80 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
+              title="Go back"
+              aria-label="Back"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleCopy(ticket?.ticket_number || '', 'ticket', 'Ticket number')}
+              className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-mono text-xs font-bold border border-slate-200 transition-colors shrink-0 whitespace-nowrap"
+              title="Copy ticket number"
+            >
+              <span>#{ticket?.ticket_number}</span>
+              {copiedField === 'ticket' ? (
+                <Check className="h-3 w-3 text-emerald-600" />
+              ) : (
+                <Copy className="h-3 w-3 text-slate-400" />
+              )}
+            </button>
+
+            <div className="min-w-0 flex-1">
+              <h1
+                className="text-sm sm:text-[15px] font-semibold text-slate-900 truncate leading-tight"
+                title={ticket?.subject}
+              >
+                {ticket?.subject || 'Untitled Ticket'}
+              </h1>
+            </div>
+
+            {/* Mobile/Tablet Quick Print & Edit */}
+            <div
+              className={`${
+                sidebarCollapsed ? 'flex lg:hidden' : 'flex xl:hidden'
+              } items-center gap-1.5 shrink-0`}
+            >
+              <button
+                type="button"
+                onClick={() => setShowPrintModal(true)}
+                className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
+                title="Print ticket"
+              >
+                <Printer className="h-4 w-4" />
+              </button>
+              <EditTicketButton ticket={ticket} size={15} />
+            </div>
+          </div>
+
+          {/* Right: Inline Status/Priority, SLA Countdown & Unified Action Cluster */}
           <div
-            className={`px-3 sm:px-6 py-2.5 flex flex-col gap-2 ${sidebarCollapsed
-                ? 'xl:flex-row xl:items-center xl:justify-between'
-                : '2xl:flex-row 2xl:items-center 2xl:justify-between'
-              }`}
+            className={`flex items-center justify-between flex-wrap gap-2 min-w-0 ${
+              sidebarCollapsed ? 'lg:justify-end lg:flex-nowrap lg:shrink-0' : 'xl:justify-end xl:flex-nowrap xl:shrink-0'
+            }`}
           >
-            {/* Left: Navigation, Ticket # & Subject */}
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={() => navigate(-1)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0"
-                title="Go back"
-                aria-label="Back"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </button>
+            <div className="flex items-center flex-wrap gap-1.5 min-w-0">
+              <InlineSelectBadge
+                value={ticket?.status}
+                options={STATUS_OPTIONS}
+                disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
+                className={getStatusColor(ticket?.status || '')}
+                onChange={(newStatus: any) => {
+                  if (newStatus === 'Resolved') {
+                    setShowResolveModal(true);
+                    return;
+                  }
+                  if (newStatus === 'Closed') {
+                    setShowCloseModal(true);
+                    return;
+                  }
+                  updateTicketProgress({
+                    id: ticket.id,
+                    status: newStatus
+                  });
+                }}
+              />
 
-              <button
-                type="button"
-                onClick={() => handleCopy(ticket?.ticket_number || '', 'ticket', 'Ticket number')}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-mono text-xs font-bold border border-slate-200 transition-colors shrink-0 whitespace-nowrap"
-                title="Copy ticket number"
-              >
-                <span>#{ticket?.ticket_number}</span>
-                {copiedField === 'ticket' ? (
-                  <Check className="h-3 w-3 text-emerald-600" />
-                ) : (
-                  <Copy className="h-3 w-3 text-slate-400" />
-                )}
-              </button>
+              <InlineSelectBadge
+                value={ticket?.sla_priority?.priority || '—'}
+                options={slaData?.data?.map((p: any) => p.priority) || []}
+                disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
+                className={getPriorityColor(ticket?.sla_priority?.priority || '')}
+                onChange={(priorityLabel: any) => {
+                  const selected = slaData?.data?.find((p: any) => p.priority === priorityLabel);
+                  if (!selected) return;
 
-              <div className="min-w-0 flex-1">
-                <h1 className="text-sm sm:text-base font-semibold text-slate-900 truncate" title={ticket?.subject}>
-                  {ticket?.subject || 'Untitled Ticket'}
-                </h1>
-              </div>
+                  updateTicketProgress({
+                    id: ticket.id,
+                    priority: selected.id
+                  });
+                }}
+              />
 
-              {/* Stacked-header quick print & edit */}
-              <div
-                className={`${sidebarCollapsed ? 'flex xl:hidden' : 'flex 2xl:hidden'
-                  } items-center gap-1.5 shrink-0`}
+              <span
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize whitespace-nowrap ${getSLAColor(
+                  ticket?.sla_status || ''
+                )}`}
+                title="SLA Health"
               >
+                {ticket?.sla_status === 'Breached' && <ShieldAlert className="h-3.5 w-3.5" />}
+                <span>SLA: {ticket?.sla_status || '—'}</span>
+              </span>
+
+              <BusinessCountdown
+                workStartedAt={ticket?.sla_paused_at || ticket.created_at!}
+                takenTime={ticket?.sla_taken_time_sec}
+                totalSlaHours={slaDatas?.resolution_time_hours || 0}
+                businessStartTime={slaDatas?.business_start_time || '09:00:00'}
+                businessEndTime={slaDatas?.business_end_time || '18:00:00'}
+                businessHoursOnly={slaDatas?.business_hours_only ?? true}
+                includeWeekends={slaDatas?.include_weekends ?? false}
+                slaDeadline={resolutionSLA?.target_time || ticket?.sla_deadline}
+                isPaused={isSLAPaused}
+                isStopped={isTicketStopped}
+              />
+            </div>
+
+            <div
+              className={`hidden ${
+                sidebarCollapsed ? 'lg:block' : 'xl:block'
+              } h-5 w-px bg-slate-200 mx-0.5 shrink-0`}
+            />
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {ticket?.status !== 'Closed' && ticket?.status !== 'Merged' && (
+                <>
+                  {(ticket?.status === 'Open' ||
+                    ticket?.status === 'Waiting for Customer Response' ||
+                    ticket?.status === 'Waiting for Technical Team Response') && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingProgress || isFetching}
+                      onClick={() => handleStatusChange('In Progress', '')}
+                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-xs whitespace-nowrap"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      <span>{ticket?.status === 'Open' ? 'Start Work' : 'Resume Work'}</span>
+                    </button>
+                  )}
+
+                  {ticket?.status === 'In Progress' && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isUpdatingProgress || isFetching}
+                        onClick={() => handleStatusChange('Open', '')}
+                        className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 disabled:opacity-60 disabled:cursor-wait transition-all whitespace-nowrap"
+                      >
+                        <Pause className="h-3.5 w-3.5" />
+                        <span>Pause</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isUpdatingProgress || isFetching}
+                        onClick={() => setShowResolveModal(true)}
+                        className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-xs whitespace-nowrap"
+                      >
+                        <CheckCircle className="h-3.5 w-3.5" />
+                        <span>Resolve</span>
+                      </button>
+                    </>
+                  )}
+
+                  {ticket?.status === 'Resolved' && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingProgress || isFetching}
+                      onClick={() => setShowCloseModal(true)}
+                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 disabled:opacity-60 disabled:cursor-wait transition-all shadow-xs whitespace-nowrap"
+                    >
+                      <Square className="h-3.5 w-3.5" />
+                      <span>Close Ticket</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={scrollToComposer}
+                    className="hidden sm:inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors whitespace-nowrap"
+                    title="Jump to reply composer"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    <span>Reply</span>
+                  </button>
+                </>
+              )}
+
+              <div className="flex items-center gap-1.5 pl-1 border-l border-slate-200">
+                <button
+                  type="button"
+                  onClick={handlePanelButtonClick}
+                  className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${
+                    showRightSidebar
+                      ? 'border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                      : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
+                  }`}
+                  title="Toggle ticket details panel"
+                >
+                  <span className={`${sidebarCollapsed ? 'lg:hidden' : 'xl:hidden'} inline-flex items-center gap-1.5`}>
+                    <PanelRightOpen className="h-4 w-4" />
+                    <span>Show Panel</span>
+                  </span>
+                  <span
+                    className={`hidden ${sidebarCollapsed ? 'lg:inline-flex' : 'xl:inline-flex'} items-center gap-1.5`}
+                  >
+                    {showRightSidebar ? (
+                      <>
+                        <PanelRightClose className="h-4 w-4" />
+                        <span>Hide Panel</span>
+                      </>
+                    ) : (
+                      <>
+                        <PanelRightOpen className="h-4 w-4" />
+                        <span>Show Panel</span>
+                      </>
+                    )}
+                  </span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setShowPrintModal(true)}
-                  className="p-1.5 sm:p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors"
+                  className={`${
+                    sidebarCollapsed ? 'hidden lg:inline-flex' : 'hidden xl:inline-flex'
+                  } h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-200 transition-colors`}
                   title="Print ticket"
                 >
                   <Printer className="h-4 w-4" />
                 </button>
-                <EditTicketButton ticket={ticket} size={16} />
+                <div className={sidebarCollapsed ? 'hidden lg:inline-flex' : 'hidden xl:inline-flex'}>
+                  <EditTicketButton ticket={ticket} size={15} />
+                </div>
               </div>
             </div>
-
-            {/* Right: Inline Status/Priority, SLA Countdown & Primary Workflow Actions */}
-            <div
-              className={`flex items-center justify-between flex-wrap gap-2 min-w-0 ${sidebarCollapsed ? 'xl:justify-end xl:shrink-0' : '2xl:justify-end 2xl:shrink-0'
-                }`}
-            >
-              <div className="flex items-center flex-wrap gap-1.5 min-w-0">
-                          <InlineSelectBadge
-                            value={ticket?.status}
-                            options={STATUS_OPTIONS}
-                            disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
-                            className={getStatusColor(ticket?.status || '')}
-                            onChange={(newStatus: any) => {
-                              if (newStatus === 'Resolved') {
-                                setShowResolveModal(true);
-                                return;
-                              }
-                              if (newStatus === 'Closed') {
-                                setShowCloseModal(true);
-                                return;
-                              }
-                              updateTicketProgress({
-                                id: ticket.id,
-                                status: newStatus
-                              });
-                            }}
-                          />
-
-                          <InlineSelectBadge
-                            value={ticket?.sla_priority?.priority || '—'}
-                            options={slaData?.data?.map((p: any) => p.priority) || []}
-                            disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
-                            className={getPriorityColor(ticket?.sla_priority?.priority || '')}
-                            onChange={(priorityLabel: any) => {
-                              const selected = slaData?.data?.find((p: any) => p.priority === priorityLabel);
-                              if (!selected) return;
-
-                              updateTicketProgress({
-                                id: ticket.id,
-                                priority: selected.id
-                              });
-                            }}
-                          />
-
-                          <span
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize ${getSLAColor(
-                              ticket?.sla_status || ''
-                            )}`}
-                            title="SLA Health"
-                          >
-                            {ticket?.sla_status === 'Breached' && <ShieldAlert className="h-3.5 w-3.5" />}
-                            <span>SLA: {ticket?.sla_status || '—'}</span>
-                          </span>
-
-                          <BusinessCountdown
-                            workStartedAt={ticket?.sla_paused_at || ticket.created_at!}
-                            takenTime={ticket?.sla_taken_time_sec}
-                            totalSlaHours={slaDatas?.resolution_time_hours || 0}
-                            businessStartTime={slaDatas?.business_start_time || '09:00:00'}
-                            businessEndTime={slaDatas?.business_end_time || '18:00:00'}
-                            businessHoursOnly={slaDatas?.business_hours_only ?? true}
-                            includeWeekends={slaDatas?.include_weekends ?? false}
-                            slaDeadline={resolutionSLA?.target_time || ticket?.sla_deadline}
-                            isPaused={isSLAPaused}
-                            isStopped={isTicketStopped}
-                          />
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          {ticket?.status !== 'Closed' && ticket?.status !== 'Merged' && (
-                            <>
-                              {(ticket?.status === 'Open' ||
-                                ticket?.status === 'Waiting for Customer Response' ||
-                                ticket?.status === 'Waiting for Technical Team Response') && (
-                                  <button
-                                    type="button"
-                                    disabled={isUpdatingProgress || isFetching}
-                                    onClick={() => handleStatusChange('In Progress', '')}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-sm whitespace-nowrap"
-                                  >
-                                    <Play className="h-3.5 w-3.5" />
-                                    <span>{ticket?.status === 'Open' ? 'Start Work' : 'Resume Work'}</span>
-                                  </button>
-                                )}
-
-                              {ticket?.status === 'In Progress' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={isUpdatingProgress || isFetching}
-                                    onClick={() => handleStatusChange('Open', '')}
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 disabled:opacity-60 disabled:cursor-wait transition-all whitespace-nowrap"
-                                  >
-                                    <Pause className="h-3.5 w-3.5" />
-                                    <span>Pause</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isUpdatingProgress || isFetching}
-                                    onClick={() => setShowResolveModal(true)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-sm whitespace-nowrap"
-                                  >
-                                    <CheckCircle className="h-3.5 w-3.5" />
-                                    <span>Resolve</span>
-                                  </button>
-                                </>
-                              )}
-
-                              {ticket?.status === 'Resolved' && (
-                                <button
-                                  type="button"
-                                  disabled={isUpdatingProgress || isFetching}
-                                  onClick={() => setShowCloseModal(true)}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 disabled:opacity-60 disabled:cursor-wait transition-all shadow-sm whitespace-nowrap"
-                                >
-                                  <Square className="h-3.5 w-3.5" />
-                                  <span>Close Ticket</span>
-                                </button>
-                              )}
-
-                              <button
-                                type="button"
-                                onClick={scrollToComposer}
-                                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors whitespace-nowrap"
-                                title="Jump to reply composer"
-                              >
-                                <MessageSquare className="h-3.5 w-3.5" />
-                                <span>Reply</span>
-                              </button>
-                            </>
-                          )}
-
-                          <div className="flex items-center gap-1.5 pl-1 border-l border-slate-200">
-                            <button
-                              type="button"
-                              onClick={toggleRightSidebar}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap ${showRightSidebar
-                                ? 'border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                                : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
-                                }`}
-                              title={showRightSidebar ? 'Hide right details panel' : 'Show right details panel'}
-                            >
-                              {showRightSidebar ? (
-                                <>
-                                  <PanelRightClose className="h-4 w-4" />
-                                  <span className="hidden sm:inline">Hide Panel</span>
-                                </>
-                              ) : (
-                                <>
-                                  <PanelRightOpen className="h-4 w-4" />
-                                  <span className="hidden sm:inline">Show Panel</span>
-                                </>
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setShowPrintModal(true)}
-                              className={`${sidebarCollapsed ? 'hidden xl:inline-flex' : 'hidden 2xl:inline-flex'
-                                } p-2 rounded-lg border border-slate-200 text-slate-600 hover:text-blue-700 hover:bg-blue-50 hover:border-blue-200 transition-colors`}
-                              title="Print ticket"
-                            >
-                              <Printer className="h-4 w-4" />
-                            </button>
-                            <div className={sidebarCollapsed ? 'hidden xl:inline-flex' : 'hidden 2xl:inline-flex'}>
-                              <EditTicketButton ticket={ticket} size={16} />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+          </div>
+        </div>
+      </div>
 
                     {/* Dynamic Spacer matching exact fixed header height */}
                     <div style={{ height: Math.max(headerHeight + 4, 64) }} aria-hidden="true" />
@@ -1688,10 +1754,10 @@ export default function TicketDetail() {
                                     {ticket.status !== 'Closed' && ticket.status !== 'Merged' ? (
                                       isComposerMinimized ? (
                                         <div
-                                          className={`px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 transition-colors ${isInternal ? 'bg-amber-50/70' : 'bg-white'
+                                          className={`px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 transition-colors ${isInternal ? 'bg-amber-50/70' : 'bg-white'
                                             }`}
                                         >
-                                          <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                                          <div className="flex items-center gap-2 min-w-0 flex-1">
                                             <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0">
                                               <button
                                                 type="button"
@@ -1699,12 +1765,12 @@ export default function TicketDetail() {
                                                   setIsInternal(false);
                                                   setIsComposerMinimized(false);
                                                 }}
-                                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all ${!isInternal
+                                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${!isInternal
                                                   ? 'bg-white text-blue-700 shadow-sm'
                                                   : 'text-slate-600 hover:text-slate-900'
                                                   }`}
                                               >
-                                                <Mail className="h-3 w-3" />
+                                                <Mail className="h-3.5 w-3.5" />
                                                 <span>Public Reply</span>
                                               </button>
                                               <button
@@ -1713,19 +1779,19 @@ export default function TicketDetail() {
                                                   setIsInternal(true);
                                                   setIsComposerMinimized(false);
                                                 }}
-                                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-all ${isInternal
+                                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${isInternal
                                                   ? 'bg-amber-400 text-amber-950 shadow-sm'
                                                   : 'text-slate-600 hover:text-slate-900'
                                                   }`}
                                               >
-                                                <Lock className="h-3 w-3" />
+                                                <Lock className="h-3.5 w-3.5" />
                                                 <span>Internal Note</span>
                                               </button>
                                             </div>
                                             <button
                                               type="button"
                                               onClick={() => setIsComposerMinimized(false)}
-                                              className="hidden sm:block flex-1 min-w-0 text-left px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 text-[11px] text-slate-500 truncate transition-colors"
+                                              className="hidden sm:block flex-1 min-w-0 text-left px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 text-xs text-slate-500 truncate transition-colors"
                                             >
                                               {isInternal
                                                 ? 'Click to write an internal note...'
@@ -1768,9 +1834,24 @@ export default function TicketDetail() {
                                           }}
                                           onDragLeave={() => setIsDraggingFiles(false)}
                                           onDrop={handleComposerDrop}
-                                          className={`p-2.5 sm:p-3 rounded-xl transition-colors ${isInternal ? 'bg-amber-50/40' : 'bg-white'
+                                          className={`rounded-xl transition-colors ${isInternal ? 'bg-amber-50/40' : 'bg-white'
                                             } ${isDraggingFiles ? 'ring-2 ring-blue-400 ring-inset bg-blue-50/40' : ''}`}
                                         >
+                                          {/* Drag Resize Handle */}
+                                          <div
+                                            onMouseDown={e => {
+                                              e.preventDefault();
+                                              startComposerResize(e.clientY);
+                                            }}
+                                            onTouchStart={e => {
+                                              if (e.touches[0]) startComposerResize(e.touches[0].clientY);
+                                            }}
+                                            title="Drag up or down to resize reply box"
+                                            className="w-full flex items-center justify-center py-1.5 cursor-ns-resize select-none group border-b border-slate-100 hover:bg-slate-50 rounded-t-xl"
+                                          >
+                                            <span className="w-10 h-1 rounded-full bg-slate-300 group-hover:bg-blue-400 transition-colors" />
+                                          </div>
+                                          <div className="p-2.5 sm:p-3">
                                           {/* Public Reply vs Internal Note Tab Switcher */}
                                           <div className="flex items-center justify-between gap-1.5 mb-1.5 min-w-0">
                                             <div className="flex items-center gap-1.5 shrink-0">
@@ -1899,7 +1980,10 @@ export default function TicketDetail() {
                                               )}
                                               <button
                                                 type="button"
-                                                onClick={() => setIsComposerLarge(prev => !prev)}
+                                                onClick={() => {
+                                                  setComposerHeight(null);
+                                                  setIsComposerLarge(prev => !prev);
+                                                }}
                                                 className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium whitespace-nowrap transition-colors shrink-0"
                                                 title={isComposerLarge ? 'Shrink reply editor' : 'Make reply editor large'}
                                               >
@@ -1932,6 +2016,7 @@ export default function TicketDetail() {
                                             value={newMessage}
                                             isInternal={isInternal}
                                             expanded={isComposerLarge}
+                                            editorHeight={composerHeight}
                                             searchUsers={searchUsersAsync}
                                             mentionData={mentionData}
                                             placeholder={
@@ -2109,6 +2194,7 @@ export default function TicketDetail() {
                                             </div>
                                           </div>
                                         </div>
+                                      </div>
                                       )
                                     ) : (
                                       <div className="px-5 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
@@ -2136,15 +2222,46 @@ export default function TicketDetail() {
                               </section>
         </div>
 
-                          {/* RIGHT INSPECTOR SIDEBAR */}
-                          {showRightSidebar && (
-                              <aside className={`${sidebarCollapsed ? 'lg:col-span-4' : 'xl:col-span-4'} space-y-3.5 min-w-0`}>
-                                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm">
+                          {/* RIGHT INSPECTOR SIDEBAR (Desktop column / Phone & Tablet Drawer) */}
+                          {mobileDrawerOpen && (
+                            <div
+                              className={`fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] z-40 ${
+                                sidebarCollapsed ? 'lg:hidden' : 'xl:hidden'
+                              }`}
+                              onClick={() => setMobileDrawerOpen(false)}
+                            />
+                          )}
+                          {(showRightSidebar || mobileDrawerOpen) && (
+                              <aside
+                                className={`space-y-3.5 min-w-0 ${
+                                  mobileDrawerOpen
+                                    ? `fixed inset-y-0 right-0 z-50 w-[88vw] max-w-[380px] bg-slate-50 shadow-2xl p-3.5 overflow-y-auto ${
+                                        sidebarCollapsed
+                                          ? showRightSidebar
+                                            ? 'lg:static lg:inset-auto lg:z-auto lg:w-auto lg:max-w-none lg:bg-transparent lg:shadow-none lg:p-0 lg:overflow-visible lg:col-span-4'
+                                            : 'lg:hidden'
+                                          : showRightSidebar
+                                            ? 'xl:static xl:inset-auto xl:z-auto xl:w-auto xl:max-w-none xl:bg-transparent xl:shadow-none xl:p-0 xl:overflow-visible xl:col-span-4'
+                                            : 'xl:hidden'
+                                      }`
+                                    : `hidden ${sidebarCollapsed ? 'lg:block lg:col-span-4' : 'xl:block xl:col-span-4'}`
+                                }`}
+                              >
+                                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-slate-200 shadow-sm sticky top-0 z-10 lg:static">
                                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Ticket Details</span>
                                   <button
                                     type="button"
+                                    onClick={() => setMobileDrawerOpen(false)}
+                                    className={`${sidebarCollapsed ? 'lg:hidden' : 'xl:hidden'} inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors`}
+                                    title="Close details drawer"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                    <span>Close</span>
+                                  </button>
+                                  <button
+                                    type="button"
                                     onClick={toggleRightSidebar}
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                                    className={`hidden ${sidebarCollapsed ? 'lg:inline-flex' : 'xl:inline-flex'} items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors`}
                                     title="Hide right side panel"
                                   >
                                     <PanelRightClose className="h-3.5 w-3.5" />

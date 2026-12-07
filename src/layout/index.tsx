@@ -32,7 +32,7 @@ const Layout: React.FC = () => {
         <div className="flex pt-16">
           <Sidebar isOpen={sidebarOpen} isCollapsed={sidebarCollapsed} onClose={() => setSidebarOpen(false)} />
 
-          <main className="flex-1 w-full min-h-[calc(100vh-4rem)] overflow-auto p-4 pt-2" role="main">
+          <main className="flex-1 w-full min-w-0 min-h-[calc(100vh-4rem)] overflow-x-hidden overflow-y-auto p-2.5 sm:p-4 pt-2" role="main">
             <Outlet />
           </main>
         </div>

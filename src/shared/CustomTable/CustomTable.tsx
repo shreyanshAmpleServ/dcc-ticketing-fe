@@ -307,12 +307,7 @@ const CustomTable = <T extends Record<string, any> = any>({
             },
             '& th, & td': {
               padding: 'var(--TableCell-paddingY) var(--TableCell-paddingX)',
-              // Responsive text handling
-              '@media (max-width: 768px)': {
-                '&:not(:first-child):not(:last-child)': {
-                  display: 'none'
-                }
-              }
+              whiteSpace: 'nowrap'
             },
             '& tbody tr': {
               '&:hover': {

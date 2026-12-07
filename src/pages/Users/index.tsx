@@ -244,10 +244,10 @@ const UserManagement = () => {
   return (
     <div className="space-y-3">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">User Management</h1>
-          <p className="text-gray-600">Manage system users and their permissions</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">User Management</h1>
+          <p className="text-xs sm:text-sm text-gray-600">Manage system users and their permissions</p>
         </div>
         <Button
           onClick={() => {
@@ -256,29 +256,30 @@ const UserManagement = () => {
           }}
           startDecorator={<Plus size={16} />}
           size="md"
+          className="w-full sm:w-auto"
         >
           Add User
         </Button>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-        <div className="flex justify-between items-center">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3 sm:p-4">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
           {/* Search + Role Filter */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 w-full">
             <Input
               type="text"
               placeholder="Search Users..."
               value={search}
               onChange={e => setSearch(e.target.value)}
               startDecorator={<Search size={16} />}
-              sx={{ width: '320px' }}
+              sx={{ width: { xs: '100%', sm: '320px' } }}
             />
             <Select
               value={roleFilter}
               onChange={(_, value) => setRoleFilter(value || 'all')}
               placeholder="Filter by role"
-              sx={{ width: '220px' }}
+              sx={{ width: { xs: '100%', sm: '220px' } }}
             >
               <Option value="">All Roles</Option>
               {roles.map((role: any) => (

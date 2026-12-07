@@ -89,8 +89,8 @@ const SLAConfigurations = () => {
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-bold">SLA Configurations</h1>
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+        <h1 className="text-xl sm:text-2xl font-bold">SLA Configurations</h1>
         <Button
           onClick={() => {
             setSelected(null);
@@ -98,6 +98,7 @@ const SLAConfigurations = () => {
             setOpen(true);
           }}
           startDecorator={<Plus size={16} />}
+          className="w-full sm:w-auto"
         >
           Add SLA
         </Button>

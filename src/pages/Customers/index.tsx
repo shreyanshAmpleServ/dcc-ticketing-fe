@@ -308,10 +308,10 @@ const CustomersManagement = () => {
   return (
     <div className="space-y-3">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Customer Management</h1>
-          <p className="text-gray-600">Manage system customers and their details</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Customer Management</h1>
+          <p className="text-xs sm:text-sm text-gray-600">Manage system customers and their details</p>
         </div>
         <Button
           onClick={() => {
@@ -320,22 +320,23 @@ const CustomersManagement = () => {
           }}
           startDecorator={<Plus size={16} />}
           size="md"
+          className="w-full sm:w-auto"
         >
           Add Customer
         </Button>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-        <div className="flex justify-between items-center">
-          <div className="flex items-center gap-3">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3 sm:p-4">
+        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+          <div className="flex items-center gap-3 w-full">
             <Input
               type="text"
               placeholder="Search Customers..."
               value={search}
               onChange={e => setSearch(e.target.value)}
               startDecorator={<Search size={16} />}
-              sx={{ width: '320px' }}
+              sx={{ width: { xs: '100%', sm: '320px' } }}
             />
           </div>
         </div>

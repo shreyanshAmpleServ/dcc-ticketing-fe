@@ -64,9 +64,10 @@ export const TablePaginationComponent = React.memo<TablePaginationComponentProps
         <Box
           sx={{
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 2,
-            justifyContent: 'flex-end',
+            gap: { xs: 1, sm: 2 },
+            justifyContent: { xs: 'space-between', sm: 'flex-end' },
             p: 1
           }}
         >
