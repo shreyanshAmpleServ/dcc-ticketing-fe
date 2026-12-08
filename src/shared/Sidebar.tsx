@@ -16,6 +16,7 @@ import { useAuth } from 'context/AuthContext';
 import QuickStats from 'pages/Quick Stats';
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import ticketingLogo from '../assets/ticketing_logo.png';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, sectionKey: 'dashboard' },
@@ -96,7 +97,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
         />
 
         <aside
-          className={`absolute left-0 top-0 bottom-0 w-64 bg-white shadow-lg transform transition-transform ${
+          className={`absolute left-0 top-0 bottom-0 w-64 bg-white shadow-lg transform transition-transform overflow-y-auto ${
             isOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
           role="dialog"
@@ -105,30 +106,42 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
           <div className="p-4 pt-6">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="gradient-bg text-white px-3 py-2 rounded-lg font-bold text-lg">DC</div>
-                <div className="ml-2">
+                <img
+                  src={ticketingLogo}
+                  alt="DoubleClick Support"
+                  className="h-9 w-9 rounded-lg object-contain shrink-0"
+                />
+                <div className="ml-1">
                   <h3 className="text-sm font-semibold text-gray-900">DoubleClick</h3>
                   <p className="text-xs text-gray-500">Support</p>
                 </div>
               </div>
-              <button onClick={onClose} className="p-1 text-gray-600 hover:bg-gray-100 rounded-md">
+              <button onClick={onClose} className="px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-md">
                 Close
               </button>
             </div>
 
-            <ul className="space-y-2">
-              {visibleNavigation.map(item => (
-                <li key={item.name}>
-                  <Link
-                    to={item.href}
-                    onClick={onClose}
-                    className="flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                  >
-                    <span className="mr-3 h-5 w-5" />
-                    {item.name}
-                  </Link>
-                </li>
-              ))}
+            <ul className="space-y-1.5">
+              {visibleNavigation.map(item => {
+                const isActive = location.pathname === item.href;
+                const Icon = item.icon;
+                return (
+                  <li key={item.name}>
+                    <Link
+                      to={item.href}
+                      onClick={onClose}
+                      className={`flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors no-underline ${
+                        isActive
+                          ? '!bg-primary-50 !text-primary-700 border-r-2 !border-primary-500'
+                          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                      }`}
+                    >
+                      <Icon className="mr-3 h-5 w-5 shrink-0" />
+                      <span>{item.name}</span>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </aside>

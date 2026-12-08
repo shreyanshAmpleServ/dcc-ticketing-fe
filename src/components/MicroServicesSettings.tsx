@@ -33,7 +33,7 @@ const MicroServicesSettings: React.FC = () => {
 
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(7);
+  const [limit, setLimit] = useState(10);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MicroService | null>(null);

@@ -15,7 +15,7 @@ const EmailConfigurationsManagement = () => {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<EmailConfiguration | null>(null);
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(7);
+  const [limit, setLimit] = useState(10);
 
   const client = useQueryClient();
 

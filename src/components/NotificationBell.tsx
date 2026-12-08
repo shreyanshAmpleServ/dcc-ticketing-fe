@@ -84,16 +84,21 @@ const NotificationBell: React.FC = () => {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-[min(24rem,calc(100vw-1.5rem))] bg-white rounded-xl shadow-xl border border-slate-200 z-[60] max-h-[500px] flex flex-col overflow-hidden">
-          <div className="flex items-center justify-between p-4 border-b border-gray-200">
-            <h3 className="font-semibold text-gray-900">
-              Notifications
-              {unreadCount > 0 && <span className="ml-2 text-sm text-gray-500">({unreadCount} unread)</span>}
-            </h3>
-            <button onClick={() => setIsOpen(false)} className="text-gray-400 hover:text-gray-600">
-              <X size={18} />
-            </button>
-          </div>
+        <>
+          <div
+            className="fixed inset-0 bg-slate-900/20 z-[55] sm:hidden"
+            onClick={() => setIsOpen(false)}
+          />
+          <div className="fixed left-3 right-3 top-[68px] sm:left-auto sm:right-0 sm:top-auto sm:absolute sm:mt-2 sm:w-96 bg-white rounded-2xl sm:rounded-xl shadow-2xl border border-slate-200 z-[60] max-h-[calc(100vh-5.5rem)] sm:max-h-[500px] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 sm:p-4 border-b border-gray-200">
+              <h3 className="font-semibold text-gray-900 text-sm sm:text-base">
+                Notifications
+                {unreadCount > 0 && <span className="ml-2 text-xs sm:text-sm text-gray-500">({unreadCount} unread)</span>}
+              </h3>
+              <button onClick={() => setIsOpen(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100">
+                <X size={18} />
+              </button>
+            </div>
 
           <div className="overflow-y-auto flex-1">
             {notifications.length === 0 ? (
@@ -145,7 +150,8 @@ const NotificationBell: React.FC = () => {
               </button>
             </div>
           )}
-        </div>
+          </div>
+        </>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 // TicketManagement.tsx
 import { Button, IconButton, Input, Option, Select, Stack } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Calendar, Edit, Filter, Plus, Ticket as TicketIcon, Trash2, User, UserCheck, X } from 'lucide-react';
+import { AlertCircle, Calendar, Edit, Filter, Plus, Search, SlidersHorizontal, Ticket as TicketIcon, Trash2, User, UserCheck, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { deleteTicketFn, ticketsFn } from '../../services/Ticket';
@@ -45,6 +45,7 @@ const TicketManagement = () => {
   const [hoveredTicket, setHoveredTicket] = useState<Ticket | null>(null);
   const [searchCustomer, setSearchCustomer] = useState('');
   const [customerFilter, setCustomerFilter] = useState<any>(null);
+  const [supportLevelFilter, setSupportLevelFilter] = useState<string>('');
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
   // const [isDateFilter, setIsDateFilter] = useState(false);
@@ -56,6 +57,7 @@ const TicketManagement = () => {
   const [openPopover, setOpenPopover] = useState(false);
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
   const [showOwn, setShowOwn] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams({
     page: '1',
@@ -93,6 +95,14 @@ const TicketManagement = () => {
     } else {
       setDateRange([null, null]);
     }
+    if (state.customer_id) {
+      setCustomerFilter({ value: state.customer_id, label: state.customer_label || 'Customer' });
+    }
+    if (state.support_level_id) {
+      setSupportLevelFilter(state.support_level_id);
+    } else {
+      setSupportLevelFilter('');
+    }
   }, [state]);
   const AgentData = JSON.parse(localStorage.getItem('user') as any);
 
@@ -109,7 +119,8 @@ const TicketManagement = () => {
       agentFilter,
       customerFilter,
       dateRange,
-      isReOpened
+      isReOpened,
+      supportLevelFilter
     ],
     queryFn: () =>
       ticketsFn({
@@ -127,6 +138,7 @@ const TicketManagement = () => {
               : undefined,
         status: statusFilter !== 'all' && statusFilter !== 'ReOpened' ? statusFilter : '',
         customer_id: customerFilter ? Number(customerFilter?.value) : undefined,
+        support_level_id: supportLevelFilter || undefined,
         priority: '',
         start_date: dateRange[0] ? dateRange[0].startOf('day').toISOString() : undefined,
         end_date: dateRange[1] ? dateRange[1].endOf('day').toISOString() : undefined
@@ -643,56 +655,160 @@ const TicketManagement = () => {
     if (startDate) return `From ${moment(startDate).format('DD/MM/yyyy')}`;
     return null;
   };
+  const activeMobileFilterCount =
+    (statusFilter !== 'all' ? 1 : 0) +
+    (agentFilter ? 1 : 0) +
+    (customerFilter ? 1 : 0) +
+    (showOwn ? 1 : 0) +
+    (dateRange[0] || dateRange[1] ? 1 : 0) +
+    (isReOpened ? 1 : 0);
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-2xl font-bold text-gray-900">Ticket Management</h1>
-          <span
-            title={isLiveConnected ? 'Real-time updates active' : 'Auto-sync polling active'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${isLiveConnected
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-slate-100 text-slate-600 border-slate-200'
-              }`}
-          >
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Ticket Management</h1>
             <span
-              className={`h-2 w-2 rounded-full ${isLiveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
+              title={isLiveConnected ? 'Real-time updates active' : 'Auto-sync polling active'}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                isLiveConnected
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  : 'bg-slate-100 text-slate-600 border-slate-200'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isLiveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'
                 }`}
-            />
-            {isLiveConnected ? 'Live' : 'Auto-Sync'}
-          </span>
+              />
+              {isLiveConnected ? 'Live' : 'Auto-Sync'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowPrintModal(true)}
+            className="sm:hidden p-1.5 rounded-lg border border-slate-200 bg-white text-blue-700 hover:bg-blue-50 shrink-0"
+            title="Print tickets"
+          >
+            <PrintRounded fontSize="small" />
+          </button>
         </div>
-        <div className="flex flex-wrap gap-2 items-center w-full sm:w-auto justify-end">
+
+        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <Button
             variant="outlined"
             color="warning"
-            startDecorator={<AlertCircle size={16} />}
+            startDecorator={<AlertCircle size={15} />}
             onClick={() => navigate('/tickets/unsolved')}
-            className="flex-1 sm:flex-none whitespace-nowrap"
+            className="flex-1 sm:flex-none whitespace-nowrap !text-xs sm:!text-sm"
           >
             Unsolved Tickets
           </Button>
           <Button
-            startDecorator={<Plus size={16} />}
+            startDecorator={<Plus size={15} />}
             onClick={() => {
               setSelected(null);
               setOpen(true);
             }}
-            className="flex-1 sm:flex-none whitespace-nowrap"
+            className="flex-1 sm:flex-none whitespace-nowrap !text-xs sm:!text-sm"
           >
             Add Ticket
           </Button>
           <PrintRounded
-            className="cursor-pointer !text-primary-700 hover:scale-105 transition shrink-0"
+            className="hidden sm:inline-flex cursor-pointer !text-primary-700 hover:scale-105 transition shrink-0"
             onClick={() => setShowPrintModal(true)}
           />
         </div>
       </div>
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-3">
-        <div className="flex flex-col sm:flex-row sm:items-start gap-2.5">
+
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-2.5 sm:p-3 space-y-2.5 sm:space-y-0">
+        {/* Phone Compact Search + Filter Toggle + Quick Status Pills */}
+        <div className="sm:hidden space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0">
+              <Input
+                placeholder="Search tickets..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                startDecorator={<Search size={15} className="text-slate-400" />}
+                size="sm"
+                sx={{ width: '100%' }}
+                fullWidth
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMobileFilters(prev => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold shrink-0 transition-colors ${
+                showMobileFilters || activeMobileFilterCount > 0
+                  ? 'bg-blue-50 text-blue-700 border-blue-200'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              <SlidersHorizontal size={14} />
+              <span>Filters</span>
+              {activeMobileFilterCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold">
+                  {activeMobileFilterCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {/* Quick 1-Tap Mobile Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+            {[
+              { label: 'All', value: 'all' },
+              { label: 'Open', value: 'Open' },
+              { label: 'In Progress', value: 'In Progress' },
+              { label: 'SLA Breached', value: 'SLA Breached' }
+            ].map(tab => {
+              const active = statusFilter === tab.value && !showOwn;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(tab.value);
+                    setIsReOpened('');
+                  }}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors shrink-0 ${
+                    active
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setShowOwn(prev => !prev);
+                setAgentFilter('');
+              }}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors shrink-0 ${
+                showOwn
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Assigned to Me
+            </button>
+          </div>
+        </div>
+
+        {/* Full Filter Grid (Always visible on sm+, collapsible on phone) */}
+        <div
+          className={`${
+            showMobileFilters ? 'flex' : 'hidden sm:flex'
+          } flex-col sm:flex-row sm:items-start gap-2.5 pt-2 sm:pt-0 border-t border-slate-100 sm:border-t-0`}
+        >
           <div className="flex-1 grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
-            {/* Search Input */}
-            <div className="col-span-2 sm:col-span-1 w-full">
+            {/* Search Input (Desktop/Tablet) */}
+            <div className="hidden sm:block col-span-1 w-full">
               <Input
                 placeholder="Search Tickets..."
                 value={search}
@@ -702,7 +818,7 @@ const TicketManagement = () => {
               />
             </div>
             {/* Agent Filter */}
-            <div className="col-span-2 sm:col-span-1 w-full">
+            <div className="col-span-2 sm:col-span-1 w-full order-1 sm:order-none">
               <AgentFilter
                 agentFilter={showOwn}
                 onChange={(id: any) => {
@@ -712,12 +828,12 @@ const TicketManagement = () => {
               />
             </div>
             {/* Status Filter */}
-            <div className="col-span-1 w-full">
+            <div className="col-span-1 w-full order-3 sm:order-none">
               <Select
                 value={statusFilter}
                 placeholder="Select Status"
                 onChange={(_, value) => setStatusFilter(value || 'all')}
-                sx={{ width: '100%' }}
+                sx={{ width: '100%', minHeight: '38px' }}
               >
                 <Option value="all">All Status</Option>
                 {(isAdmin ? adminStatuses : statuses).map(s => (
@@ -728,7 +844,7 @@ const TicketManagement = () => {
               </Select>
             </div>
             {/* Customer Filter */}
-            <div className="col-span-2 sm:col-span-1 w-full">
+            <div className="col-span-2 sm:col-span-1 w-full order-2 sm:order-none">
               <Autocomplete
                 options={customers}
                 className="w-full !py-0 -pt-1"
@@ -749,17 +865,17 @@ const TicketManagement = () => {
               />
             </div>
             {/* Assign To Me Button */}
-            <div className="col-span-1 w-full flex items-center">
+            <div className="col-span-1 w-full flex items-center order-4 sm:order-none">
               <button
                 onClick={() => {
                   setShowOwn(!showOwn);
                   setAgentFilter('');
                 }}
-                className={`w-full py-1.5 px-3 rounded border transition-all duration-200 text-sm whitespace-nowrap ${
+                className={`w-full h-[38px] px-3 rounded-md border transition-all duration-200 text-sm whitespace-nowrap ${
                   showOwn
                     ? 'border-blue-400 bg-blue-500 bg-opacity-30 text-blue-700'
                     : 'border-gray-300 bg-white hover:bg-gray-50'
-                } shadow hover:shadow-md cursor-pointer text-center font-medium`}
+                } shadow-xs hover:shadow-md cursor-pointer text-center font-medium`}
               >
                 Assign To Me
               </button>
@@ -767,7 +883,7 @@ const TicketManagement = () => {
           </div>
           <Button
             onClick={e => setDateMenuAnchor(e.currentTarget)}
-            className="w-full sm:w-auto h-fit shrink-0"
+            className="w-full sm:w-auto h-[38px] shrink-0"
           >
             <Filter size={16} />
             <span className="sm:hidden ml-1.5 text-xs font-medium">Date Filter</span>

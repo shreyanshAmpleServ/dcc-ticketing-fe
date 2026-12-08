@@ -5,6 +5,7 @@ import NotificationBell from 'components/NotificationBell';
 import React from 'react';
 import TicketSearchDropdown from './HeaderSearch';
 import { Menu, ArrowLeftToLine, ArrowRightToLine } from 'lucide-react';
+import ticketingLogo from '../assets/ticketing_logo.png';
 interface HeaderProps {
   onToggleSidebar?: () => void;
   onToggleCollapse?: () => void; // desktop collapse
@@ -26,7 +27,11 @@ const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onToggleCollapse, isCo
           </button>
 
           <div className="flex items-center">
-            <div className="gradient-bg text-white px-3 py-2 rounded-lg font-bold text-lg">DC</div>
+            <img
+              src={ticketingLogo}
+              alt="DoubleClick IT Support"
+              className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg object-contain shrink-0"
+            />
             <div className="ml-2 hidden sm:block">
               <h1 className="text-base md:text-lg font-semibold text-gray-900">DoubleClick IT Support</h1>
               <p className="text-xs md:text-sm text-gray-500">Ticketing System</p>

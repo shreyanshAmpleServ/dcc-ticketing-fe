@@ -16,7 +16,7 @@ const CustomTable = <T extends Record<string, any> = any>({
     current: 1,
     pageSize: 10,
     showSizeChanger: true,
-    pageSizeOptions: [7, 14, 21, 28, 35, 42, 49, 56, 63, 70]
+    pageSizeOptions: [10, 20, 30, 50, 100]
   },
   rowSelection,
   toolbar,
@@ -238,6 +238,26 @@ const CustomTable = <T extends Record<string, any> = any>({
     });
   }, [loading, skeletonRows, dataSource, getRowKeyFn, selected, rowSelection, onRow, handleRowClick, filteredColumns]);
 
+  const primaryColumn = React.useMemo(
+    () => filteredColumns.find(col => col.key !== 'actions') || filteredColumns[0],
+    [filteredColumns]
+  );
+  const actionsColumn = React.useMemo(
+    () => filteredColumns.find(col => col.key === 'actions'),
+    [filteredColumns]
+  );
+  const detailColumns = React.useMemo(
+    () => filteredColumns.filter(col => col.key !== primaryColumn?.key && col.key !== 'actions'),
+    [filteredColumns, primaryColumn]
+  );
+  const mobileEssentialColumns = React.useMemo(() => {
+    const statusCol = detailColumns.find(col =>
+      ['status', 'is_active'].includes(String(col.key || col.dataIndex || '').toLowerCase())
+    );
+    const others = detailColumns.filter(col => col !== statusCol).slice(0, statusCol ? 3 : 4);
+    return statusCol ? [...others, statusCol] : others;
+  }, [detailColumns]);
+
   return (
     <Sheet
       variant={bordered ? 'outlined' : 'plain'}
@@ -246,6 +266,8 @@ const CustomTable = <T extends Record<string, any> = any>({
         borderRadius: 'sm',
         display: 'flex',
         flexDirection: 'column',
+        bgcolor: { xs: 'transparent', md: 'background.surface' },
+        borderWidth: { xs: 0, md: bordered ? '1px' : 0 },
         ...style
       }}
       className={className}
@@ -265,16 +287,116 @@ const CustomTable = <T extends Record<string, any> = any>({
         />
       )}
 
+      {/* Mobile Card List (Phone / WebView) */}
+      <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+        {loading ? (
+          <div className="space-y-2.5">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={`mobile-skel-${idx}`}
+                className="bg-white rounded-xl border border-slate-200/80 p-3.5 shadow-xs animate-pulse space-y-2.5"
+              >
+                <div className="flex justify-between items-center gap-2">
+                  <div className="h-4 w-36 bg-slate-200 rounded" />
+                  <div className="h-6 w-16 bg-slate-100 rounded" />
+                </div>
+                <div className="h-3 w-full bg-slate-100 rounded" />
+                <div className="h-3 w-2/3 bg-slate-100 rounded" />
+              </div>
+            ))}
+          </div>
+        ) : dataSource.length === 0 ? (
+          <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center text-sm text-slate-400">
+            No data found
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {dataSource.map((row, index) => {
+              const recordKey = getRowKeyFn(row, index);
+              const isItemSelected = selected.includes(recordKey);
+              const checkboxProps = rowSelection?.getCheckboxProps?.(row) || {};
+              const rowProps = onRow?.(row, index) || {};
+              const primaryVal = primaryColumn ? (row as any)[primaryColumn.dataIndex] : '';
+              const primaryContent = primaryColumn
+                ? primaryColumn.render
+                  ? primaryColumn.render(primaryVal, row, index)
+                  : primaryVal ?? '—'
+                : '—';
+              const actionsContent =
+                actionsColumn && actionsColumn.render
+                  ? actionsColumn.render((row as any)[actionsColumn.dataIndex], row, index)
+                  : null;
+
+              return (
+                <div
+                  key={recordKey}
+                  onClick={handleRowClick(row, index)}
+                  className={`rounded-2xl border p-3.5 shadow-xs transition-all active:scale-[0.99] ${
+                    isItemSelected
+                      ? 'bg-emerald-50/60 border-emerald-300'
+                      : 'bg-white border-slate-200/90 hover:border-slate-300'
+                  } ${rowProps.className || ''}`}
+                >
+                  {/* Card Header: Checkbox + Primary Field + Actions */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      {rowSelection && (
+                        <div className="pt-0.5 shrink-0" onClick={e => e.stopPropagation()}>
+                          <Checkbox
+                            size="sm"
+                            checked={isItemSelected}
+                            disabled={checkboxProps.disabled}
+                            onChange={() => handleClick(row, index)}
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1 text-sm font-semibold text-slate-900 break-words">
+                        {primaryContent}
+                      </div>
+                    </div>
+
+                    {actionsContent && (
+                      <div
+                        className="shrink-0 flex items-center gap-0.5 -mr-1 -mt-1"
+                        onClick={e => e.stopPropagation()}
+                      >
+                        {actionsContent}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Essential Details (Clean Ticket-Card Style) */}
+                  {mobileEssentialColumns.length > 0 && (
+                    <div className="mt-2.5 pt-2 border-t border-slate-100 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                      {mobileEssentialColumns.map(col => {
+                        const val = (row as any)[col.dataIndex];
+                        const content = col.render ? col.render(val, row, index) : val ?? '—';
+                        return (
+                          <div key={col.key} className="min-w-0 flex items-center gap-1.5 truncate">
+                            <span className="text-slate-400 shrink-0 capitalize">
+                              {String(col.title || '').toLowerCase()}:
+                            </span>
+                            <div className="text-slate-700 font-medium truncate">{content}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Box>
+
+      {/* Desktop Table */}
       <Box
         sx={{
+          display: { xs: 'none', md: 'block' },
           flex: 1,
           overflow: 'auto',
           maxHeight: '70vh',
-          width: '100%',
-          // Responsive table container
-          '@media (max-width: 768px)': {
-            maxHeight: '60vh'
-          }
+          width: '100%'
         }}
       >
         <Table

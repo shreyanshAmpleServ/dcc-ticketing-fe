@@ -229,42 +229,39 @@ export default function CustomerInfoManage({ ticket }: Props) {
                 </span>
               </div>
 
-              {/* Support Type Wise Ticket Count */}
+              {/* Support Level Wise Ticket Count */}
               <div className="pt-2 border-t border-slate-100">
                 <span className="block text-[11px] font-medium text-slate-500 mb-1.5">
-                  Tickets by Support Type
+                  Tickets by Support Level
                 </span>
                 <div className="grid grid-cols-3 gap-1.5 text-[11px]">
-                  <div className="flex items-center justify-between px-2 py-1 rounded-md bg-blue-50/80 border border-blue-100 text-blue-700">
-                    <span className="font-medium">L1</span>
-                    <span className="font-bold">{l1Count}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-2 py-1 rounded-md bg-indigo-50/80 border border-indigo-100 text-indigo-700">
-                    <span className="font-medium">L2</span>
-                    <span className="font-bold">{l2Count}</span>
-                  </div>
-                  <div className="flex items-center justify-between px-2 py-1 rounded-md bg-amber-50/80 border border-amber-100 text-amber-700">
-                    <span className="font-medium">Request</span>
-                    <span className="font-bold">{requestCount}</span>
-                  </div>
-                  {l3Count > 0 && (
-                    <div className="flex items-center justify-between px-2 py-1 rounded-md bg-purple-50/80 border border-purple-100 text-purple-700">
-                      <span className="font-medium">L3</span>
-                      <span className="font-bold">{l3Count}</span>
-                    </div>
-                  )}
-                  {prCount > 0 && (
-                    <div className="flex items-center justify-between px-2 py-1 rounded-md bg-teal-50/80 border border-teal-100 text-teal-700">
-                      <span className="font-medium">Roadmap</span>
-                      <span className="font-bold">{prCount}</span>
-                    </div>
-                  )}
-                  {otherSupportCount > 0 && (
-                    <div className="flex items-center justify-between px-2 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-600">
-                      <span className="font-medium">Other</span>
-                      <span className="font-bold">{otherSupportCount}</span>
-                    </div>
-                  )}
+                  {[
+                    { key: 'L1', label: 'L1', count: l1Count, cls: 'bg-blue-50/80 border-blue-100 text-blue-700 hover:bg-blue-100/80' },
+                    { key: 'L2', label: 'L2', count: l2Count, cls: 'bg-indigo-50/80 border-indigo-100 text-indigo-700 hover:bg-indigo-100/80' },
+                    { key: 'CR', label: 'Change Request', count: requestCount, cls: 'bg-amber-50/80 border-amber-100 text-amber-700 hover:bg-amber-100/80' },
+                    ...(l3Count > 0 ? [{ key: 'L3', label: 'L3', count: l3Count, cls: 'bg-purple-50/80 border-purple-100 text-purple-700 hover:bg-purple-100/80' }] : []),
+                    ...(prCount > 0 ? [{ key: 'PR', label: 'Roadmap', count: prCount, cls: 'bg-teal-50/80 border-teal-100 text-teal-700 hover:bg-teal-100/80' }] : []),
+                    ...(otherSupportCount > 0 ? [{ key: 'OTHER', label: 'Other', count: otherSupportCount, cls: 'bg-slate-100 border-slate-200 text-slate-600 hover:bg-slate-200/80' }] : [])
+                  ].map(item => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() =>
+                        navigate('/tickets', {
+                          state: {
+                            customer_id: customer?.id,
+                            customer_label: `${customer?.first_name || ''} ${customer?.last_name || ''}`.trim() || customer?.email || 'Customer',
+                            support_level_id: item.key
+                          }
+                        })
+                      }
+                      className={`flex items-center justify-between gap-1 px-2 py-1 rounded-md border transition-colors cursor-pointer ${item.cls}`}
+                      title={`View ${item.label} tickets for this customer`}
+                    >
+                      <span className="font-medium truncate">{item.label}</span>
+                      <span className="font-bold shrink-0">{item.count}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>

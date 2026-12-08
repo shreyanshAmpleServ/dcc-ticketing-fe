@@ -55,9 +55,11 @@ export const TablePaginationComponent = React.memo<TablePaginationComponentProps
     return (
       <Box
         sx={{
+          mt: { xs: 1.5, md: 0 },
+          border: { xs: '1px solid', md: 'none' },
           borderTop: '1px solid',
           borderColor: 'divider',
-          borderRadius: 'sm',
+          borderRadius: { xs: '12px', md: 'sm' },
           backgroundColor: 'background.surface'
         }}
       >

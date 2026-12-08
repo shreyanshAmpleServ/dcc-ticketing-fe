@@ -120,18 +120,20 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
   return (
     <div className="space-y-3">
       {/* Filters */}
-      <div className="bg-white rounded-lg flex flex-col sm:flex-row gap-2.5 sm:gap-3">
+      <div className="bg-white rounded-lg grid grid-cols-2 sm:flex gap-2 sm:gap-3">
         <Input
           placeholder="Search Tickets..."
           value={search}
-          className="!text-sm"
+          size="sm"
+          className="!text-xs sm:!text-sm"
           onChange={e => setSearch(e.target.value)}
           sx={{ width: { xs: '100%', sm: '200px' } }}
         />
 
         <Select
           value={statusFilter}
-          className="!text-sm"
+          size="sm"
+          className="!text-xs sm:!text-sm"
           onChange={(_, v) => setStatusFilter(v || 'all')}
           sx={{ width: { xs: '100%', sm: '200px' } }}
         >

@@ -22,6 +22,7 @@ export const ticketsCustomerFn = async (params: {
   priority?: string; // <-- optional banaya
   assigned_agent_id?: number; // <-- optional banaya
   customer_id?: number; // <-- optional banaya
+  support_level_id?: string;
   start_date?: any;
   end_date?: any;
 }) => {
@@ -41,6 +42,7 @@ export const ticketsFn = async (params: {
   priority?: string; // <-- optional banaya
   assigned_agent_id?: number; // <-- optional banaya
   customer_id?: number; // <-- optional banaya
+  support_level_id?: string;
   start_date?: any;
   end_date?: any;
 }) => {

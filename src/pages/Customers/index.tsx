@@ -1,4 +1,4 @@
-import { Avatar, Button, Chip, IconButton, Input, Stack, Typography } from '@mui/joy';
+import { Avatar, Button, Chip, IconButton, Input, Option, Select, Stack, Typography } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import PopConfirm from 'components/PopConfirm';
 import { BarChart3, Edit, Plus, Search, Trash2, Users } from 'lucide-react';
@@ -342,15 +342,16 @@ const CustomersManagement = () => {
         </div>
       </div>
 
-      {/* Customers Table */}
-      <CustomTable
-        columns={columns}
-        dataSource={customers}
-        rowKey="id"
-        loading={isLoading}
-        rowSelection={
-          isAdmin
-            ? {
+      {/* Customers Table (Desktop) */}
+      <div className="hidden md:block">
+        <CustomTable
+          columns={columns}
+          dataSource={customers}
+          rowKey="id"
+          loading={isLoading}
+          rowSelection={
+            isAdmin
+              ? {
                 type: 'checkbox',
                 selectedRowKeys: selectedCustomersKeys,
                 onChange: setSelectedCustomersKeys
@@ -358,44 +359,186 @@ const CustomersManagement = () => {
                 //   disabled: record.is_active === true && Number(record.id) === 1
                 // })
               }
-            : undefined
-        }
-        toolbar={{
-          title: `Customers (${pagination?.total_count || 0})`,
-          showFilter: true,
-          onDelete: selectedCustomersKeys.length > 0 ? () => handleDeleteSelected(selectedCustomersKeys) : undefined
-
-          // onDelete:
-          //   selectedCustomersKeys.length > 0
-          //     ? () => (
-          //         <PopConfirm
-          //           title="Delete Selected Customers"
-          //           description={`Are you sure you want to delete ${selectedCustomersKeys.length} selected customers?`}
-          //           okText="Delete"
-          //           cancelText="Cancel"
-          //           placement="top"
-          //           onConfirm={() => handleDeleteSelected(selectedCustomersKeys)}
-          //         >
-          //           <Button color="danger" size="sm" loading={deleting}>
-          //             Delete Selected
-          //           </Button>
-          //         </PopConfirm>
-          //       )
-          //     : undefined
-        }}
-        pagination={{
-          current: pagination?.current_page || 1,
-          pageSize: pageSize,
-          total: pagination?.total_count || 0,
-          showSizeChanger: true,
-          pageSizeOptions: [5, 10, 15, 20, 25, 30],
-          onChange: (page, size) => {
-            setCurrentPage(page);
-            setPageSize(size);
+              : undefined
           }
-        }}
-        size="md"
-      />
+          toolbar={{
+            title: `Customers (${pagination?.total_count || 0})`,
+            showFilter: true,
+            onDelete: selectedCustomersKeys.length > 0 ? () => handleDeleteSelected(selectedCustomersKeys) : undefined
+
+            // onDelete:
+            //   selectedCustomersKeys.length > 0
+            //     ? () => (
+            //         <PopConfirm
+            //           title="Delete Selected Customers"
+            //           description={`Are you sure you want to delete ${selectedCustomersKeys.length} selected customers?`}
+            //           okText="Delete"
+            //           cancelText="Cancel"
+            //           placement="top"
+            //           onConfirm={() => handleDeleteSelected(selectedCustomersKeys)}
+            //         >
+            //           <Button color="danger" size="sm" loading={deleting}>
+            //             Delete Selected
+            //           </Button>
+            //         </PopConfirm>
+            //       )
+            //     : undefined
+          }}
+          pagination={{
+            current: pagination?.current_page || 1,
+            pageSize: pageSize,
+            total: pagination?.total_count || 0,
+            showSizeChanger: true,
+            pageSizeOptions: [5, 10, 15, 20, 25, 30],
+            onChange: (page, size) => {
+              setCurrentPage(page);
+              setPageSize(size);
+            }
+          }}
+          size="md"
+        />
+      </div>
+
+      {/* Mobile Customers Cards */}
+      <div className="block md:hidden space-y-2.5">
+        {isLoading ? (
+          <div className="space-y-2.5">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="bg-white rounded-xl border border-slate-200 p-3.5 animate-pulse space-y-2">
+                <div className="h-4 w-36 bg-slate-200 rounded" />
+                <div className="h-3 w-48 bg-slate-100 rounded" />
+              </div>
+            ))}
+          </div>
+        ) : customers.length === 0 ? (
+          <div className="bg-white rounded-xl border border-slate-200 py-10 px-4 text-center text-sm text-slate-400">
+            No customers found
+          </div>
+        ) : (
+          <>
+            {customers.map((c: any) => {
+              const fullName = `${c.first_name || ''} ${c.last_name || ''}`.trim() || '—';
+              const initial = (fullName[0] || 'C').toUpperCase();
+              const isActive = c.is_active === true || String(c.is_active) === 'true';
+              const yearCount = c.year_ticket_count ?? 0;
+              const totalCount = c.total_ticket_count ?? 0;
+              const limit = c.total_ticket_limit;
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => navigate(`/customers/${c.id}`)}
+                  className="bg-white rounded-xl border border-slate-200/90 p-3.5 shadow-xs active:scale-[0.99] transition-all cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-9 w-9 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 font-bold text-xs flex items-center justify-center shrink-0">
+                        {initial}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-blue-700 truncate capitalize">{fullName}</p>
+                        <p className="text-xs text-slate-500 truncate">{c.email || '—'}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0 -mr-1 -mt-1" onClick={e => e.stopPropagation()}>
+                      <IconButton size="sm" variant="plain" color="primary" onClick={() => navigate(`/customers/${c.id}`)} aria-label="View customer">
+                        <BarChart3 size={15} />
+                      </IconButton>
+                      <IconButton
+                        size="sm"
+                        variant="plain"
+                        color="primary"
+                        onClick={() => {
+                          setSelected(c);
+                          setOpen(true);
+                        }}
+                        aria-label="Edit customer"
+                      >
+                        <Edit size={15} />
+                      </IconButton>
+                      <PopConfirm
+                        title="Delete Customer"
+                        description={`Delete "${fullName}"?`}
+                        okText="Delete"
+                        cancelText="Cancel"
+                        placement="top"
+                        onConfirm={() => handleDeleteCustomer(c)}
+                      >
+                        <IconButton size="sm" variant="plain" color="danger" aria-label="Delete customer">
+                          <Trash2 size={15} />
+                        </IconButton>
+                      </PopConfirm>
+                    </div>
+                  </div>
+
+                  <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0 truncate text-slate-600">
+                      <span className="font-medium text-slate-800">{c.companies?.company_name || '—'}</span>
+                      {c.customer_support_type?.category_name && (
+                        <span className="text-slate-400"> · {c.customer_support_type.category_name}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold text-[11px]">
+                        {yearCount} yr · {totalCount}/{limit ?? '∞'}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'
+                          }`}
+                      >
+                        {isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Mobile Pagination */}
+            <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Select
+                  size="sm"
+                  value={pageSize}
+                  onChange={(_, val) => {
+                    if (val) {
+                      setPageSize(Number(val));
+                      setCurrentPage(1);
+                    }
+                  }}
+                  sx={{ minWidth: 68 }}
+                >
+                  {[10, 20, 30, 50, 100].map(size => (
+                    <Option key={size} value={size}>
+                      {size}
+                    </Option>
+                  ))}
+                </Select>
+                <span className="text-xs text-slate-600">
+                  Page <strong>{pagination?.current_page || 1}</strong> /{' '}
+                  <strong>{Math.max(1, Math.ceil((pagination?.total_count || 0) / pageSize))}</strong>
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outlined"
+                  disabled={(pagination?.current_page || 1) <= 1}
+                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                >
+                  Prev
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={(pagination?.current_page || 1) >= Math.max(1, Math.ceil((pagination?.total_count || 0) / pageSize))}
+                  onClick={() => setCurrentPage(p => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
 
       {/* Empty State */}
       {!isLoading && customers.length === 0 && (
