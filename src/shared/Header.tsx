@@ -5,7 +5,7 @@ import NotificationBell from 'components/NotificationBell';
 import React from 'react';
 import TicketSearchDropdown from './HeaderSearch';
 import { Menu, ArrowLeftToLine, ArrowRightToLine } from 'lucide-react';
-import ticketingLogo from '../assets/ticketing_logo.png';
+import ticketingLogo from '../assets/ticketing_logo.jpg';
 interface HeaderProps {
   onToggleSidebar?: () => void;
   onToggleCollapse?: () => void; // desktop collapse

@@ -731,13 +731,20 @@ export function AivaChatPanel({
 
 export default function AivaAssistant() {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
 
   return (
     <>
       {/* Header Trigger Button */}
       <button
         type="button"
-        onClick={() => setOpen(prev => !prev)}
+        onClick={() => {
+          if (typeof window !== 'undefined' && window.innerWidth < 768) {
+            navigate('/ai-assistant');
+            return;
+          }
+          setOpen(prev => !prev);
+        }}
         className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full border border-primary-200 bg-primary-50/80 hover:bg-primary-100 text-primary-800 transition-all shadow-sm"
         title="Ask Aiva AI Assistant"
       >

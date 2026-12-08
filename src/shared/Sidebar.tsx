@@ -16,7 +16,7 @@ import { useAuth } from 'context/AuthContext';
 import QuickStats from 'pages/Quick Stats';
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import ticketingLogo from '../assets/ticketing_logo.png';
+import ticketingLogo from '../assets/ticketing_logo.jpg';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, sectionKey: 'dashboard' },
@@ -62,11 +62,10 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
                     to={item.href}
                     className={`flex items-center px-3 py-2 rounded-md text-sm font-medium
                 transition-colors no-underline
-                ${
-                  isActive
-                    ? '!bg-primary-50 !text-primary-700 border-r-2 !border-primary-500'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }
+                ${isActive
+                        ? '!bg-primary-50 !text-primary-700 border-r-2 !border-primary-500'
+                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                      }
                 ${isCollapsed && isActive ? ' !bg-primary-600 !text-white' : ''}
                 ${isCollapsed ? ' !p-2' : 'px-3 py-2'}
               `}
@@ -97,9 +96,8 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
         />
 
         <aside
-          className={`absolute left-0 top-0 bottom-0 w-64 bg-white shadow-lg transform transition-transform overflow-y-auto ${
-            isOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+          className={`absolute left-0 top-0 bottom-0 w-64 bg-white shadow-lg transform transition-transform overflow-y-auto ${isOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
           role="dialog"
           aria-modal="true"
         >
@@ -130,11 +128,10 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
                     <Link
                       to={item.href}
                       onClick={onClose}
-                      className={`flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors no-underline ${
-                        isActive
+                      className={`flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors no-underline ${isActive
                           ? '!bg-primary-50 !text-primary-700 border-r-2 !border-primary-500'
                           : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                      }`}
+                        }`}
                     >
                       <Icon className="mr-3 h-5 w-5 shrink-0" />
                       <span>{item.name}</span>
@@ -143,6 +140,10 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
                 );
               })}
             </ul>
+          </div>
+
+          <div className="border-t border-gray-100 mt-2">
+            <QuickStats />
           </div>
         </aside>
       </div>

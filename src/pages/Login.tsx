@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from 'context/AuthContext';
 import CustomInput from 'shared/CustomInput';
-import ticketingLogo from '../assets/ticketing_logo.png';
+import ticketingLogo from '../assets/ticketing_logo.jpg';
 
 const REMEMBERED_EMAIL_KEY = 'remembered_login_email';
 

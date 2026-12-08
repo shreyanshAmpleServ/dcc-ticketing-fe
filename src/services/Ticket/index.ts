@@ -151,6 +151,21 @@ export const createCommentFn = async (body: any) => {
 export const updateTicketFn = async (body: Partial<Ticket>) => {
   try {
     const { id, ...datas } = body;
+    const hasFile = (datas as any).attachment_urls instanceof File;
+    if (hasFile) {
+      const formData = new FormData();
+      Object.entries(datas).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) {
+          formData.append(key, value as any);
+        }
+      });
+      const response = await withToast(() =>
+        axiosInstance.put(`/ticket/${id}`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' }
+        })
+      );
+      return response.data;
+    }
     const response = await withToast(() => axiosInstance.put(`/ticket/${id}`, { ...datas }));
     return response.data;
   } catch (error) {

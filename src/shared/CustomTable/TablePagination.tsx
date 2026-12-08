@@ -63,13 +63,64 @@ export const TablePaginationComponent = React.memo<TablePaginationComponentProps
           backgroundColor: 'background.surface'
         }}
       >
+        {/* Mobile Pagination (like Customers/Users) */}
         <Box
           sx={{
-            display: 'flex',
+            display: { xs: 'flex', sm: 'none' },
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: { xs: 1, sm: 2 },
-            justifyContent: { xs: 'space-between', sm: 'flex-end' },
+            justifyContent: 'space-between',
+            gap: 1,
+            px: 1.5,
+            py: 1.25
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            {pagination.showSizeChanger && (
+              <Select size="sm" value={pageSize} onChange={handlePageSizeChange} sx={{ minWidth: 64 }}>
+                {pageSizeOptions.map(size => (
+                  <Option key={size} value={size}>
+                    {size}
+                  </Option>
+                ))}
+              </Select>
+            )}
+            <Typography level="body-xs" sx={{ color: 'text.secondary' }}>
+              Page <strong>{currentPage}</strong> / <strong>{Math.max(1, maxPage)}</strong>
+            </Typography>
+          </Box>
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <IconButton
+              size="sm"
+              variant="outlined"
+              color="neutral"
+              disabled={currentPage <= 1}
+              onClick={handlePreviousPage}
+              sx={{ px: 1.5, fontSize: '0.75rem' }}
+            >
+              Prev
+            </IconButton>
+            <IconButton
+              size="sm"
+              variant="solid"
+              color="primary"
+              disabled={currentPage >= maxPage}
+              onClick={handleNextPage}
+              sx={{ px: 1.5, fontSize: '0.75rem' }}
+            >
+              Next
+            </IconButton>
+          </Box>
+        </Box>
+
+        {/* Desktop Pagination */}
+        <Box
+          sx={{
+            display: { xs: 'none', sm: 'flex' },
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 2,
+            justifyContent: 'flex-end',
             p: 1
           }}
         >

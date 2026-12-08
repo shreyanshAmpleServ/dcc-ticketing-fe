@@ -131,23 +131,23 @@ const UserProfile = () => {
             )}
           </div>
 
-          <div className="ml-6 flex-1 flex justify-between items-center">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 capitalize">
+          <div className="mt-3 sm:mt-0 sm:ml-6 flex-1 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 capitalize truncate">
                 {selected?.first_name} {selected?.last_name}
               </h1>
-              <p className="text-gray-600">{selected?.email}</p>
+              <p className="text-xs sm:text-sm text-gray-600 truncate">{selected?.email}</p>
             </div>
-            <div className="flex items-center space-x-3">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
               <span
-                className={`inline-flex px-3 py-1 text-sm font-medium rounded-full border ${getRoleColor(
+                className={`inline-flex px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm font-medium rounded-full border ${getRoleColor(
                   selected?.user_role?.name || ''
                 )}`}
               >
                 {selected?.user_role?.name}
               </span>
               <span
-                className={`inline-flex px-3 py-1 text-sm font-medium rounded-full border ${getStatusColor(
+                className={`inline-flex px-2.5 py-0.5 sm:px-3 sm:py-1 text-xs sm:text-sm font-medium rounded-full border ${getStatusColor(
                   selected?.is_active || false
                 )}`}
               >
@@ -156,16 +156,16 @@ const UserProfile = () => {
               {!isEditing ? (
                 <button
                   onClick={() => setIsEditing(true)}
-                  className="bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700 flex items-center"
+                  className="w-full sm:w-auto justify-center bg-primary-600 text-white px-4 py-2 rounded-xl sm:rounded-lg hover:bg-primary-700 flex items-center text-xs sm:text-sm font-semibold shadow-xs"
                 >
-                  <Edit className="mr-2 h-4 w-4" /> Edit Profile
+                  <Edit className="mr-1.5 h-4 w-4" /> Edit Profile
                 </button>
               ) : (
                 <button
                   onClick={() => setIsEditing(false)}
-                  className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 flex items-center"
+                  className="w-full sm:w-auto justify-center bg-gray-500 text-white px-4 py-2 rounded-xl sm:rounded-lg hover:bg-gray-600 flex items-center text-xs sm:text-sm font-semibold"
                 >
-                  <X className="mr-2 h-4 w-4" /> Cancel
+                  <X className="mr-1.5 h-4 w-4" /> Cancel
                 </button>
               )}
             </div>
@@ -175,8 +175,8 @@ const UserProfile = () => {
 
       {/* Tabs */}
       <div className="bg-white mt-4 rounded-lg shadow-sm border border-gray-200">
-        <div className="border-b border-gray-200">
-          <nav className="flex space-x-8 px-6">
+        <div className="border-b border-gray-200 overflow-x-auto no-scrollbar">
+          <nav className="flex gap-4 sm:gap-8 px-3 sm:px-6 min-w-max">
             {[
               { key: 'profile', label: 'Profile Information', icon: User },
               { key: 'activity', label: 'Activity & Stats', icon: Activity },
@@ -185,19 +185,19 @@ const UserProfile = () => {
               <button
                 key={key}
                 onClick={() => setActiveTab(key)}
-                className={`py-4 px-1 border-b-2 font-medium text-sm flex items-center ${
+                className={`py-3 sm:py-4 px-1 border-b-2 font-medium text-xs sm:text-sm flex items-center whitespace-nowrap ${
                   activeTab === key
                     ? 'border-primary-500 text-primary-600'
                     : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                 }`}
               >
-                <Icon className="mr-2 h-4 w-4" /> {label}
+                <Icon className="mr-1.5 sm:mr-2 h-4 w-4" /> {label}
               </button>
             ))}
           </nav>
         </div>
 
-        <div className="p-6">
+        <div className="p-4 sm:p-6">
           {/* Profile Tab */}
           {activeTab === 'profile' && (
             <form onSubmit={handleUpdateProfile} className="space-y-6">
@@ -207,7 +207,7 @@ const UserProfile = () => {
                   <h3 className="text-lg font-medium text-gray-900 flex items-center">
                     <User className="mr-2 h-5 w-5" /> Personal Information
                   </h3>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <input
                       type="text"
                       disabled={!isEditing}

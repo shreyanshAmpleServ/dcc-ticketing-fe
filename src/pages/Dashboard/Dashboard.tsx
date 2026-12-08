@@ -106,13 +106,13 @@ const Dashboard: React.FC = () => {
       iconClass: 'bg-purple-50 text-purple-600 border-purple-100',
       valueClass: 'text-purple-600'
     },
-    {
-      title: 'Resolved Today',
-      value: stats.resolvedToday,
-      icon: CheckCircle,
-      iconClass: 'bg-emerald-50 text-emerald-600 border-emerald-100',
-      valueClass: 'text-emerald-600'
-    },
+    // {
+    //   title: 'Resolved Today',
+    //   value: stats.resolvedToday,
+    //   icon: CheckCircle,
+    //   iconClass: 'bg-emerald-50 text-emerald-600 border-emerald-100',
+    //   valueClass: 'text-emerald-600'
+    // },
     {
       title: 'Total Resolved',
       value: stats.totalResolved,
@@ -136,17 +136,24 @@ const Dashboard: React.FC = () => {
     }
   ];
 
+  const currentUser = authUser || getStoredUser();
+  const displayName =
+    [currentUser?.first_name, currentUser?.last_name].filter(Boolean).join(' ') ||
+    (currentUser as { name?: string })?.name ||
+    currentUser?.username ||
+    'there';
+
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2.5 sm:gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Dashboard</h1>
-          <p className="text-xs sm:text-sm text-gray-600">Welcome back! Here's what's happening with your support tickets.</p>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Hello {displayName}</h1>
+          <p className="text-xs sm:text-sm text-gray-600">Here&apos;s what&apos;s happening with your support tickets today.</p>
         </div>
         <Link
           to="/tickets"
-          className="bg-primary-600 text-white px-4 py-2 rounded-xl hover:bg-primary-700 transition-colors inline-flex items-center justify-center text-sm font-medium w-full sm:w-auto shrink-0 shadow-xs"
+          className="hidden sm:inline-flex bg-primary-600 text-white px-4 py-2 rounded-xl hover:bg-primary-700 transition-colors items-center justify-center text-sm font-medium shrink-0 shadow-xs"
         >
           View All Tickets
           <ArrowRight className="ml-2 h-4 w-4" />
@@ -154,7 +161,7 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* Stats Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5 sm:gap-4">
+      <div className="grid grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4">
         {statCards.map((stat, index) => (
           <StatCard
             key={index}
@@ -163,7 +170,6 @@ const Dashboard: React.FC = () => {
             icon={stat.icon}
             iconClass={stat.iconClass}
             valueClass={stat.valueClass}
-            className={index === 0 ? 'col-span-2 sm:col-span-1' : ''}
             onClick={() =>
               navigate('/tickets', {
                 state: {
@@ -193,7 +199,16 @@ const Dashboard: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Recent Tickets Table */}
         <div className="lg:col-span-2 bg-white rounded-xl shadow-md border border-gray-200 p-3.5 sm:p-6 min-w-0">
-          <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-3 sm:mb-4">Recent Tickets</h2>
+          <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
+            <h2 className="text-lg sm:text-xl font-semibold text-gray-900">Recent Tickets</h2>
+            <Link
+              to="/tickets"
+              className="sm:hidden inline-flex items-center text-xs font-medium text-primary-600 hover:text-primary-700 shrink-0"
+            >
+              View All
+              <ArrowRight className="ml-1 h-3.5 w-3.5" />
+            </Link>
+          </div>
           <TicketTable
             fetchTickets={true}
           // pageSize={5}
@@ -290,15 +305,15 @@ const StatCard: React.FC<StatCardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`bg-white rounded-xl shadow-xs p-3 sm:p-3 border border-slate-200/80 cursor-pointer hover:shadow-md hover:border-slate-300 transition flex flex-col justify-between gap-2 ${className}`}
+      className={`bg-white rounded-xl shadow-xs p-2.5 sm:p-3 border border-slate-200/80 cursor-pointer hover:shadow-md hover:border-slate-300 transition flex flex-col justify-between gap-1.5 sm:gap-2 ${className}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs sm:text-[13px] font-medium text-slate-600 truncate">{title}</p>
-        <span className={`h-7 w-7 rounded-lg border flex items-center justify-center shrink-0 ${iconClass}`}>
-          <Icon className="h-3.5 w-3.5" />
+      <div className="flex items-center justify-between gap-1.5">
+        <p className="text-[11px] sm:text-[13px] font-medium text-slate-600 truncate">{title}</p>
+        <span className={`h-6 w-6 sm:h-7 sm:w-7 rounded-lg border flex items-center justify-center shrink-0 ${iconClass}`}>
+          <Icon className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
         </span>
       </div>
-      <p className={`text-2xl sm:text-3xl font-bold leading-none ${valueClass}`}>{animatedValue}</p>
+      <p className={`text-xl sm:text-3xl font-bold leading-none ${valueClass}`}>{animatedValue}</p>
     </div>
   );
 };

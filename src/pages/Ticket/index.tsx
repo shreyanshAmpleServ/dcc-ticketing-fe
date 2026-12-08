@@ -336,9 +336,12 @@ const TicketManagement = () => {
       dataIndex: 'status',
       title: 'STATUS',
       sortable: true,
-      width: 95,
+      width: 185,
       render: (status: string) => (
-        <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${getStatusColor(status)}`}>
+        <span
+          title={status}
+          className={`inline-block max-w-full truncate align-middle px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${getStatusColor(status)}`}
+        >
           {status}
         </span>
       )
@@ -348,9 +351,12 @@ const TicketManagement = () => {
       dataIndex: 'sla_status',
       title: 'SLA STATUS',
       sortable: true,
-      width: 85,
+      width: 100,
       render: (status: string) => (
-        <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${getSLAStatusColor(status)}`}>
+        <span
+          title={status}
+          className={`inline-block max-w-full truncate align-middle px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${getSLAStatusColor(status)}`}
+        >
           {status}
         </span>
       )
