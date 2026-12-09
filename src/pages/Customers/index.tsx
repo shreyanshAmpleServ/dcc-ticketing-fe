@@ -1,12 +1,12 @@
-import { Avatar, Button, Chip, IconButton, Input, Option, Select, Stack, Typography } from '@mui/joy';
+import { Avatar, Box, Button, Chip, DialogTitle, Divider, Drawer, Dropdown, IconButton, Input, Menu, MenuButton, MenuItem, ModalClose, Option, Select, Stack, Typography } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import PopConfirm from 'components/PopConfirm';
-import { BarChart3, Edit, Plus, Search, Trash2, Users } from 'lucide-react';
+import { BarChart3, Download, Edit, FileSpreadsheet, Plus, Search, Trash2, Upload, Users } from 'lucide-react';
 import moment from 'moment';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { customersFn, deleteCustomerFn } from 'services/Customers';
+import { CustomerExportType, customersFn, deleteCustomerFn, downloadCustomerImportSampleFn, exportCustomersFn, importCustomersFn } from 'services/Customers';
 import CustomTable, { CustomTableColumn } from 'shared/CustomTable';
 import { Category } from 'types/Category';
 import { Customer } from 'types/Customers';
@@ -22,6 +22,11 @@ const CustomersManagement = () => {
   const [selectedCustomersKeys, setSelectedCustomersKeys] = useState<React.Key[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importDrawerOpen, setImportDrawerOpen] = useState(false);
+  const [downloadingSample, setDownloadingSample] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const { user: authUser } = useAuth();
   const isAdmin = isAdminUser(authUser);
   const navigate = useNavigate();
@@ -59,6 +64,68 @@ const CustomersManagement = () => {
     setDeleteIds(selectedKeys.map(key => Number(key)));
     deleteCustomers({ ids: selectedKeys.map(key => Number(key)) });
     setSelectedCustomersKeys([]);
+  };
+
+  const handleExport = async (type: CustomerExportType) => {
+    try {
+      setExporting(true);
+      const blob = await exportCustomersFn(type);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `customers-${type}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success('Exported successfully');
+    } catch (error) {
+      console.error('Error exporting customers:', error);
+      toast.error('Failed to export customers');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDownloadSample = async () => {
+    try {
+      setDownloadingSample(true);
+      const blob = await downloadCustomerImportSampleFn();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'customer_import_sample.xlsx';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      toast.success('Sample Excel downloaded successfully');
+    } catch (error) {
+      console.error('Error downloading sample:', error);
+      toast.error('Failed to download sample Excel');
+    } finally {
+      setDownloadingSample(false);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setImporting(true);
+      const res = await importCustomersFn(file);
+      toast.success(res?.message || 'Customers imported successfully');
+      client.refetchQueries({ queryKey: ['customers'] });
+      setImportDrawerOpen(false);
+    } catch (error: any) {
+      console.error('Error importing customers:', error);
+      toast.error(error?.response?.data?.message || 'Failed to import customers');
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
   };
 
   // const handleToggleCustomerStatus = async (user: Customer) => {
@@ -313,17 +380,53 @@ const CustomersManagement = () => {
           <h1 className="text-xl sm:text-2xl font-bold text-gray-900">Customer Management</h1>
           <p className="text-xs sm:text-sm text-gray-600">Manage system customers and their details</p>
         </div>
-        <Button
-          onClick={() => {
-            setSelected(null);
-            setOpen(true);
-          }}
-          startDecorator={<Plus size={16} />}
-          size="md"
-          className="w-full sm:w-auto"
-        >
-          Add Customer
-        </Button>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={handleImportFile}
+          />
+          <Button
+            variant="outlined"
+            color="neutral"
+            size="md"
+            startDecorator={<Upload size={16} />}
+            onClick={() => setImportDrawerOpen(true)}
+            className="w-full sm:w-auto"
+          >
+            Import
+          </Button>
+          <Dropdown>
+            <MenuButton
+              variant="outlined"
+              color="neutral"
+              size="md"
+              startDecorator={<Download size={16} />}
+              loading={exporting}
+              className="w-full sm:w-auto"
+            >
+              Export
+            </MenuButton>
+            <Menu placement="bottom-end" size="sm">
+              <MenuItem onClick={() => handleExport('only_customer')}>Only Customer</MenuItem>
+              <MenuItem onClick={() => handleExport('not_customer')}>Not Customer</MenuItem>
+              <MenuItem onClick={() => handleExport('all')}>All</MenuItem>
+            </Menu>
+          </Dropdown>
+          <Button
+            onClick={() => {
+              setSelected(null);
+              setOpen(true);
+            }}
+            startDecorator={<Plus size={16} />}
+            size="md"
+            className="w-full sm:w-auto"
+          >
+            Add Customer
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -550,6 +653,73 @@ const CustomersManagement = () => {
       )}
 
       <ManageCustomers open={open} setOpen={setOpen} selected={selected} setSelected={setSelected} />
+
+      <Drawer
+        anchor="right"
+        size="md"
+        open={importDrawerOpen}
+        onClose={() => setImportDrawerOpen(false)}
+      >
+        <Box className="p-5 flex flex-col h-full">
+          <div className="flex items-center justify-between">
+            <DialogTitle className="text-lg font-semibold text-gray-900">
+              Import Customers
+            </DialogTitle>
+            <ModalClose />
+          </div>
+          <Divider className="my-3" />
+
+          <Stack spacing={3} className="mt-2 flex-1">
+            {/* Sample Download Section */}
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <div className="flex items-start gap-3">
+                <FileSpreadsheet className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
+                <div className="flex-1">
+                  <Typography level="title-sm" className="text-gray-900 font-semibold">
+                    Sample Excel Template
+                  </Typography>
+                  <Typography level="body-xs" className="text-gray-600 mt-1">
+                    Download the sample Excel file containing static example rows and an Instructions sheet explaining each column.
+                  </Typography>
+                  <Button
+                    variant="outlined"
+                    color="primary"
+                    size="sm"
+                    startDecorator={<Download size={15} />}
+                    loading={downloadingSample}
+                    onClick={handleDownloadSample}
+                    className="mt-3"
+                  >
+                    Sample Download
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Import Section */}
+            <div className="rounded-lg border border-dashed border-gray-300 bg-white p-5 text-center">
+              <Upload className="mx-auto h-8 w-8 text-gray-400" />
+              <Typography level="title-sm" className="text-gray-900 font-semibold mt-2">
+                Upload Excel File
+              </Typography>
+              <Typography level="body-xs" className="text-gray-500 mt-1">
+                Supported formats: .xlsx, .xls
+              </Typography>
+              <Button
+                variant="solid"
+                color="primary"
+                size="md"
+                startDecorator={<Upload size={16} />}
+                loading={importing}
+                onClick={() => fileInputRef.current?.click()}
+                className="mt-4"
+              >
+                Import
+              </Button>
+            </div>
+          </Stack>
+        </Box>
+      </Drawer>
     </div>
   );
 };

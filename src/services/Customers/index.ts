@@ -100,3 +100,31 @@ export const deleteCustomerFn = async (data: { ids: number[] }) => {
     throw error;
   }
 };
+
+export type CustomerExportType = 'only_customer' | 'not_customer' | 'all';
+
+export const exportCustomersFn = async (type: CustomerExportType): Promise<Blob> => {
+  const response = await axiosInstance.get('/customers-export', {
+    params: { type },
+    responseType: 'blob'
+  });
+  return response.data;
+};
+
+export const importCustomersFn = async (file: File) => {
+  const formData = new FormData();
+  formData.append('file', file);
+  const response = await axiosInstance.post('/customers-import', formData, {
+    headers: {
+      'Content-Type': 'multipart/form-data'
+    }
+  });
+  return response.data;
+};
+
+export const downloadCustomerImportSampleFn = async (): Promise<Blob> => {
+  const response = await axiosInstance.get('/customers-import-sample', {
+    responseType: 'blob'
+  });
+  return response.data;
+};

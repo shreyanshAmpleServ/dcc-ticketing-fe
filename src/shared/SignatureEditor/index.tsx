@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
-import { Code2, Eye } from 'lucide-react';
+import { Code2, Eye, Maximize2, RotateCcw } from 'lucide-react';
 
 interface SignatureEditorProps {
   value: string;
@@ -45,6 +45,66 @@ const SignatureEditor: React.FC<SignatureEditorProps> = ({
   placeholder = 'Write your email signature, paste formatted HTML, or insert a logo image...'
 }) => {
   const [mode, setMode] = useState<'visual' | 'html'>('visual');
+  const [selectedImg, setSelectedImg] = useState<HTMLImageElement | null>(null);
+  const [imgWidth, setImgWidth] = useState<string>('');
+  const editorContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (mode !== 'visual') {
+      setSelectedImg(null);
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    const container = editorContainerRef.current;
+    if (!container || mode !== 'visual') return;
+
+    const handleClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (target && target.tagName === 'IMG') {
+        const img = target as HTMLImageElement;
+        setSelectedImg(img);
+        const currentW = img.getAttribute('width') || img.style.width?.replace('px', '') || String(img.clientWidth || '');
+        setImgWidth(currentW.replace(/[^0-9]/g, ''));
+      } else if (!target.closest('[data-img-resize-toolbar]')) {
+        setSelectedImg(null);
+      }
+    };
+
+    container.addEventListener('click', handleClick);
+    return () => container.removeEventListener('click', handleClick);
+  }, [mode]);
+
+  const applyImageWidth = (newWidthPx: number | null) => {
+    if (!selectedImg || !editorContainerRef.current) return;
+    if (newWidthPx === null) {
+      selectedImg.removeAttribute('width');
+      selectedImg.removeAttribute('height');
+      selectedImg.style.width = '';
+      selectedImg.style.height = '';
+      setImgWidth('');
+    } else {
+      const clamped = Math.max(24, Math.min(1200, newWidthPx));
+      selectedImg.setAttribute('width', String(clamped));
+      selectedImg.removeAttribute('height');
+      selectedImg.style.width = `${clamped}px`;
+      selectedImg.style.height = 'auto';
+      selectedImg.style.maxWidth = '100%';
+      setImgWidth(String(clamped));
+    }
+    const qlEditor = editorContainerRef.current.querySelector('.ql-editor');
+    if (qlEditor) {
+      onChange(qlEditor.innerHTML);
+    }
+  };
+
+  const applyImagePercent = (percent: number) => {
+    if (!selectedImg || !editorContainerRef.current) return;
+    const qlEditor = editorContainerRef.current.querySelector('.ql-editor') as HTMLElement | null;
+    const baseWidth = selectedImg.naturalWidth || qlEditor?.clientWidth || 600;
+    const targetPx = Math.round((baseWidth * percent) / 100);
+    applyImageWidth(targetPx);
+  };
 
   if (disabled) {
     return (
@@ -91,7 +151,7 @@ const SignatureEditor: React.FC<SignatureEditorProps> = ({
       </div>
 
       {mode === 'visual' ? (
-        <div className="rounded-md border border-gray-300 bg-white overflow-hidden">
+        <div ref={editorContainerRef} className="relative rounded-md border border-gray-300 bg-white overflow-hidden">
           <ReactQuill
             theme="snow"
             value={value || ''}
@@ -100,6 +160,65 @@ const SignatureEditor: React.FC<SignatureEditorProps> = ({
             formats={SIGNATURE_FORMATS}
             placeholder={placeholder}
           />
+          {selectedImg && (
+            <div
+              data-img-resize-toolbar
+              className="flex flex-wrap items-center gap-2 px-3 py-2 bg-slate-50 border-t border-gray-200 text-xs"
+            >
+              <span className="inline-flex items-center gap-1 font-medium text-slate-700">
+                <Maximize2 className="h-3.5 w-3.5 text-blue-600" />
+                Resize Image:
+              </span>
+              {[25, 50, 75, 100].map(pct => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => applyImagePercent(pct)}
+                  className="px-2 py-0.5 rounded border border-gray-300 bg-white hover:bg-blue-50 hover:border-blue-400 text-slate-700 font-medium transition-colors"
+                >
+                  {pct}%
+                </button>
+              ))}
+              <div className="flex items-center gap-1 ml-1">
+                <input
+                  type="number"
+                  min={24}
+                  max={1200}
+                  value={imgWidth}
+                  onChange={e => setImgWidth(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const parsed = parseInt(imgWidth, 10);
+                      if (!isNaN(parsed)) applyImageWidth(parsed);
+                    }
+                  }}
+                  placeholder="px"
+                  className="w-16 px-1.5 py-0.5 border border-gray-300 rounded text-xs bg-white focus:outline-none focus:ring-1 focus:ring-blue-500"
+                />
+                <span className="text-gray-500">px</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const parsed = parseInt(imgWidth, 10);
+                    if (!isNaN(parsed)) applyImageWidth(parsed);
+                  }}
+                  className="px-2 py-0.5 rounded bg-blue-600 text-white hover:bg-blue-700 font-medium transition-colors"
+                >
+                  Apply
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => applyImageWidth(null)}
+                title="Reset to original size"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-gray-300 bg-white hover:bg-gray-100 text-slate-600 ml-auto transition-colors"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Reset
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-2">
