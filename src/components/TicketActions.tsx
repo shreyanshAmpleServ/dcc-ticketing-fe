@@ -163,27 +163,36 @@ interface AllocateModalProps {
 }
 
 function AllocateModal({ ticket, users, onAllocate, onClose }: AllocateModalProps) {
-  const [selectedUserId, setSelectedUserId] = useState<number | undefined>(undefined);
+  const currentAssignedId = ticket?.assigned_agent_id || ticket?.agents_user?.id;
+  const [selectedUserId, setSelectedUserId] = useState<number | undefined>(currentAssignedId);
   const [searchTerm, setSearchTerm] = useState('');
   const [filteredUsers, setFilteredUsers] = useState<User[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const [reason, setReason] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Filter users based on search term
+  const selectedUser = users?.find(u => u.id === selectedUserId);
+
+  // Filter users based on search term (full name, email, role)
   useEffect(() => {
-    if (searchTerm.trim() === '') {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) {
       setFilteredUsers(users || []);
     } else {
-      const filtered = users?.filter(
-        user =>
-          `${user.first_name} ${user.last_name}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          user.email?.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-      setFilteredUsers(filtered || []);
+      const filtered = (users || []).filter(user => {
+        const fullName = `${user.first_name || ''} ${user.last_name || ''}`.toLowerCase();
+        return (
+          fullName.includes(q) ||
+          user.email?.toLowerCase().includes(q) ||
+          (user as any).role?.toLowerCase().includes(q)
+        );
+      });
+      setFilteredUsers(filtered);
     }
+    setHighlightedIndex(0);
   }, [searchTerm, users]);
 
   // Close dropdown when clicking outside
@@ -200,14 +209,37 @@ function AllocateModal({ ticket, users, onAllocate, onClose }: AllocateModalProp
 
   const handleUserSelect = (user: User) => {
     setSelectedUserId(user?.id);
-    setSearchTerm(`${user.first_name} ${user.last_name}`);
+    setSearchTerm('');
     setIsOpen(false);
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchTerm(e.target.value);
-    setSelectedUserId(undefined);
     setIsOpen(true);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!isOpen && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      setIsOpen(true);
+      return;
+    }
+    if (!isOpen) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHighlightedIndex(prev => (filteredUsers.length ? (prev + 1) % filteredUsers.length : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHighlightedIndex(prev =>
+        filteredUsers.length ? (prev - 1 + filteredUsers.length) % filteredUsers.length : 0
+      );
+    } else if (e.key === 'Enter' && filteredUsers[highlightedIndex]) {
+      e.preventDefault();
+      handleUserSelect(filteredUsers[highlightedIndex]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      setIsOpen(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -242,24 +274,68 @@ function AllocateModal({ ticket, users, onAllocate, onClose }: AllocateModalProp
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Searchable User Dropdown */}
           <div className="relative" ref={dropdownRef}>
-            <label htmlFor="user-search" className="block text-sm font-medium text-gray-700 mb-2">
-              Assign to User
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label htmlFor="user-search" className="block text-sm font-medium text-gray-700">
+                Assign to User
+              </label>
+              {selectedUser && (
+                <span className="text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                  Selected: {selectedUser.first_name} {selectedUser.last_name}
+                </span>
+              )}
+            </div>
             <div className="relative">
+              <svg
+                className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
+              </svg>
               <input
                 ref={inputRef}
                 id="user-search"
                 type="text"
-                className="w-full px-4 py-3 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-gray-50 hover:bg-white"
-                placeholder="Search users by name or email..."
+                className="w-full pl-10 pr-16 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-gray-50 hover:bg-white text-sm"
+                placeholder={
+                  selectedUser
+                    ? `${selectedUser.first_name} ${selectedUser.last_name} (${selectedUser.email || ''})`
+                    : 'Search users by name, email, or role...'
+                }
                 value={searchTerm}
                 onChange={handleInputChange}
                 onFocus={() => setIsOpen(true)}
+                onKeyDown={handleKeyDown}
                 autoComplete="off"
               />
-              <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
+              <div className="absolute inset-y-0 right-0 flex items-center pr-3 gap-1.5">
+                {(searchTerm || selectedUserId) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchTerm('');
+                      setSelectedUserId(undefined);
+                      setIsOpen(true);
+                      inputRef.current?.focus();
+                    }}
+                    className="text-gray-400 hover:text-gray-600 p-0.5 rounded"
+                    aria-label="Clear selection"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                )}
                 <svg
-                  className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 pointer-events-none ${
+                    isOpen ? 'rotate-180' : ''
+                  }`}
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -271,32 +347,57 @@ function AllocateModal({ ticket, users, onAllocate, onClose }: AllocateModalProp
 
             {/* Dropdown Menu */}
             {isOpen && (
-              <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+              <div className="absolute z-20 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto divide-y divide-gray-100">
                 {filteredUsers.length > 0 ? (
-                  filteredUsers.map(user => (
-                    <div
-                      key={user.id}
-                      onClick={() => handleUserSelect(user)}
-                      className="px-4 py-3 cursor-pointer hover:bg-blue-50 border-b border-gray-100 last:border-b-0 transition-colors"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
-                          <span className="text-white text-sm font-medium">
-                            {user.first_name.charAt(0)}
-                            {user.last_name.charAt(0)}
-                          </span>
-                        </div>
-                        <div>
-                          <div className="font-medium text-gray-900">
-                            {user.first_name} {user.last_name}
+                  filteredUsers.map((user, idx) => {
+                    const isSelected = user.id === selectedUserId;
+                    const isHighlighted = idx === highlightedIndex;
+                    return (
+                      <div
+                        key={user.id}
+                        onClick={() => handleUserSelect(user)}
+                        onMouseEnter={() => setHighlightedIndex(idx)}
+                        className={`px-3.5 py-2.5 cursor-pointer transition-colors flex items-center justify-between gap-3 ${
+                          isSelected
+                            ? 'bg-blue-50/80'
+                            : isHighlighted
+                              ? 'bg-slate-50'
+                              : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center shrink-0">
+                            <span className="text-white text-xs font-semibold">
+                              {user.first_name?.charAt(0)?.toUpperCase()}
+                              {user.last_name?.charAt(0)?.toUpperCase()}
+                            </span>
                           </div>
-                          {user.email && <div className="text-sm text-gray-500">{user.email}</div>}
+                          <div className="min-w-0">
+                            <div className="text-sm font-medium text-gray-900 truncate">
+                              {user.first_name} {user.last_name}
+                            </div>
+                            {user.email && <div className="text-xs text-gray-500 truncate">{user.email}</div>}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {(user as any).role && (
+                            <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                              {(user as any).role}
+                            </span>
+                          )}
+                          {isSelected && (
+                            <svg className="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
+                            </svg>
+                          )}
                         </div>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
-                  <div className="px-4 py-3 text-gray-500 text-center">No users found matching "{searchTerm}"</div>
+                  <div className="px-4 py-6 text-sm text-gray-500 text-center">
+                    No users found matching "{searchTerm}"
+                  </div>
                 )}
               </div>
             )}

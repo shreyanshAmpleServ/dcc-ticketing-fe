@@ -61,41 +61,28 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
   const existingCCUserIds = existingCC.map((cc: any) => cc.user_id);
   const availableAgents = agents.filter(agent => !existingCCUserIds.includes(agent.id));
 
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Close dropdown when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   useEffect(() => {
     setSelectedUserIds(ticket?.cc_of_ticket?.map((val: any) => val?.id) || []);
   }, [ticket]);
 
-  // Filter agents by search + not already selected
-  const filteredAgents = availableAgents
-    .filter(agent => !selectedUserIds.includes(agent.id))
-    .filter(agent => {
-      const q = searchQuery.toLowerCase();
-      return (
-        agent.first_name.toLowerCase().includes(q) ||
-        agent.last_name.toLowerCase().includes(q) ||
-        agent.email?.toLowerCase().includes(q)
-      );
-    });
+  // Filter agents by search (full name, email, role)
+  const filteredAgents = availableAgents.filter(agent => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const fullName = `${agent.first_name || ''} ${agent.last_name || ''}`.toLowerCase();
+    return (
+      fullName.includes(q) ||
+      agent.email?.toLowerCase().includes(q) ||
+      agent.role?.toLowerCase().includes(q)
+    );
+  });
 
-  const handleAddUser = (userId: number) => {
-    if (!selectedUserIds.includes(userId)) {
-      setSelectedUserIds(prev => [...prev, userId]);
-    }
+  const toggleUserSelection = (userId: number) => {
+    setSelectedUserIds(prev =>
+      prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]
+    );
   };
 
   const handleRemoveUser = (userId: number) => {
@@ -517,104 +504,137 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
                   </button>
                 </div>
 
-                {/* Select User Mode */}
+                {/* Select User Mode - Multi-select with Search & Checkboxes */}
                 {ccMode === 'select' && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Select Users for cc</label>
-                    <div className="relative min-h-[20vh]" ref={dropdownRef}>
-                      <button
-                        type="button"
-                        onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                        disabled={isLoading}
-                        className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-left focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-sm bg-white hover:bg-gray-50 transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed flex items-center justify-between"
-                      >
-                        <span className="text-gray-500">Select a user to add...</span>
-                        <svg
-                          className={`w-5 h-5 text-gray-400 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-sm font-medium text-gray-700">
+                        Select Users for CC
+                        {selectedUsers.length > 0 && (
+                          <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">
+                            {selectedUsers.length} selected
+                          </span>
+                        )}
+                      </label>
+                      {selectedUsers.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedUserIds([])}
+                          className="text-xs font-medium text-red-600 hover:text-red-700 transition-colors"
                         >
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
-                      </button>
+                          Clear all
+                        </button>
+                      )}
+                    </div>
 
-                      {isDropdownOpen && (
-                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
-                          <div className="p-2 border-b border-gray-200 sticky top-0 bg-white">
-                            <div className="relative">
-                              <svg
-                                className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400"
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                              >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  strokeWidth={2}
-                                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                                />
-                              </svg>
+                    {/* Selected Users Chips */}
+                    {selectedUsers.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded-lg max-h-28 overflow-y-auto">
+                        {selectedUsers.map(user => (
+                          <span
+                            key={user.id}
+                            className="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-full text-xs font-medium bg-blue-50 text-blue-800 border border-blue-200"
+                          >
+                            <span className="h-4 w-4 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold">
+                              {user.first_name?.[0]?.toUpperCase() || '?'}
+                            </span>
+                            <span className="truncate max-w-[140px]">
+                              {user.first_name} {user.last_name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveUser(user.id)}
+                              className="text-blue-500 hover:text-blue-800 rounded-full p-0.5 transition-colors"
+                              aria-label={`Remove ${user.first_name} ${user.last_name}`}
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Search Input */}
+                    <div className="relative">
+                      <svg
+                        className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                        />
+                      </svg>
+                      <input
+                        type="text"
+                        placeholder="Search users by name, email, or role..."
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                        autoFocus
+                        className="w-full pl-9 pr-8 py-2.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                      />
+                      {searchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchQuery('')}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                          aria-label="Clear search"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Multi-select User List */}
+                    <div className="border border-gray-200 rounded-lg overflow-y-auto max-h-60 divide-y divide-gray-100 bg-white">
+                      {filteredAgents.length > 0 ? (
+                        filteredAgents.map(agent => {
+                          const isSelected = selectedUserIds.includes(agent.id);
+                          return (
+                            <button
+                              key={agent.id}
+                              type="button"
+                              onClick={() => toggleUserSelection(agent.id)}
+                              className={`w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors ${
+                                isSelected ? 'bg-blue-50/70 hover:bg-blue-50' : 'hover:bg-slate-50'
+                              }`}
+                            >
                               <input
-                                type="text"
-                                placeholder="Search users..."
-                                value={searchQuery}
-                                onChange={e => setSearchQuery(e.target.value)}
-                                className="w-full pl-10 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                                onClick={e => e.stopPropagation()}
+                                type="checkbox"
+                                checked={isSelected}
+                                readOnly
+                                tabIndex={-1}
+                                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 pointer-events-none shrink-0"
                               />
-                            </div>
-                          </div>
-
-                          <div className="overflow-y-auto max-h-64 z-50">
-                            {filteredAgents.length > 0 ? (
-                              filteredAgents.map(agent => (
-                                <button
-                                  key={agent.id}
-                                  type="button"
-                                  onClick={() => {
-                                    handleAddUser(agent.id);
-                                    setSearchQuery('');
-                                  }}
-                                  className="w-full px-4 py-3 hover:bg-blue-50 transition-colors flex items-center gap-3 text-left group"
-                                >
-                                  <Avatar
-                                    alt={`${agent.first_name} ${agent.last_name}`}
-                                    src={agent.avatar}
-                                    size="sm"
-                                    sx={{ '--Avatar-size': '36px' }}
-                                  >
-                                    {!agent.avatar && agent.first_name?.[0]?.toUpperCase()}
-                                  </Avatar>
-                                  <div className="flex-1 min-w-0">
-                                    <div className="text-sm font-medium text-gray-900 truncate">
-                                      {agent.first_name} {agent.last_name}
-                                    </div>
-                                    {agent.email && <div className="text-xs text-gray-500 truncate">{agent.email}</div>}
-                                    {agent.role && <div className="text-xs text-blue-600 mt-0.5">{agent.role}</div>}
-                                  </div>
-                                  <svg
-                                    className="w-5 h-5 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    viewBox="0 0 24 24"
-                                  >
-                                    <path
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      strokeWidth={2}
-                                      d="M12 4v16m8-8H4"
-                                    />
-                                  </svg>
-                                </button>
-                              ))
-                            ) : (
-                              <div className="px-4 py-8 text-center text-sm text-gray-500">
-                                {searchQuery ? 'No users found matching your search' : 'No available users'}
+                              <Avatar
+                                alt={`${agent.first_name} ${agent.last_name}`}
+                                src={agent.avatar}
+                                size="sm"
+                                sx={{ '--Avatar-size': '34px' }}
+                              >
+                                {!agent.avatar && agent.first_name?.[0]?.toUpperCase()}
+                              </Avatar>
+                              <div className="flex-1 min-w-0">
+                                <div className="text-sm font-medium text-gray-900 truncate">
+                                  {agent.first_name} {agent.last_name}
+                                </div>
+                                {agent.email && <div className="text-xs text-gray-500 truncate">{agent.email}</div>}
                               </div>
-                            )}
-                          </div>
+                              {agent.role && (
+                                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 shrink-0">
+                                  {agent.role}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <div className="px-4 py-8 text-center text-sm text-gray-500">
+                          {searchQuery ? `No users found matching "${searchQuery}"` : 'No available users'}
                         </div>
                       )}
                     </div>
@@ -690,7 +710,6 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
                     setSelectedUserIds([]);
                     setRemovedUserIds([]);
                     setSearchQuery('');
-                    setIsDropdownOpen(false);
                   }}
                   className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-400 transition-colors"
                   disabled={isLoading}
