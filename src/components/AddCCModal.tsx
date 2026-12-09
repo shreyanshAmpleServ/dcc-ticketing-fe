@@ -149,9 +149,9 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
     const externalEmails =
       ccMode === 'email'
         ? otherEmails
-            .split(',')
-            .map(e => e.trim())
-            .filter(e => e.length > 0)
+          .split(',')
+          .map(e => e.trim())
+          .filter(e => e.length > 0)
         : [];
 
     if (selectedUserIds.length === 0 && removedUserIds.length === 0 && externalEmails.length === 0) return;
@@ -218,11 +218,10 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
             type="button"
             onClick={() => setShowAllocateModal(true)}
             disabled={!canAllocate}
-            className={`flex items-center justify-center h-7 w-7 rounded-lg transition-colors ${
-              canAllocate
-                ? 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200'
-                : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200'
-            }`}
+            className={`flex items-center justify-center h-7 w-7 rounded-lg transition-colors ${canAllocate
+              ? 'bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200'
+              : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200'
+              }`}
             title="Add CC Recipient"
           >
             <UserPlus className="h-3.5 w-3.5" />
@@ -482,11 +481,10 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
                   <button
                     type="button"
                     onClick={() => setCcMode('select')}
-                    className={`px-4 py-1 text-sm rounded-lg border ${
-                      ccMode === 'select'
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'bg-white text-gray-700 border-gray-300'
-                    }`}
+                    className={`px-4 py-1 text-sm rounded-lg border ${ccMode === 'select'
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white text-gray-700 border-gray-300'
+                      }`}
                   >
                     Select User
                   </button>
@@ -494,11 +492,10 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
                   <button
                     type="button"
                     onClick={() => setCcMode('email')}
-                    className={`px-4 py-1 text-sm rounded-lg border ${
-                      ccMode === 'email'
-                        ? 'bg-blue-600 text-white border-blue-600'
-                        : 'bg-white text-gray-700 border-gray-300'
-                    }`}
+                    className={`px-4 py-1 text-sm rounded-lg border ${ccMode === 'email'
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white text-gray-700 border-gray-300'
+                      }`}
                   >
                     Enter Email
                   </button>
@@ -599,9 +596,8 @@ const AllocateCCUser: React.FC<AllocateCCUserProps> = ({ ticket }) => {
                               key={agent.id}
                               type="button"
                               onClick={() => toggleUserSelection(agent.id)}
-                              className={`w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors ${
-                                isSelected ? 'bg-blue-50/70 hover:bg-blue-50' : 'hover:bg-slate-50'
-                              }`}
+                              className={`w-full px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors ${isSelected ? 'bg-blue-50/70 hover:bg-blue-50' : 'hover:bg-slate-50'
+                                }`}
                             >
                               <input
                                 type="checkbox"

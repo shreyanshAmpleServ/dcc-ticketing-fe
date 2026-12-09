@@ -32,7 +32,7 @@ export default function TicketActions({
   showAllocateModal,
   setShowAllocateModal
 }: // setSearchUser
-TicketActionsProps) {
+  TicketActionsProps) {
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [showReopenModal, setShowReopenModal] = useState(false);
   const [showAttachmentModal, setShowAttachmentModal] = useState(false);
@@ -52,11 +52,10 @@ TicketActionsProps) {
           onClick={() => setShowMergeModal(true)}
           disabled={!canMerge}
           title={canMerge ? 'Merge into another ticket' : 'Cannot merge closed or already merged ticket'}
-          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-            canMerge
-              ? 'bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200/80 active:scale-[0.98]'
-              : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200/70'
-          }`}
+          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${canMerge
+            ? 'bg-purple-50 text-purple-700 hover:bg-purple-100 border border-purple-200/80 active:scale-[0.98]'
+            : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200/70'
+            }`}
         >
           <Merge className="h-3.5 w-3.5 shrink-0" />
           <span>Merge</span>
@@ -68,11 +67,10 @@ TicketActionsProps) {
           onClick={() => setShowReopenModal(true)}
           disabled={!canReopen}
           title={canReopen ? 'Reopen this ticket' : 'Only Resolved or Closed tickets can be reopened'}
-          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-            canReopen
-              ? 'bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200/80 active:scale-[0.98]'
-              : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200/70'
-          }`}
+          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${canReopen
+            ? 'bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200/80 active:scale-[0.98]'
+            : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200/70'
+            }`}
         >
           <RotateCcw className="h-3.5 w-3.5 shrink-0" />
           <span>Reopen</span>
@@ -84,11 +82,10 @@ TicketActionsProps) {
           onClick={() => setShowAttachmentModal(true)}
           disabled={!canAttach}
           title={canAttach ? 'Upload file to ticket' : 'Cannot attach files to closed or merged ticket'}
-          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-            canAttach
-              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 active:scale-[0.98]'
-              : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200/70'
-          }`}
+          className={`flex flex-col sm:flex-row items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold transition-all ${canAttach
+            ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/80 active:scale-[0.98]'
+            : 'bg-slate-50 text-slate-400 cursor-not-allowed border border-slate-200/70'
+            }`}
         >
           <Paperclip className="h-3.5 w-3.5 shrink-0" />
           <span>Attach</span>
@@ -98,27 +95,27 @@ TicketActionsProps) {
       {((ticket?.reopen_count !== undefined && ticket?.reopen_count > 0) ||
         ticket.is_merged ||
         ticket?.ticket_attachments?.length > 0) && (
-        <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-2">
-          {ticket?.reopen_count !== undefined && ticket?.reopen_count > 0 && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200 text-xs font-medium">
-              <RotateCcw className="h-3 w-3" />
-              Reopened {ticket.reopen_count}×
-            </span>
-          )}
-          {ticket.is_merged && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-xs font-medium">
-              <Merge className="h-3 w-3" />
-              Merged
-            </span>
-          )}
-          {ticket?.ticket_attachments?.length > 0 && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium">
-              <Paperclip className="h-3 w-3" />
-              {ticket.ticket_attachments.length} file{ticket.ticket_attachments.length > 1 ? 's' : ''}
-            </span>
-          )}
-        </div>
-      )}
+          <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-2">
+            {ticket?.reopen_count !== undefined && ticket?.reopen_count > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 border border-orange-200 text-xs font-medium">
+                <RotateCcw className="h-3 w-3" />
+                Reopened {ticket.reopen_count}×
+              </span>
+            )}
+            {ticket.is_merged && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200 text-xs font-medium">
+                <Merge className="h-3 w-3" />
+                Merged
+              </span>
+            )}
+            {ticket?.ticket_attachments?.length > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium">
+                <Paperclip className="h-3 w-3" />
+                {ticket.ticket_attachments.length} file{ticket.ticket_attachments.length > 1 ? 's' : ''}
+              </span>
+            )}
+          </div>
+        )}
 
       {/* Modals */}
       {showAllocateModal && (
@@ -333,9 +330,8 @@ function AllocateModal({ ticket, users, onAllocate, onClose }: AllocateModalProp
                   </button>
                 )}
                 <svg
-                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 pointer-events-none ${
-                    isOpen ? 'rotate-180' : ''
-                  }`}
+                  className={`w-4 h-4 text-gray-400 transition-transform duration-200 pointer-events-none ${isOpen ? 'rotate-180' : ''
+                    }`}
                   fill="none"
                   stroke="currentColor"
                   viewBox="0 0 24 24"
@@ -357,13 +353,12 @@ function AllocateModal({ ticket, users, onAllocate, onClose }: AllocateModalProp
                         key={user.id}
                         onClick={() => handleUserSelect(user)}
                         onMouseEnter={() => setHighlightedIndex(idx)}
-                        className={`px-3.5 py-2.5 cursor-pointer transition-colors flex items-center justify-between gap-3 ${
-                          isSelected
-                            ? 'bg-blue-50/80'
-                            : isHighlighted
-                              ? 'bg-slate-50'
-                              : 'hover:bg-slate-50'
-                        }`}
+                        className={`px-3.5 py-2.5 cursor-pointer transition-colors flex items-center justify-between gap-3 ${isSelected
+                          ? 'bg-blue-50/80'
+                          : isHighlighted
+                            ? 'bg-slate-50'
+                            : 'hover:bg-slate-50'
+                          }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-8 h-8 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center shrink-0">
@@ -479,9 +474,8 @@ const PriorityBadge: React.FC<PriorityBadgeProps> = ({ priority }) => {
 
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${
-        colors[priority] || 'bg-slate-100 text-slate-700 border-slate-200'
-      }`}
+      className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${colors[priority] || 'bg-slate-100 text-slate-700 border-slate-200'
+        }`}
     >
       {priority || '—'}
     </span>
@@ -839,9 +833,8 @@ function AttachmentModal({ ticket, onAddAttachment, onClose }: AttachmentModalPr
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Select File</label>
             <div
-              className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
-                dragOver ? 'border-primary-500 bg-primary-50' : 'border-gray-300 hover:border-gray-400'
-              }`}
+              className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${dragOver ? 'border-primary-500 bg-primary-50' : 'border-gray-300 hover:border-gray-400'
+                }`}
               onDragOver={e => {
                 e.preventDefault();
                 setDragOver(true);
