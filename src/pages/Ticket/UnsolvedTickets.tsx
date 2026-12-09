@@ -2,7 +2,6 @@ import { Chip } from '@mui/joy';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertCircle,
-  ArrowLeft,
   ChevronDown,
   ChevronRight,
   ExternalLink,
@@ -105,30 +104,30 @@ export default function UnsolvedTicketsPage() {
 
   return (
     <div className="space-y-4">
-      {/* Page Header with Back Option */}
+      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={() => navigate('/tickets')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 text-xs sm:text-sm font-medium transition-colors shrink-0 shadow-xs"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span>Back</span>
-          </button>
-
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg sm:text-2xl font-bold text-slate-900">
                 Unsolved Tickets (User-Wise)
               </h1>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                disabled={isFetching}
+                title="Refresh"
+                className="sm:hidden inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors shrink-0"
+              >
+                <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
+              </button>
               {summary && (
                 <Chip size="sm" variant="soft" color="warning">
                   {summary.totalUnsolved} Unsolved
                 </Chip>
               )}
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            <p className="hidden sm:block text-xs sm:text-sm text-slate-500 mt-0.5">
               Grouped by assigned user. Unassigned tickets are routed to Support Head.
             </p>
           </div>
@@ -138,7 +137,7 @@ export default function UnsolvedTicketsPage() {
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-medium transition-colors shrink-0 w-full sm:w-auto"
+          className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs sm:text-sm font-medium transition-colors shrink-0"
         >
           <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
           <span>Refresh</span>

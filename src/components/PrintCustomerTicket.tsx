@@ -191,42 +191,50 @@ const TicketPrintTable = ({
   if (!showPrintModal) return null;
 
   return (
-    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white w-full lg:w-[90%] max-w-7xl h-[90vh] rounded-xl shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-2 sm:p-4">
+      <div className="bg-white w-full lg:w-[90%] max-w-7xl h-[94vh] sm:h-[90vh] rounded-xl shadow-2xl overflow-hidden flex flex-col">
         {/* ================= HEADER ================= */}
-        <div className="flex items-center justify-between px-6 py-4 border-b bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
-          <div className="flex items-center gap-3">
-            <FileText size={22} />
-            <div>
-              <h2 className="text-lg font-semibold">Ticket Report Preview</h2>
-              <p className="text-sm text-blue-100 flex items-center gap-2">
-                <User size={14} />
-                {customerFilter?.label}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4 border-b bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <FileText size={20} className="shrink-0 sm:w-[22px] sm:h-[22px]" />
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-semibold truncate">Ticket Report Preview</h2>
+              <p className="text-xs sm:text-sm text-blue-100 flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span className="inline-flex items-center gap-1 truncate max-w-[180px] sm:max-w-xs">
+                  <User size={13} className="shrink-0" />
+                  <span className="truncate">{customerFilter?.label || 'All Customers'}</span>
+                </span>
                 {!isLoading && (
-                  <span className="ml-2 px-2 py-0.5 bg-white/20 rounded-full text-xs">{tickets.length} tickets</span>
+                  <span className="px-2 py-0.5 bg-white/20 rounded-full text-xs whitespace-nowrap">
+                    {tickets.length} tickets
+                  </span>
                 )}
               </p>
             </div>
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={handleDownloadPDF}
               disabled={isLoading || isGenerating || tickets.length === 0}
-              className="flex items-center gap-2 px-4 py-2 text-sm bg-white text-blue-700 rounded-lg hover:bg-blue-50 disabled:opacity-50"
+              className="flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium bg-white text-blue-700 rounded-lg hover:bg-blue-50 disabled:opacity-50 whitespace-nowrap shadow-sm transition-colors"
             >
-              <Download size={16} />
-              {isGenerating ? 'Generating…' : 'Download PDF'}
+              <Download size={15} className="shrink-0 sm:w-4 sm:h-4" />
+              <span>{isGenerating ? 'Generating…' : 'Download PDF'}</span>
             </button>
 
-            <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/10">
+            <button
+              onClick={onClose}
+              aria-label="Close preview"
+              className="p-1.5 sm:p-2 rounded-lg hover:bg-white/10 transition-colors"
+            >
               <X size={20} />
             </button>
           </div>
         </div>
 
         {/* ================= PREVIEW ================= */}
-        <div className="flex-1 overflow-auto p-6 bg-gray-50">
+        <div className="flex-1 overflow-auto p-2 sm:p-4 md:p-6 bg-gray-100">
           {isLoading ? (
             <div className="flex items-center justify-center h-full">
               <div className="animate-spin h-10 w-10 border-b-2 border-blue-600 rounded-full" />
@@ -234,7 +242,7 @@ const TicketPrintTable = ({
           ) : tickets.length === 0 ? (
             <div className="text-center text-gray-500 mt-20">No tickets found</div>
           ) : (
-            <div className="bg-white rounded-lg shadow-sm">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200">
               {/* pdf-safe removes shadows/filters */}
               <div ref={printRef} className="pdf-safe">
                 <PrintTableContent tickets={tickets} customerName={customerFilter?.label} />
@@ -254,93 +262,184 @@ export default TicketPrintTable;
 const PrintTableContent = ({ tickets, customerName }: { tickets: any[]; customerName?: string }) => {
   const getStatusStyle = (status: string) => {
     const statusLower = status?.toLowerCase() || '';
-    if (statusLower.includes('open') || statusLower.includes('new')) return 'text-blue-700 font-medium';
-    if (statusLower.includes('progress') || statusLower.includes('pending')) return 'text-amber-700 font-medium';
-    if (statusLower.includes('closed') || statusLower.includes('resolved')) return 'text-green-700 font-medium';
-    if (statusLower.includes('cancelled')) return 'text-red-700 font-medium';
-    return 'text-gray-700';
+    if (statusLower.includes('open') || statusLower.includes('new'))
+      return 'bg-blue-50 text-blue-700 border-blue-200';
+    if (statusLower.includes('progress') || statusLower.includes('pending') || statusLower.includes('waiting'))
+      return 'bg-amber-50 text-amber-700 border-amber-200';
+    if (statusLower.includes('closed') || statusLower.includes('resolved'))
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (statusLower.includes('cancelled')) return 'bg-red-50 text-red-700 border-red-200';
+    return 'bg-slate-50 text-slate-700 border-slate-200';
   };
 
   const getPriorityStyle = (priority: string) => {
     const priorityLower = priority?.toLowerCase() || '';
-    if (priorityLower.includes('high') || priorityLower.includes('urgent')) return 'text-red-700 font-bold';
-    if (priorityLower.includes('critical')) return 'text-red-900 font-bold';
-    if (priorityLower.includes('medium')) return 'text-orange-700 font-semibold';
-    if (priorityLower.includes('low')) return 'text-green-700';
-    return 'text-gray-700';
+    if (priorityLower.includes('critical')) return 'bg-red-100 text-red-800 border-red-300 font-semibold';
+    if (priorityLower.includes('high') || priorityLower.includes('urgent'))
+      return 'bg-red-50 text-red-700 border-red-200 font-semibold';
+    if (priorityLower.includes('medium')) return 'bg-orange-50 text-orange-700 border-orange-200 font-medium';
+    if (priorityLower.includes('low')) return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    return 'bg-slate-50 text-slate-600 border-slate-200';
   };
 
+  const formatDate = (date: string) =>
+    moment(date).calendar(null, {
+      sameDay: '[Today] h:mm A',
+      lastDay: '[Yesterday] h:mm A',
+      lastWeek: 'D MMM YYYY',
+      sameElse: 'D MMM YYYY'
+    });
+
   return (
-    <div className="p-8 bg-white">
+    <div className="p-3 sm:p-6 md:p-8 bg-white">
       {/* Header */}
-      <div className="mb-6 pb-4 border-b-4 border-blue-600">
-        <div className="flex justify-between">
-          <div>
-            <h1 className="text-3xl font-bold">Ticket Report</h1>
-            <div className="flex gap-4 text-sm text-gray-600 mt-2">
-              <span className="font-semibold">Customer:</span>
-              <span className="font-semibold text-blue-900"> {customerName}</span>
-              <span className="font-semibold">Generated:</span> {moment().format('DD MMM YYYY, h:mm A')}
+      <div className="mb-4 sm:mb-6 pb-4 border-b-4 border-blue-600">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-slate-900">Ticket Report</h1>
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-1 sm:gap-x-5 sm:gap-y-1 text-xs sm:text-sm text-slate-600 mt-2">
+              <div>
+                <span className="font-semibold text-slate-700">Customer:</span>{' '}
+                <span className="font-semibold text-blue-700">{customerName || 'All Customers'}</span>
+              </div>
+              <div>
+                <span className="font-semibold text-slate-700">Generated:</span>{' '}
+                <span className="whitespace-nowrap">{moment().format('DD MMM YYYY, h:mm A')}</span>
+              </div>
             </div>
           </div>
-          <div className="bg-blue-100 !px-4 !py-2 !pb-3 rounded-lg text-center">
-            <p className="text-xs text-blue-700">Total Tickets</p>
-            <p className="text-2xl font-bold text-blue-900">{tickets.length}</p>
+          <div className="self-start sm:self-auto shrink-0 bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 px-4 py-2 rounded-lg text-center shadow-sm">
+            <p className="text-xs font-medium text-blue-700">Total Tickets</p>
+            <p className="text-xl sm:text-2xl font-bold text-indigo-900">{tickets.length}</p>
           </div>
         </div>
       </div>
 
-      {/* Table */}
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="bg-gray-100">
-            <th className="border px-3 py-2">Ticket #</th>
-            <th className="border px-3 py-2">Subject</th>
-            <th className="border px-3 py-2">Agent</th>
-            <th className="border px-3 py-2">Status</th>
-            <th className="border px-3 py-2">Priority</th>
-            <th className="border px-3 py-2">Support Level</th>
-            <th className="border px-3 py-2">Requested At</th>
-            <th className="border px-3 py-2">Updated At</th>
-          </tr>
-        </thead>
-        <tbody>
-          {tickets.map((t, i) => (
-            <tr key={t.id} className={i % 2 === 0 ? 'bg-white' : 'bg-gray-50/70'}>
-              <td className="border whitespace-nowrap px-3 py-2.5 font-mono text-xs text-blue-700 font-semibold">
-                {t.ticket_number}
-              </td>
-              <td className="border px-3 py-2">{t.subject}</td>
-              <td className="border px-3 py-2">
-                {t.agents_user ? t?.agents_user?.first_name + ' ' + t?.agents_user?.last_name : '-'}
-              </td>
-              <td className={`border px-3 py-2 ${getStatusStyle(t.status)}`}>{t.status}</td>
-              <td className={`border px-3 py-2 ${getPriorityStyle(t.sla_priority?.priority)}`}>
-                {t.sla_priority?.priority || 'N/A'}
-              </td>
-              <td className={`border  px-3 py-2 whitespace-nowrap `}>
-                {supportLevelOptions.find(o => o.id == t.support_level_id)?.lavel_name || 'N/A'}
-              </td>
-              <td className="border px-3 py-2 text-xs">
-                {moment(t.created_at).calendar(null, {
-                  sameDay: '[Today] h:mm A',
-                  lastDay: '[Yesterday] h:mm A',
-                  lastWeek: 'D MMM YYYY',
-                  sameElse: 'D MMM YYYY'
-                })}
-              </td>
-              <td className="border px-3 py-2 text-xs">
-                {moment(t.updated_at).calendar(null, {
-                  sameDay: '[Today] h:mm A',
-                  lastDay: '[Yesterday] h:mm A',
-                  lastWeek: 'D MMM YYYY',
-                  sameElse: 'D MMM YYYY'
-                })}
-              </td>
+      {/* Mobile Card View */}
+      <div className="md:hidden space-y-3">
+        {tickets.map((t, i) => {
+          const agentName = t.agents_user ? `${t.agents_user.first_name} ${t.agents_user.last_name}` : '-';
+          const supportLevel = supportLevelOptions.find(o => o.id == t.support_level_id)?.lavel_name || 'N/A';
+          const priority = t.sla_priority?.priority || 'N/A';
+
+          return (
+            <div
+              key={t.id}
+              className={`rounded-lg border border-slate-200 p-3.5 shadow-sm ${
+                i % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                  #{t.ticket_number}
+                </span>
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${getStatusStyle(t.status)}`}
+                  >
+                    {t.status}
+                  </span>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] border ${getPriorityStyle(priority)}`}
+                  >
+                    {priority}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-sm font-medium text-slate-900 mb-2.5 leading-snug">{t.subject}</p>
+
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                <div>
+                  <span className="text-slate-400">Agent:</span>{' '}
+                  <span className="font-medium text-slate-700">{agentName}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">Level:</span>{' '}
+                  <span className="font-medium text-slate-700">{supportLevel}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400">Req:</span> {formatDate(t.created_at)}
+                </div>
+                <div>
+                  <span className="text-slate-400">Upd:</span> {formatDate(t.updated_at)}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop / Tablet Table View */}
+      <div className="hidden md:block w-full overflow-x-auto rounded-lg border border-slate-200 shadow-sm">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
+                Ticket #
+              </th>
+              <th className="px-3.5 py-3 text-left font-semibold min-w-[200px] border-r border-blue-500/40">
+                Subject
+              </th>
+              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
+                Agent
+              </th>
+              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
+                Status
+              </th>
+              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
+                Priority
+              </th>
+              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
+                Support Level
+              </th>
+              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
+                Requested At
+              </th>
+              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap">Updated At</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {tickets.map((t, i) => (
+              <tr
+                key={t.id}
+                className={`${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} hover:bg-blue-50/50 transition-colors`}
+              >
+                <td className="border-r border-slate-200 whitespace-nowrap px-3.5 py-2.5 font-mono text-xs text-blue-700 font-semibold">
+                  {t.ticket_number}
+                </td>
+                <td className="border-r border-slate-200 px-3.5 py-2.5 text-slate-800">{t.subject}</td>
+                <td className="border-r border-slate-200 px-3.5 py-2.5 whitespace-nowrap text-slate-700">
+                  {t.agents_user ? `${t.agents_user.first_name} ${t.agents_user.last_name}` : '-'}
+                </td>
+                <td className="border-r border-slate-200 px-3.5 py-2.5 whitespace-nowrap">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusStyle(t.status)}`}
+                  >
+                    {t.status}
+                  </span>
+                </td>
+                <td className="border-r border-slate-200 px-3.5 py-2.5 whitespace-nowrap">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs border ${getPriorityStyle(t.sla_priority?.priority)}`}
+                  >
+                    {t.sla_priority?.priority || 'N/A'}
+                  </span>
+                </td>
+                <td className="border-r border-slate-200 px-3.5 py-2.5 whitespace-nowrap text-slate-700">
+                  {supportLevelOptions.find(o => o.id == t.support_level_id)?.lavel_name || 'N/A'}
+                </td>
+                <td className="border-r border-slate-200 px-3.5 py-2.5 text-xs whitespace-nowrap text-slate-600">
+                  {formatDate(t.created_at)}
+                </td>
+                <td className="px-3.5 py-2.5 text-xs whitespace-nowrap text-slate-600">
+                  {formatDate(t.updated_at)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 };

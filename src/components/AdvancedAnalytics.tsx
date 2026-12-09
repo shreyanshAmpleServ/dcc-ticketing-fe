@@ -11,14 +11,17 @@ import {
   Clock,
   Download,
   ExternalLink,
+  FileText,
   Layers,
   Star,
   Target,
   Ticket as TicketIcon,
   TrendingUp,
-  Users
+  Users,
+  X
 } from 'lucide-react';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   Area,
@@ -170,6 +173,26 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
 
   const dashboardRef = useRef<HTMLDivElement | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [pdfFilename, setPdfFilename] = useState<string>('');
+  const [pdfOrientation, setPdfOrientation] = useState<'portrait' | 'landscape'>('portrait');
+
+  useEffect(() => {
+    return () => {
+      if (pdfPreviewUrl) {
+        URL.revokeObjectURL(pdfPreviewUrl);
+      }
+    };
+  }, [pdfPreviewUrl]);
+
+  useEffect(() => {
+    if (!pdfPreviewUrl) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [pdfPreviewUrl]);
 
   const scopeQuery = selectedAgentId ? { user_id: selectedAgentId } : {};
 
@@ -308,7 +331,7 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
     return [String(value), 'Tickets'];
   }
 
-  const handleExportPdf = async () => {
+  const generatePdfPreview = async (orientation: 'portrait' | 'landscape' = pdfOrientation) => {
     if (!dashboardRef.current) return;
     setExportingPdf(true);
     try {
@@ -316,31 +339,121 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
         scale: 2,
         useCORS: true,
         logging: false,
-        windowWidth: document.documentElement.scrollWidth,
-        windowHeight: document.documentElement.scrollHeight
+        backgroundColor: '#f8fafc',
+        windowWidth: Math.max(document.documentElement.scrollWidth, 1024),
+        windowHeight: document.documentElement.scrollHeight,
+        onclone: (_clonedDoc, clonedEl) => {
+          if (window.innerWidth < 1024) {
+            clonedEl.style.width = '1024px';
+            clonedEl.style.padding = '16px';
+          }
+        }
       });
 
-      const imgData = canvas.toDataURL('image/png');
       const pdf = new jsPDF({
-        orientation: 'portrait',
+        orientation,
         unit: 'pt',
         format: 'a4'
       });
 
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
-      const imgProps = (pdf as any).getImageProperties(imgData);
-      const ratio = Math.min(pageWidth / imgProps.width, pageHeight / imgProps.height);
+      const margin = 24;
+      const footerHeight = 22;
+      const headerHeight = 52;
+      const contentWidth = pageWidth - margin * 2;
 
-      pdf.addImage(
-        imgData,
-        'PNG',
-        (pageWidth - imgProps.width * ratio) / 2,
-        16,
-        imgProps.width * ratio,
-        imgProps.height * ratio
+      const selectedAgentObj = agentOptions.find((u: any) => String(u.id) === selectedAgentId);
+      const scopeLabel = selectedAgentId
+        ? `${selectedAgentObj?.first_name || ''} ${selectedAgentObj?.last_name || ''}`.trim() ||
+          selectedAgentObj?.email ||
+          'Selected Agent'
+        : 'All Agents (Team)';
+      const generatedAt = format(new Date(), 'yyyy-MM-dd HH:mm');
+      const dateRangeLabel = `${fromIso.slice(0, 10)} to ${toIso.slice(0, 10)}`;
+
+      // Draw clean report header on page 1
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(15);
+      pdf.setTextColor(15, 23, 42);
+      pdf.text('Advanced Analytics & Performance Report', margin, margin + 14);
+
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(9);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(
+        `Date Range: ${dateRangeLabel}   |   Scope: ${scopeLabel}   |   Generated: ${generatedAt}`,
+        margin,
+        margin + 30
       );
-      pdf.save(`analytics_${fromIso.slice(0, 10)}_to_${toIso.slice(0, 10)}.pdf`);
+
+      pdf.setDrawColor(226, 232, 240);
+      pdf.setLineWidth(0.75);
+      pdf.line(margin, margin + 40, pageWidth - margin, margin + 40);
+
+      // Paginate canvas cleanly across A4 pages
+      const scaleFactor = contentWidth / canvas.width;
+      let sourceY = 0;
+      let pageIndex = 0;
+
+      while (sourceY < canvas.height) {
+        if (pageIndex > 0) {
+          pdf.addPage();
+        }
+
+        const topY = pageIndex === 0 ? margin + headerHeight : margin;
+        const availableHeightPt = pageHeight - topY - margin - footerHeight;
+        const sliceHeightPx = Math.min(
+          Math.floor(availableHeightPt / scaleFactor),
+          canvas.height - sourceY
+        );
+
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = sliceHeightPx;
+        const sliceCtx = sliceCanvas.getContext('2d');
+        if (sliceCtx) {
+          sliceCtx.fillStyle = '#f8fafc';
+          sliceCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+          sliceCtx.drawImage(
+            canvas,
+            0,
+            sourceY,
+            canvas.width,
+            sliceHeightPx,
+            0,
+            0,
+            canvas.width,
+            sliceHeightPx
+          );
+        }
+
+        const sliceImgData = sliceCanvas.toDataURL('image/png');
+        const renderedHeightPt = sliceHeightPx * scaleFactor;
+        pdf.addImage(sliceImgData, 'PNG', margin, topY, contentWidth, renderedHeightPt);
+
+        sourceY += sliceHeightPx;
+        pageIndex += 1;
+      }
+
+      // Add subtle footer with page numbers on every page
+      const totalPages = pdf.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i++) {
+        pdf.setPage(i);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8);
+        pdf.setTextColor(148, 163, 184);
+        pdf.text('DCC Ticketing Analytics', margin, pageHeight - 12);
+        pdf.text(`Page ${i} of ${totalPages}`, pageWidth - margin, pageHeight - 12, { align: 'right' });
+      }
+
+      const blob = pdf.output('blob');
+      const url = URL.createObjectURL(blob);
+      setPdfPreviewUrl(prev => {
+        if (prev) URL.revokeObjectURL(prev);
+        return url;
+      });
+      setPdfFilename(`analytics_${fromIso.slice(0, 10)}_to_${toIso.slice(0, 10)}.pdf`);
     } catch (err) {
       console.error('PDF export failed', err);
     } finally {
@@ -348,23 +461,62 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
     }
   };
 
+  const handleExportPdf = () => generatePdfPreview(pdfOrientation);
+
+  const handleOrientationChange = (nextOrientation: 'portrait' | 'landscape') => {
+    setPdfOrientation(nextOrientation);
+    generatePdfPreview(nextOrientation);
+  };
+
+  const handleDownloadPdf = () => {
+    if (!pdfPreviewUrl) return;
+    const link = document.createElement('a');
+    link.href = pdfPreviewUrl;
+    link.download = pdfFilename || 'analytics_report.pdf';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleClosePreview = () => {
+    if (pdfPreviewUrl) {
+      URL.revokeObjectURL(pdfPreviewUrl);
+    }
+    setPdfPreviewUrl(null);
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 sm:space-y-4 pb-4 sm:pb-0">
       {/* Header */}
-      <div className="flex flex-wrap justify-between items-center gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900">Advanced Analytics &amp; Performance</h1>
-          <p className="text-xs sm:text-sm text-slate-500">
-            Real-time ticket volume, SLA health, customer demand, and agent performance
-          </p>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3 w-full">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-bold text-slate-900 tracking-tight">
+              Advanced Analytics &amp; Performance
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Real-time ticket volume, SLA health, customer demand, and agent performance
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={exportingPdf}
+            title="Export PDF"
+            aria-label="Export PDF"
+            className="sm:hidden shrink-0 justify-center bg-blue-600 text-white p-2.5 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all flex items-center text-xs font-medium shadow-sm disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className={`grid ${isAdmin ? 'grid-cols-2' : 'grid-cols-1'} sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full`}>
           {isAdmin && (
             <select
               value={selectedAgentId}
               onChange={e => setSelectedAgentId(e.target.value)}
-              className="border border-slate-200 bg-white rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full sm:w-auto border border-slate-200 bg-white rounded-xl sm:rounded-lg px-2.5 sm:px-3 py-2.5 sm:py-2 text-xs sm:text-sm text-slate-700 shadow-sm sm:shadow-none focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">All Agents (Team)</option>
               {agentOptions.map((u: any) => (
@@ -378,7 +530,7 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
           <select
             value={timeRange}
             onChange={e => setTimeRange(e.target.value as TimeRange)}
-            className="border border-slate-200 bg-white rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full sm:w-auto border border-slate-200 bg-white rounded-xl sm:rounded-lg px-2.5 sm:px-3 py-2.5 sm:py-2 text-xs sm:text-sm text-slate-700 shadow-sm sm:shadow-none focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
             <option value="7d">Last 7 days</option>
             <option value="30d">Last 30 days</option>
@@ -391,18 +543,20 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
             type="button"
             onClick={handleExportPdf}
             disabled={exportingPdf}
-            className="bg-blue-600 text-white px-3.5 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center text-xs sm:text-sm font-medium disabled:opacity-50"
+            title="Export PDF"
+            aria-label="Export PDF"
+            className="hidden sm:flex shrink-0 justify-center bg-blue-600 text-white px-3.5 py-2 rounded-lg hover:bg-blue-700 active:scale-[0.98] transition-all items-center text-sm font-medium shadow-sm disabled:opacity-50"
           >
-            <Download className="mr-1.5 h-4 w-4" />
-            {exportingPdf ? 'Exporting...' : 'Export PDF'}
+            <Download className="h-4 w-4 mr-1.5" />
+            <span>{exportingPdf ? 'Exporting...' : 'Export PDF'}</span>
           </button>
         </div>
       </div>
 
       {/* Printable Report Area */}
-      <div ref={dashboardRef} className="space-y-4">
+      <div ref={dashboardRef} className="space-y-3 sm:space-y-4">
         {/* Top 4 KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {analiticsLoading
             ? Array.from({ length: 4 }).map((_, i) => <KpiSkeleton key={i} />)
             : kpiCards.map((kpi, idx) => {
@@ -410,15 +564,15 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
                 return (
                   <div
                     key={idx}
-                    className="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-5 flex items-center justify-between gap-3"
+                    className="bg-white rounded-2xl sm:rounded-xl shadow-sm border border-slate-200/80 p-3.5 sm:p-5 flex items-start sm:items-center justify-between gap-2.5 sm:gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-slate-500">{kpi.title}</p>
-                      <p className="text-2xl font-bold text-slate-900 mt-1 truncate">{kpi.value}</p>
-                      <p className="text-[11px] text-slate-400 mt-1 truncate">{kpi.subtext}</p>
+                      <p className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">{kpi.title}</p>
+                      <p className="text-xl sm:text-2xl font-bold text-slate-900 mt-1 truncate">{kpi.value}</p>
+                      <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 sm:mt-1 truncate">{kpi.subtext}</p>
                     </div>
-                    <div className={`${kpi.color} p-2.5 rounded-xl shrink-0`}>
-                      <Icon className="h-5 w-5 text-white" />
+                    <div className={`${kpi.color} p-2 sm:p-2.5 rounded-xl shrink-0 shadow-sm`}>
+                      <Icon className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
                     </div>
                   </div>
                 );
@@ -426,7 +580,7 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
         </div>
 
         {/* Ticket Volume & Health Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
           <div className="bg-white rounded-xl border border-slate-200 px-4 py-3">
             <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
               <TicketIcon className="h-3.5 w-3.5 text-blue-500" />
@@ -720,25 +874,27 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
           )}
 
           {/* Top Customers Table */}
-          <div className="lg:col-span-7 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+          <div className="lg:col-span-7 bg-white rounded-2xl sm:rounded-xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-indigo-600" />
                 <div>
-                  <h2 className="text-base font-semibold text-slate-900">Top Customers by Ticket Volume</h2>
-                  <p className="text-[11px] text-slate-500">Click any customer to open details &amp; full report</p>
+                  <h2 className="text-sm sm:text-base font-semibold text-slate-900">Top Customers by Ticket Volume</h2>
+                  <p className="text-[11px] text-slate-500">Tap any customer to open details &amp; full report</p>
                 </div>
               </div>
             </div>
+
+            {/* Customers Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-2.5">Customer</th>
-                    <th className="px-3 py-2.5 text-right">Total</th>
-                    <th className="px-3 py-2.5 text-right">Active</th>
-                    <th className="px-3 py-2.5 text-right">Resolved</th>
-                    <th className="px-3 py-2.5 text-right">Breached</th>
+                    <th className="px-3 sm:px-4 py-2.5 whitespace-nowrap">Customer</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Total</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Active</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Resolved</th>
+                    <th className="px-3 sm:px-3 py-2.5 text-right whitespace-nowrap">Breached</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -753,19 +909,19 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
                       <tr
                         key={`${c.customerId ?? c.name}-${i}`}
                         onClick={() => c.customerId && navigate(`/customers/${c.customerId}?tab=report`)}
-                        className={c.customerId ? 'cursor-pointer hover:bg-blue-50/50 transition-colors' : ''}
+                        className={c.customerId ? 'cursor-pointer hover:bg-blue-50/50 active:bg-slate-50 transition-colors' : ''}
                       >
-                        <td className="px-4 py-2.5">
+                        <td className="px-3 sm:px-4 py-2.5 min-w-[140px] sm:min-w-0">
                           <div className="font-semibold text-slate-800 flex items-center gap-1">
-                            <span>{c.name}</span>
-                            {c.customerId && <ExternalLink className="h-3 w-3 text-blue-600 opacity-70" />}
+                            <span className="truncate max-w-[160px] sm:max-w-none">{c.name}</span>
+                            {c.customerId && <ExternalLink className="h-3 w-3 text-blue-600 opacity-70 shrink-0" />}
                           </div>
-                          {c.email && <div className="text-[11px] text-slate-400">{c.email}</div>}
+                          {c.email && <div className="text-[11px] text-slate-400 truncate max-w-[170px] sm:max-w-none">{c.email}</div>}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-bold text-slate-900">{c.totalTickets}</td>
-                        <td className="px-3 py-2.5 text-right text-amber-700 font-medium">{c.openTickets}</td>
-                        <td className="px-3 py-2.5 text-right text-emerald-700 font-medium">{c.resolvedTickets}</td>
-                        <td className="px-3 py-2.5 text-right text-red-600 font-medium">{c.slaBreached}</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right font-bold text-slate-900 whitespace-nowrap">{c.totalTickets}</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-amber-700 font-medium whitespace-nowrap">{c.openTickets}</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-emerald-700 font-medium whitespace-nowrap">{c.resolvedTickets}</td>
+                        <td className="px-3 sm:px-3 py-2.5 text-right text-red-600 font-medium whitespace-nowrap">{c.slaBreached}</td>
                       </tr>
                     ))
                   )}
@@ -776,34 +932,38 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
         </div>
 
         {/* Detailed Agent Performance Table */}
-        <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
+        <div className="bg-white rounded-2xl sm:rounded-xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">Detailed Agent &amp; User Performance</h2>
+              <h2 className="text-sm sm:text-base font-semibold text-slate-900">Detailed Agent &amp; User Performance</h2>
               <p className="text-[11px] text-slate-500">
-                Click any agent to open their detailed profile and year/month ticket report
+                Tap any agent to open their detailed profile and year/month ticket report
               </p>
             </div>
           </div>
+
+          {/* Agent Performance Table */}
           <div className="overflow-x-auto">
             {agentsLoading ? (
-              <TableSkeleton />
+              <div className="p-3 sm:p-0">
+                <TableSkeleton />
+              </div>
             ) : (
               <table className="min-w-full divide-y divide-slate-200 text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase text-[11px]">
                   <tr>
-                    <th className="px-4 py-2.5 text-left">Agent / User</th>
-                    <th className="px-3 py-2.5 text-right">Assigned</th>
-                    <th className="px-3 py-2.5 text-right">Active</th>
-                    <th className="px-3 py-2.5 text-right">Resolved</th>
-                    <th className="px-3 py-2.5 text-right">Res. Rate</th>
-                    <th className="px-3 py-2.5 text-right">Avg FRT</th>
-                    <th className="px-3 py-2.5 text-right">Avg Res</th>
-                    <th className="px-3 py-2.5 text-right">Replies</th>
-                    <th className="px-3 py-2.5 text-right">Time</th>
-                    <th className="px-3 py-2.5 text-right">SLA %</th>
-                    <th className="px-3 py-2.5 text-right">CSAT</th>
-                    <th className="px-4 py-2.5 text-right">Score</th>
+                    <th className="px-3 sm:px-4 py-2.5 text-left whitespace-nowrap">Agent / User</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Assigned</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Active</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Resolved</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Res. Rate</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Avg FRT</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Avg Res</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Replies</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">Time</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">SLA %</th>
+                    <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">CSAT</th>
+                    <th className="px-3 sm:px-4 py-2.5 text-right whitespace-nowrap">Score</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-slate-100">
@@ -812,12 +972,12 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
                       <tr
                         key={a.agentId}
                         onClick={() => navigate(`/users/${a.agentId}?tab=report`)}
-                        className="hover:bg-blue-50/50 cursor-pointer transition-colors"
+                        className="hover:bg-blue-50/50 active:bg-slate-50 cursor-pointer transition-colors"
                       >
-                        <td className="px-4 py-2.5 whitespace-nowrap">
+                        <td className="px-3 sm:px-4 py-2.5 whitespace-nowrap">
                           <div className="font-semibold text-slate-900 flex items-center gap-1">
                             <span>{a.name}</span>
-                            <ExternalLink className="h-3 w-3 text-blue-600 opacity-70" />
+                            <ExternalLink className="h-3 w-3 text-blue-600 opacity-70 shrink-0" />
                           </div>
                           {(a.role || a.department) && (
                             <div className="text-[11px] text-slate-400">
@@ -825,19 +985,19 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
                             </div>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-semibold text-slate-900">{a.totalTickets}</td>
-                        <td className="px-3 py-2.5 text-right text-amber-700">
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right font-semibold text-slate-900 whitespace-nowrap">{a.totalTickets}</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-amber-700 whitespace-nowrap">
                           {(a.openTickets ?? 0) + (a.inProgressTickets ?? 0)}
                         </td>
-                        <td className="px-3 py-2.5 text-right text-emerald-700 font-semibold">{a.resolvedTickets}</td>
-                        <td className="px-3 py-2.5 text-right text-slate-700">{a.resolutionRate ?? 0}%</td>
-                        <td className="px-3 py-2.5 text-right text-slate-700">{a.avgResponseTime ?? 0}m</td>
-                        <td className="px-3 py-2.5 text-right text-slate-700">{a.avgResolutionTime ?? 0}h</td>
-                        <td className="px-3 py-2.5 text-right text-slate-700">{a.commentsCount ?? 0}</td>
-                        <td className="px-3 py-2.5 text-right text-slate-700">
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-emerald-700 font-semibold whitespace-nowrap">{a.resolvedTickets}</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">{a.resolutionRate ?? 0}%</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">{a.avgResponseTime ?? 0}m</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">{a.avgResolutionTime ?? 0}h</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">{a.commentsCount ?? 0}</td>
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
                           {formatMinutes(a.timeSpentMinutes ?? 0)}
                         </td>
-                        <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">
                           <span
                             className={`font-semibold ${
                               a.slaCompliance >= 90
@@ -850,12 +1010,12 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
                             {a.slaCompliance}%
                           </span>
                         </td>
-                        <td className="px-3 py-2.5 text-right text-slate-700">
+                        <td className="px-2.5 sm:px-3 py-2.5 text-right text-slate-700 whitespace-nowrap">
                           {a.customerSatisfaction !== null && a.customerSatisfaction !== undefined
                             ? `${a.customerSatisfaction}/5`
                             : '—'}
                         </td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                        <td className="px-3 sm:px-4 py-2.5 text-right whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
                               (a.performanceScore ?? 0) >= 80
@@ -883,6 +1043,108 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
           </div>
         </div>
       </div>
+
+      {/* PDF Export Preview Modal */}
+      {pdfPreviewUrl &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-6 overscroll-contain"
+            role="dialog"
+            aria-modal="true"
+            aria-label="PDF Export Preview"
+          >
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl h-[90dvh] sm:h-[88vh] flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-2 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
+                    PDF Export Preview
+                  </h2>
+                  <p className="text-xs text-slate-500 truncate">{pdfFilename}</p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {/* Orientation Toggle */}
+                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+                  <button
+                    type="button"
+                    disabled={exportingPdf}
+                    onClick={() => handleOrientationChange('portrait')}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                      pdfOrientation === 'portrait'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Portrait
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingPdf}
+                    onClick={() => handleOrientationChange('landscape')}
+                    className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                      pdfOrientation === 'landscape'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Landscape
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleClosePreview}
+                  aria-label="Close preview"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* PDF Viewer */}
+            <div className="flex-1 bg-slate-100 relative overflow-hidden">
+              {exportingPdf && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/75 backdrop-blur-xs">
+                  <span className="text-sm font-medium text-slate-700">Updating preview...</span>
+                </div>
+              )}
+              <iframe
+                src={pdfPreviewUrl}
+                title="Analytics PDF Preview"
+                className="w-full h-full border-0"
+              />
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-slate-200 bg-white">
+              <button
+                type="button"
+                onClick={handleClosePreview}
+                className="px-4 py-2 rounded-lg border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={exportingPdf}
+                className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700 active:scale-[0.98] transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+              >
+                <Download className="h-4 w-4" />
+                Download PDF
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 };

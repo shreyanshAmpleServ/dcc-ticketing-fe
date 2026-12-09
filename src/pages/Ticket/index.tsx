@@ -722,7 +722,7 @@ const TicketManagement = () => {
             Add Ticket
           </Button>
           <PrintRounded
-            className="hidden sm:inline-flex cursor-pointer !text-primary-700 hover:scale-105 transition shrink-0"
+            className="!hidden sm:!inline-flex cursor-pointer !text-primary-700 hover:scale-105 transition shrink-0"
             onClick={() => setShowPrintModal(true)}
           />
         </div>

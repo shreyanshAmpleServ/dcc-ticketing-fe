@@ -209,7 +209,7 @@ export default function CustomerInfoManage({ ticket }: Props) {
                   Tickets This Year ({currentYear})
                 </span>
                 <span
-                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 ${
                     hasLimit && customerYearTicketCount >= Number(ticketLimit)
                       ? 'bg-red-50 text-red-700 border-red-200'
                       : 'bg-indigo-50 text-indigo-700 border-indigo-200'
@@ -224,7 +224,7 @@ export default function CustomerInfoManage({ ticket }: Props) {
                   <TicketIcon className="h-3 w-3 text-slate-400" />
                   Total Tickets Created
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-blue-50 text-blue-700 border-blue-200">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap shrink-0 bg-blue-50 text-blue-700 border-blue-200">
                   {customerTicketCount} total
                 </span>
               </div>
@@ -234,7 +234,7 @@ export default function CustomerInfoManage({ ticket }: Props) {
                 <span className="block text-[11px] font-medium text-slate-500 mb-1.5">
                   Tickets by Support Level
                 </span>
-                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
+                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   {[
                     { key: 'L1', label: 'L1', count: l1Count, cls: 'bg-blue-50/80 border-blue-100 text-blue-700 hover:bg-blue-100/80' },
                     { key: 'L2', label: 'L2', count: l2Count, cls: 'bg-indigo-50/80 border-indigo-100 text-indigo-700 hover:bg-indigo-100/80' },

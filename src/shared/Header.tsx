@@ -4,7 +4,7 @@ import AivaAssistant from 'components/AivaAssistant';
 import NotificationBell from 'components/NotificationBell';
 import React from 'react';
 import TicketSearchDropdown from './HeaderSearch';
-import { Menu, ArrowLeftToLine, ArrowRightToLine } from 'lucide-react';
+import { ArrowLeftToLine, ArrowRightToLine } from 'lucide-react';
 import ticketingLogo from '../assets/ticketing_logo.jpg';
 interface HeaderProps {
   onToggleSidebar?: () => void;
@@ -16,17 +16,16 @@ const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onToggleCollapse, isCo
   return (
     <header className="bg-white shadow-sm border-b border-gray-200 h-16 fixed inset-x-0 top-0 z-50">
       <div className="mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-        {/* Left: hamburger + brand */}
+        {/* Left: brand + sidebar toggle */}
         <div className="flex items-center gap-3">
-          <button
-            onClick={onToggleSidebar}
-            aria-label="Toggle menu"
-            className="p-2 rounded-md text-gray-600 hover:bg-gray-100 md:hidden"
+          <div
+            className="flex items-center cursor-pointer md:cursor-default"
+            onClick={() => {
+              if (window.innerWidth < 768) {
+                onToggleSidebar?.();
+              }
+            }}
           >
-            <Menu size={18} />
-          </button>
-
-          <div className="flex items-center">
             <img
               src={ticketingLogo}
               alt="DoubleClick IT Support"
@@ -37,6 +36,15 @@ const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onToggleCollapse, isCo
               <p className="text-xs md:text-sm text-gray-500">Ticketing System</p>
             </div>
           </div>
+
+          {/* Mobile Sidebar Toggle Button */}
+          <button
+            onClick={onToggleSidebar}
+            aria-label="Toggle menu"
+            className="p-2 rounded-md text-gray-600 hover:bg-gray-100 md:hidden"
+          >
+            <ArrowLeftToLine size={20} className="!font-bold" />
+          </button>
           {/* Desktop Collapse Button */}
           <button className="hidden md:block p-2 rounded-md hover:bg-gray-100 text-gray-600" onClick={onToggleCollapse}>
             {isCollapsed ? (
@@ -58,7 +66,9 @@ const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onToggleCollapse, isCo
         <div className="flex items-center space-x-2 sm:space-x-3">
           <AivaAssistant />
           <NotificationBell />
-          <ProfileMenu />
+          <div className="hidden md:block">
+            <ProfileMenu />
+          </div>
         </div>
       </div>
     </header>
