@@ -41,7 +41,7 @@ const Login: React.FC = () => {
         } else {
           localStorage.removeItem(REMEMBERED_EMAIL_KEY);
         }
-        await login({ email: trimmedEmail, password: values.password });
+        await login({ email: trimmedEmail, password: values.password }, rememberMe);
       } finally {
         setIsSubmitting(false);
       }

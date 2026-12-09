@@ -4,6 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUserFn, loginFn, logoutFn, type LoginCredentials } from 'services/authentication';
 import { myPermissionsFn } from 'services/Roles';
 import { User } from 'types/index';
+import { clearAuthSession, getAuthToken, setAuthSession } from 'utils/authStorage';
 import { isAdminUser } from 'utils/isAdminUser';
 
 const ALL_DEFAULT_SECTIONS = [
@@ -28,7 +29,7 @@ interface AuthContextType {
   permissions: string[];
   permissionsLoading: boolean;
   hasSectionPermission: (sectionKey?: string) => boolean;
-  login: (credentials: LoginCredentials) => Promise<void>;
+  login: (credentials: LoginCredentials, rememberMe?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   refetchUser: () => void;
 }
@@ -45,7 +46,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
-  const hasToken = !!localStorage.getItem('auth_token');
+  const hasToken = !!getAuthToken();
 
   const {
     data: user = null,
@@ -62,17 +63,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     if (error && hasToken) {
-      localStorage.removeItem('auth_token');
+      clearAuthSession();
       queryClient.clear();
       navigate('/login', { replace: true });
     }
   }, [error, hasToken, queryClient, navigate]);
 
   const loginMutation = useMutation({
-    mutationFn: loginFn,
-    onSuccess: data => {
-      localStorage.setItem('auth_token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
+    mutationFn: ({ credentials }: { credentials: LoginCredentials; rememberMe: boolean }) => loginFn(credentials),
+    onSuccess: (data, variables) => {
+      setAuthSession(data.token, data.user, variables.rememberMe);
       queryClient.setQueryData(authKeys.user(), { user: data.user });
       navigate('/dashboard', { replace: true });
     },
@@ -85,22 +85,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const logoutMutation = useMutation({
     mutationFn: logoutFn,
     onSuccess: () => {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('user');
+      clearAuthSession();
       queryClient.clear();
       navigate('/login', { replace: true });
     },
     onError: error => {
-      localStorage.removeItem('auth_token');
-      localStorage.removeItem('user');
+      clearAuthSession();
       queryClient.clear();
       navigate('/login', { replace: true });
       console.error('Logout error:', error);
     }
   });
 
-  const login = async (credentials: LoginCredentials) => {
-    await loginMutation.mutateAsync(credentials);
+  const login = async (credentials: LoginCredentials, rememberMe = true) => {
+    await loginMutation.mutateAsync({ credentials, rememberMe });
   };
 
   const logout = async () => {

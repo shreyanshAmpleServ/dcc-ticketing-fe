@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getAuthToken } from '../utils/authStorage';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -25,7 +26,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, sectionKey })
   const { isAuthenticated, isLoading, hasSectionPermission, permissionsLoading } = useAuth();
   const location = useLocation();
 
-  const hasToken = !!localStorage.getItem('auth_token');
+  const hasToken = !!getAuthToken();
 
   if (isLoading && hasToken) {
     return (

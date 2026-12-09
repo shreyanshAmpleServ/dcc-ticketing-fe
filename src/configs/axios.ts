@@ -1,4 +1,5 @@
 import axios, { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { clearAuthSession, getAuthToken } from 'utils/authStorage';
 // import dotenv from 'dotenv';
 // dotenv.config();
 /**
@@ -17,7 +18,7 @@ const createAxiosInstance = (baseURL: string): AxiosInstance => {
 
   instance.interceptors.request.use(
     (config: InternalAxiosRequestConfig<any>) => {
-      const token = localStorage.getItem('auth_token');
+      const token = getAuthToken();
       if (token) {
         const Authorization = 'Bearer ' + token;
         config.headers.set('Authorization', Authorization);
@@ -38,8 +39,7 @@ const createAxiosInstance = (baseURL: string): AxiosInstance => {
     async (error: AxiosError) => {
       if (error.response?.status === 401 && window.location.pathname !== '/login') {
         // Clear all stored auth data
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('user');
+        clearAuthSession();
         // localStorage.clear();
         window.location.href = '/login';
         return Promise.reject({

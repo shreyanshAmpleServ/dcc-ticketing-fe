@@ -3,6 +3,7 @@ import ProtectedRoute from 'components/ProtectedRoute';
 import PublicRoute from 'components/PublicRoute';
 // import SharedTicketViews from 'components/SharedTicketViews';
 import { AuthProvider, useAuth } from 'context/AuthContext';
+import { getAuthToken } from 'utils/authStorage';
 import Analytics from 'pages/Analytics';
 import CustomerManagement from 'pages/Customers';
 import CustomerDetail from 'pages/Customers/CustomerDetail';
@@ -283,7 +284,7 @@ const ROUTE_SECTION_MAP: Record<string, string> = {
 
 const RootRedirect = () => {
   const { isAuthenticated, isLoading } = useAuth();
-  const hasToken = !!localStorage.getItem('auth_token');
+  const hasToken = !!getAuthToken();
 
   if (isLoading && hasToken) {
     return (
