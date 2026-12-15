@@ -32,7 +32,7 @@ export default function ProfileMenu() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const { user } = useAuth();
+  const { user, logout, isLoading } = useAuth();
 
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() || 'User';
   const roleName = user?.user_role?.name || '';
@@ -95,11 +95,15 @@ export default function ProfileMenu() {
     changePassword({ id: user?.id, password_hash: password });
   };
 
-  const handleLogout = () => {
-    localStorage.clear();
-    navigate('/login');
-    setShowLogoutModal(false);
-    setIsOpen(false);
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // AuthContext logoutMutation.onError handles session cleanup and redirect
+    } finally {
+      setShowLogoutModal(false);
+      setIsOpen(false);
+    }
   };
 
   const openPasswordModal = () => {
@@ -325,6 +329,7 @@ export default function ProfileMenu() {
                 <Button
                   color="danger"
                   onClick={handleLogout}
+                  loading={isLoading}
                   fullWidth
                   size="lg"
                   sx={

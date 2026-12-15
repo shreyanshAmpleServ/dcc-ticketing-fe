@@ -34,7 +34,7 @@ import { useAuth } from 'context/AuthContext';
 import QuickStats from 'pages/Quick Stats';
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { changeUserPasswordFn } from 'services/users';
 
 const navigation = [
@@ -58,8 +58,7 @@ interface SidebarProps {
 }
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
   const location = useLocation();
-  const navigate = useNavigate();
-  const { user, hasSectionPermission } = useAuth();
+  const { user, hasSectionPermission, logout, isLoading } = useAuth();
   const visibleNavigation = navigation.filter(item => hasSectionPermission(item.sectionKey));
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -111,11 +110,15 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
     changePassword({ id: user?.id, password_hash: password });
   };
 
-  const handleLogout = () => {
-    localStorage.clear();
-    navigate('/login');
-    setShowLogoutModal(false);
-    onClose();
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // AuthContext logoutMutation.onError handles session cleanup and redirect
+    } finally {
+      setShowLogoutModal(false);
+      onClose();
+    }
   };
 
   const openPasswordModal = () => {
@@ -378,7 +381,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
               <Button variant="outlined" color="neutral" onClick={() => setShowLogoutModal(false)}>
                 Cancel
               </Button>
-              <Button color="danger" onClick={handleLogout} startDecorator={<LogOut size={18} />}>
+              <Button color="danger" onClick={handleLogout} loading={isLoading} startDecorator={<LogOut size={18} />}>
                 Logout
               </Button>
             </div>
