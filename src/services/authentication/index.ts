@@ -17,6 +17,10 @@ export interface LoginCredentials {
    * Password for login
    */
   password: string;
+  /**
+   * Cloudflare Turnstile verification token
+   */
+  captchaToken?: string;
 }
 
 export interface AuthResponse {
@@ -40,9 +44,11 @@ export interface AuthResponse {
  * @param {LoginCredentials} credentials - Login credentials
  * @returns {Promise<AuthResponse>} - Auth response
  */
-export const loginFn = async ({ email, password }: LoginCredentials): Promise<AuthResponse> => {
+export const loginFn = async ({ email, password, captchaToken }: LoginCredentials): Promise<AuthResponse> => {
   try {
-    const response = await withToast(() => axiosInstance.post<AuthResponse>('auth/login', { email, password }));
+    const response = await withToast(() =>
+      axiosInstance.post<AuthResponse>('auth/login', { email, password, captchaToken })
+    );
     return response.data;
   } catch (error) {
     throw error;

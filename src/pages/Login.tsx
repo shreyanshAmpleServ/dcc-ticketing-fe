@@ -1,18 +1,23 @@
 import { useFormik } from 'formik';
 import { ArrowRight, Clock, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import TurnstileCaptcha, { TurnstileCaptchaHandle } from 'components/TurnstileCaptcha';
 import { useAuth } from 'context/AuthContext';
 import CustomInput from 'shared/CustomInput';
 import ticketingLogo from '../assets/ticketing_logo.jpg';
 
 const REMEMBERED_EMAIL_KEY = 'remembered_login_email';
+const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 
 const Login: React.FC = () => {
   const { login, isLoading } = useAuth();
   const savedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY) || '';
   const [rememberMe, setRememberMe] = useState<boolean>(Boolean(savedEmail));
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string>('');
+  const [captchaError, setCaptchaError] = useState<string>('');
+  const captchaRef = useRef<TurnstileCaptchaHandle | null>(null);
 
   const formik = useFormik({
     initialValues: {
@@ -33,15 +38,27 @@ const Login: React.FC = () => {
       return errors;
     },
     onSubmit: async values => {
+      if (TURNSTILE_SITE_KEY && !captchaToken) {
+        setCaptchaError('Please complete the security verification before signing in.');
+        return;
+      }
+
       const trimmedEmail = values.email.trim();
       setIsSubmitting(true);
+      setCaptchaError('');
       try {
         if (rememberMe) {
           localStorage.setItem(REMEMBERED_EMAIL_KEY, trimmedEmail);
         } else {
           localStorage.removeItem(REMEMBERED_EMAIL_KEY);
         }
-        await login({ email: trimmedEmail, password: values.password }, rememberMe);
+        await login(
+          { email: trimmedEmail, password: values.password, captchaToken: captchaToken || undefined },
+          rememberMe
+        );
+      } catch {
+        setCaptchaToken('');
+        captchaRef.current?.reset();
       } finally {
         setIsSubmitting(false);
       }
@@ -127,7 +144,7 @@ const Login: React.FC = () => {
           </div>
 
           {/* Right Sign-In Form */}
-          <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center bg-white">
+          <div className="lg:col-span-7 p-5 sm:p-8 flex flex-col justify-center bg-white">
             {/* Mobile / Tablet Brand Header */}
             <div className="lg:hidden flex flex-col items-center text-center mb-5">
               <img
@@ -191,6 +208,26 @@ const Login: React.FC = () => {
                   Forgot password?
                 </Link>
               </div>
+
+              {TURNSTILE_SITE_KEY && (
+                <TurnstileCaptcha
+                  ref={captchaRef}
+                  siteKey={TURNSTILE_SITE_KEY}
+                  onVerify={token => {
+                    setCaptchaToken(token);
+                    setCaptchaError('');
+                  }}
+                  onExpire={() => {
+                    setCaptchaToken('');
+                  }}
+                  onError={msg => {
+                    setCaptchaToken('');
+                    setCaptchaError(msg);
+                  }}
+                  error={captchaError}
+                  disabled={isPending}
+                />
+              )}
 
               <button
                 type="submit"
