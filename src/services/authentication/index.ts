@@ -18,20 +18,9 @@ export interface LoginCredentials {
    */
   password: string;
   /**
-   * Server-issued captcha challenge ID
+   * Cloudflare Turnstile verification token
    */
-  captchaId: string;
-  /**
-   * User-entered captcha characters
-   */
-  captchaInput: string;
-}
-
-export interface CaptchaResponse {
-  success: boolean;
-  captchaId: string;
-  image: string;
-  expiresIn: number;
+  captchaToken?: string;
 }
 
 export interface AuthResponse {
@@ -50,25 +39,15 @@ export interface AuthResponse {
 }
 
 /**
- * Fetch a new CAPTCHA challenge
- *
- * @returns {Promise<CaptchaResponse>} - Captcha ID and SVG image data URL
- */
-export const getCaptchaFn = async (): Promise<CaptchaResponse> => {
-  const response = await axiosInstance.get<CaptchaResponse>('auth/captcha');
-  return response.data;
-};
-
-/**
  * Login user
  *
  * @param {LoginCredentials} credentials - Login credentials
  * @returns {Promise<AuthResponse>} - Auth response
  */
-export const loginFn = async ({ email, password, captchaId, captchaInput }: LoginCredentials): Promise<AuthResponse> => {
+export const loginFn = async ({ email, password, captchaToken }: LoginCredentials): Promise<AuthResponse> => {
   try {
     const response = await withToast(() =>
-      axiosInstance.post<AuthResponse>('auth/login', { email, password, captchaId, captchaInput })
+      axiosInstance.post<AuthResponse>('auth/login', { email, password, captchaToken })
     );
     return response.data;
   } catch (error) {
