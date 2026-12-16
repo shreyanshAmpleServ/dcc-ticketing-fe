@@ -358,7 +358,7 @@ export function AivaChatPanel({
                     e.stopPropagation();
                     clearHistory(session.id);
                   }}
-                  className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 opacity-0 group-hover:opacity-100"
+                  className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100"
                   title="Delete this chat"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -375,7 +375,7 @@ export function AivaChatPanel({
     <div
       className={
         isPage
-          ? 'w-full h-full bg-white rounded-xl shadow-sm border border-gray-200 flex overflow-hidden'
+          ? 'w-full h-full bg-white rounded-xl shadow-sm border border-gray-200 flex overflow-hidden relative'
           : 'w-full sm:w-[460px] max-w-full h-full bg-white shadow-2xl border-l border-gray-200 flex flex-col pointer-events-auto'
       }
     >
@@ -719,11 +719,17 @@ export function AivaChatPanel({
         )}
       </div>
 
-      {/* Right-side Collapsible History Panel in Full-Screen Mode */}
+      {/* Right-side Collapsible History Panel in Full-Screen Mode (overlay drawer on mobile, side panel on desktop) */}
       {isPage && showHistoryPanel && (
-        <aside className="w-72 sm:w-80 shrink-0 border-l border-gray-200 bg-slate-50/80 flex flex-col">
-          {historyListContent}
-        </aside>
+        <>
+          <div
+            className="md:hidden absolute inset-0 z-20 bg-slate-900/30 backdrop-blur-[1px]"
+            onClick={() => setShowHistoryPanel(false)}
+          />
+          <aside className="absolute md:static inset-y-0 right-0 z-30 md:z-auto w-[85%] max-w-[320px] md:w-80 md:max-w-none md:shrink-0 border-l border-gray-200 bg-white md:bg-slate-50/80 shadow-xl md:shadow-none flex flex-col">
+            {historyListContent}
+          </aside>
+        </>
       )}
     </div>
   );

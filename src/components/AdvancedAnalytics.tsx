@@ -173,26 +173,19 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
 
   const dashboardRef = useRef<HTMLDivElement | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [pdfPageImages, setPdfPageImages] = useState<string[]>([]);
   const [pdfFilename, setPdfFilename] = useState<string>('');
   const [pdfOrientation, setPdfOrientation] = useState<'portrait' | 'landscape'>('portrait');
+  const pdfDocRef = useRef<jsPDF | null>(null);
 
   useEffect(() => {
-    return () => {
-      if (pdfPreviewUrl) {
-        URL.revokeObjectURL(pdfPreviewUrl);
-      }
-    };
-  }, [pdfPreviewUrl]);
-
-  useEffect(() => {
-    if (!pdfPreviewUrl) return;
+    if (pdfPageImages.length === 0) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = prevOverflow;
     };
-  }, [pdfPreviewUrl]);
+  }, [pdfPageImages.length]);
 
   const scopeQuery = selectedAgentId ? { user_id: selectedAgentId } : {};
 
@@ -331,22 +324,93 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
     return [String(value), 'Tickets'];
   }
 
+  const findSafeBreakY = (
+    canvas: HTMLCanvasElement,
+    startY: number,
+    maxEndY: number
+  ): number => {
+    if (maxEndY >= canvas.height) return canvas.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return maxEndY;
+
+    const minY = Math.max(startY + 120, maxEndY - Math.floor((maxEndY - startY) * 0.35));
+    const sampleStep = Math.max(1, Math.floor(canvas.width / 120));
+
+    for (let y = maxEndY; y >= minY; y -= 2) {
+      const rowData = ctx.getImageData(0, y, canvas.width, 1).data;
+      let totalSamples = 0;
+      let bgSamples = 0;
+
+      for (let x = 0; x < canvas.width; x += sampleStep) {
+        const idx = x * 4;
+        const r = rowData[idx];
+        const g = rowData[idx + 1];
+        const b = rowData[idx + 2];
+        totalSamples += 1;
+        // Match light page/card background (#f8fafc or #ffffff) so we don't slice through charts or text
+        if (r >= 245 && g >= 247 && b >= 248) {
+          bgSamples += 1;
+        }
+      }
+
+      if (totalSamples > 0 && bgSamples / totalSamples >= 0.985) {
+        return y;
+      }
+    }
+
+    return maxEndY;
+  };
+
   const generatePdfPreview = async (orientation: 'portrait' | 'landscape' = pdfOrientation) => {
     if (!dashboardRef.current) return;
     setExportingPdf(true);
     try {
+      const captureWidth = 1120;
       const canvas = await html2canvas(dashboardRef.current, {
         scale: 2,
         useCORS: true,
         logging: false,
         backgroundColor: '#f8fafc',
-        windowWidth: Math.max(document.documentElement.scrollWidth, 1024),
+        windowWidth: captureWidth,
         windowHeight: document.documentElement.scrollHeight,
-        onclone: (_clonedDoc, clonedEl) => {
-          if (window.innerWidth < 1024) {
-            clonedEl.style.width = '1024px';
-            clonedEl.style.padding = '16px';
-          }
+        onclone: (clonedDoc, clonedEl) => {
+          clonedEl.style.width = `${captureWidth}px`;
+          clonedEl.style.padding = '16px';
+          clonedEl.style.backgroundColor = '#f8fafc';
+
+          // Prevent html2canvas from clipping text on .truncate elements
+          clonedEl.querySelectorAll('.truncate').forEach(node => {
+            const el = node as HTMLElement;
+            el.style.overflow = 'visible';
+            el.style.textOverflow = 'clip';
+            el.style.whiteSpace = 'normal';
+            el.style.lineHeight = '1.35';
+          });
+
+          // Expand horizontally scrollable table wrappers so columns aren't cut off
+          clonedEl.querySelectorAll('.overflow-x-auto').forEach(node => {
+            const el = node as HTMLElement;
+            el.style.overflow = 'visible';
+          });
+
+          // Replace <select> elements with clean text badges so selected labels aren't clipped
+          clonedEl.querySelectorAll('select').forEach(selectEl => {
+            const selectedText =
+              selectEl.options[selectEl.selectedIndex]?.text || selectEl.value || '';
+            const badge = clonedDoc.createElement('span');
+            badge.textContent = selectedText;
+            badge.style.display = 'inline-flex';
+            badge.style.alignItems = 'center';
+            badge.style.padding = '4px 10px';
+            badge.style.border = '1px solid #e2e8f0';
+            badge.style.borderRadius = '8px';
+            badge.style.backgroundColor = '#f8fafc';
+            badge.style.color = '#334155';
+            badge.style.fontSize = '12px';
+            badge.style.fontWeight = '500';
+            badge.style.lineHeight = '1.4';
+            selectEl.parentNode?.replaceChild(badge, selectEl);
+          });
         }
       });
 
@@ -371,6 +435,7 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
         : 'All Agents (Team)';
       const generatedAt = format(new Date(), 'yyyy-MM-dd HH:mm');
       const dateRangeLabel = `${fromIso.slice(0, 10)} to ${toIso.slice(0, 10)}`;
+      const metaLine = `Date Range: ${dateRangeLabel}   |   Scope: ${scopeLabel}   |   Generated: ${generatedAt}`;
 
       // Draw clean report header on page 1
       pdf.setFont('helvetica', 'bold');
@@ -381,36 +446,47 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(9);
       pdf.setTextColor(71, 85, 105);
-      pdf.text(
-        `Date Range: ${dateRangeLabel}   |   Scope: ${scopeLabel}   |   Generated: ${generatedAt}`,
-        margin,
-        margin + 30
-      );
+      pdf.text(metaLine, margin, margin + 30);
 
       pdf.setDrawColor(226, 232, 240);
       pdf.setLineWidth(0.75);
       pdf.line(margin, margin + 40, pageWidth - margin, margin + 40);
 
-      // Paginate canvas cleanly across A4 pages
+      // Compute clean page slices first so we know totalPages for preview images
       const scaleFactor = contentWidth / canvas.width;
+      const slices: Array<{ sourceY: number; sliceHeightPx: number; topY: number }> = [];
       let sourceY = 0;
       let pageIndex = 0;
 
       while (sourceY < canvas.height) {
-        if (pageIndex > 0) {
-          pdf.addPage();
-        }
-
         const topY = pageIndex === 0 ? margin + headerHeight : margin;
         const availableHeightPt = pageHeight - topY - margin - footerHeight;
-        const sliceHeightPx = Math.min(
+        const maxSliceHeightPx = Math.min(
           Math.floor(availableHeightPt / scaleFactor),
           canvas.height - sourceY
         );
+        const rawEndY = sourceY + maxSliceHeightPx;
+        const safeEndY =
+          rawEndY >= canvas.height ? canvas.height : findSafeBreakY(canvas, sourceY, rawEndY);
+        const sliceHeightPx = Math.max(1, safeEndY - sourceY);
+
+        slices.push({ sourceY, sliceHeightPx, topY });
+        sourceY += sliceHeightPx;
+        pageIndex += 1;
+      }
+
+      const totalPages = slices.length;
+      const previewImages: string[] = [];
+      const previewScale = 2;
+
+      slices.forEach((slice, idx) => {
+        if (idx > 0) {
+          pdf.addPage();
+        }
 
         const sliceCanvas = document.createElement('canvas');
         sliceCanvas.width = canvas.width;
-        sliceCanvas.height = sliceHeightPx;
+        sliceCanvas.height = slice.sliceHeightPx;
         const sliceCtx = sliceCanvas.getContext('2d');
         if (sliceCtx) {
           sliceCtx.fillStyle = '#f8fafc';
@@ -418,26 +494,71 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
           sliceCtx.drawImage(
             canvas,
             0,
-            sourceY,
+            slice.sourceY,
             canvas.width,
-            sliceHeightPx,
+            slice.sliceHeightPx,
             0,
             0,
             canvas.width,
-            sliceHeightPx
+            slice.sliceHeightPx
           );
         }
 
         const sliceImgData = sliceCanvas.toDataURL('image/png');
-        const renderedHeightPt = sliceHeightPx * scaleFactor;
-        pdf.addImage(sliceImgData, 'PNG', margin, topY, contentWidth, renderedHeightPt);
+        const renderedHeightPt = slice.sliceHeightPx * scaleFactor;
+        pdf.addImage(sliceImgData, 'PNG', margin, slice.topY, contentWidth, renderedHeightPt);
 
-        sourceY += sliceHeightPx;
-        pageIndex += 1;
-      }
+        // Render matching A4 page card image for crash-free WebView/mobile preview
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = Math.round(pageWidth * previewScale);
+        pageCanvas.height = Math.round(pageHeight * previewScale);
+        const pCtx = pageCanvas.getContext('2d');
+        if (pCtx) {
+          pCtx.scale(previewScale, previewScale);
+          pCtx.fillStyle = '#ffffff';
+          pCtx.fillRect(0, 0, pageWidth, pageHeight);
 
-      // Add subtle footer with page numbers on every page
-      const totalPages = pdf.getNumberOfPages();
+          if (idx === 0) {
+            pCtx.fillStyle = '#0f172a';
+            pCtx.font = 'bold 15px Helvetica, Arial, sans-serif';
+            pCtx.fillText('Advanced Analytics & Performance Report', margin, margin + 14);
+
+            pCtx.fillStyle = '#475569';
+            pCtx.font = 'normal 9px Helvetica, Arial, sans-serif';
+            pCtx.fillText(metaLine, margin, margin + 30);
+
+            pCtx.strokeStyle = '#e2e8f0';
+            pCtx.lineWidth = 0.75;
+            pCtx.beginPath();
+            pCtx.moveTo(margin, margin + 40);
+            pCtx.lineTo(pageWidth - margin, margin + 40);
+            pCtx.stroke();
+          }
+
+          pCtx.drawImage(
+            sliceCanvas,
+            0,
+            0,
+            sliceCanvas.width,
+            sliceCanvas.height,
+            margin,
+            slice.topY,
+            contentWidth,
+            renderedHeightPt
+          );
+
+          pCtx.fillStyle = '#94a3b8';
+          pCtx.font = 'normal 8px Helvetica, Arial, sans-serif';
+          pCtx.fillText('DCC Ticketing Analytics', margin, pageHeight - 12);
+          const pageText = `Page ${idx + 1} of ${totalPages}`;
+          const textWidth = pCtx.measureText(pageText).width;
+          pCtx.fillText(pageText, pageWidth - margin - textWidth, pageHeight - 12);
+
+          previewImages.push(pageCanvas.toDataURL('image/jpeg', 0.92));
+        }
+      });
+
+      // Add subtle footer with page numbers on every PDF page
       for (let i = 1; i <= totalPages; i++) {
         pdf.setPage(i);
         pdf.setFont('helvetica', 'normal');
@@ -447,12 +568,8 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
         pdf.text(`Page ${i} of ${totalPages}`, pageWidth - margin, pageHeight - 12, { align: 'right' });
       }
 
-      const blob = pdf.output('blob');
-      const url = URL.createObjectURL(blob);
-      setPdfPreviewUrl(prev => {
-        if (prev) URL.revokeObjectURL(prev);
-        return url;
-      });
+      pdfDocRef.current = pdf;
+      setPdfPageImages(previewImages);
       setPdfFilename(`analytics_${fromIso.slice(0, 10)}_to_${toIso.slice(0, 10)}.pdf`);
     } catch (err) {
       console.error('PDF export failed', err);
@@ -469,20 +586,13 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
   };
 
   const handleDownloadPdf = () => {
-    if (!pdfPreviewUrl) return;
-    const link = document.createElement('a');
-    link.href = pdfPreviewUrl;
-    link.download = pdfFilename || 'analytics_report.pdf';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    if (!pdfDocRef.current) return;
+    pdfDocRef.current.save(pdfFilename || 'analytics_report.pdf');
   };
 
   const handleClosePreview = () => {
-    if (pdfPreviewUrl) {
-      URL.revokeObjectURL(pdfPreviewUrl);
-    }
-    setPdfPreviewUrl(null);
+    pdfDocRef.current = null;
+    setPdfPageImages([]);
   };
 
   return (
@@ -505,9 +615,10 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
             disabled={exportingPdf}
             title="Export PDF"
             aria-label="Export PDF"
-            className="sm:hidden shrink-0 justify-center bg-blue-600 text-white p-2.5 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all flex items-center text-xs font-medium shadow-sm disabled:opacity-50"
+            className="sm:hidden shrink-0 justify-center bg-blue-600 text-white px-3 py-2 rounded-xl hover:bg-blue-700 active:scale-[0.98] transition-all flex items-center gap-1.5 text-xs font-medium shadow-sm disabled:opacity-50"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5" />
+            <span>{exportingPdf ? 'Preparing...' : 'PDF'}</span>
           </button>
         </div>
 
@@ -1045,106 +1156,126 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
       </div>
 
       {/* PDF Export Preview Modal */}
-      {pdfPreviewUrl &&
+      {pdfPageImages.length > 0 &&
         createPortal(
           <div
-            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-6 overscroll-contain"
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-2 sm:p-6 overscroll-contain"
             role="dialog"
             aria-modal="true"
             aria-label="PDF Export Preview"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl h-[90dvh] sm:h-[88vh] flex flex-col overflow-hidden">
-            {/* Modal Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-slate-200 bg-slate-50">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-2 rounded-lg bg-blue-50 text-blue-600 shrink-0">
-                  <FileText className="h-4 w-4" />
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl h-[92dvh] sm:h-[88vh] flex flex-col overflow-hidden">
+              {/* Modal Header */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 sm:px-6 py-3 border-b border-slate-200 bg-slate-50">
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="p-2 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                      <FileText className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
+                        PDF Export Preview ({pdfPageImages.length} {pdfPageImages.length === 1 ? 'page' : 'pages'})
+                      </h2>
+                      <p className="text-[11px] sm:text-xs text-slate-500 truncate">{pdfFilename}</p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleClosePreview}
+                    aria-label="Close preview"
+                    className="sm:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors shrink-0"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
-                    PDF Export Preview
-                  </h2>
-                  <p className="text-xs text-slate-500 truncate">{pdfFilename}</p>
+
+                <div className="flex items-center justify-between sm:justify-end gap-2">
+                  {/* Orientation Toggle */}
+                  <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
+                    <button
+                      type="button"
+                      disabled={exportingPdf}
+                      onClick={() => handleOrientationChange('portrait')}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                        pdfOrientation === 'portrait'
+                          ? 'bg-blue-600 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      Portrait
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportingPdf}
+                      onClick={() => handleOrientationChange('landscape')}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                        pdfOrientation === 'landscape'
+                          ? 'bg-blue-600 text-white'
+                          : 'text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      Landscape
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleClosePreview}
+                    aria-label="Close preview"
+                    className="hidden sm:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                {/* Orientation Toggle */}
-                <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
-                  <button
-                    type="button"
-                    disabled={exportingPdf}
-                    onClick={() => handleOrientationChange('portrait')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                      pdfOrientation === 'portrait'
-                        ? 'bg-blue-600 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    Portrait
-                  </button>
-                  <button
-                    type="button"
-                    disabled={exportingPdf}
-                    onClick={() => handleOrientationChange('landscape')}
-                    className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                      pdfOrientation === 'landscape'
-                        ? 'bg-blue-600 text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    Landscape
-                  </button>
+              {/* Scrollable Page-by-Page Image Preview (crash-free in Android WebView & mobile) */}
+              <div className="flex-1 bg-slate-100 relative overflow-y-auto overscroll-contain p-2.5 sm:p-6">
+                {exportingPdf && (
+                  <div className="sticky top-2 z-10 mx-auto w-fit px-4 py-1.5 rounded-full bg-white/95 shadow border border-slate-200 text-xs font-medium text-slate-700 mb-3">
+                    Updating preview...
+                  </div>
+                )}
+                <div className="max-w-3xl mx-auto space-y-3 sm:space-y-5">
+                  {pdfPageImages.map((imgSrc, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white rounded-lg sm:rounded-xl shadow-md border border-slate-200 overflow-hidden"
+                    >
+                      <img
+                        src={imgSrc}
+                        alt={`Analytics PDF page ${idx + 1}`}
+                        className="w-full h-auto block select-none"
+                      />
+                    </div>
+                  ))}
                 </div>
+              </div>
 
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end gap-2.5 px-3.5 sm:px-6 py-3 border-t border-slate-200 bg-white">
                 <button
                   type="button"
                   onClick={handleClosePreview}
-                  aria-label="Close preview"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                  className="flex-1 sm:flex-none justify-center px-4 py-2 rounded-lg border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                 >
-                  <X className="h-5 w-5" />
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={exportingPdf}
+                  className="flex-1 sm:flex-none justify-center px-4 py-2 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700 active:scale-[0.98] transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                >
+                  <Download className="h-4 w-4" />
+                  Download PDF
                 </button>
               </div>
             </div>
-
-            {/* PDF Viewer */}
-            <div className="flex-1 bg-slate-100 relative overflow-hidden">
-              {exportingPdf && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/75 backdrop-blur-xs">
-                  <span className="text-sm font-medium text-slate-700">Updating preview...</span>
-                </div>
-              )}
-              <iframe
-                src={pdfPreviewUrl}
-                title="Analytics PDF Preview"
-                className="w-full h-full border-0"
-              />
-            </div>
-
-            {/* Modal Footer */}
-            <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-slate-200 bg-white">
-              <button
-                type="button"
-                onClick={handleClosePreview}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadPdf}
-                disabled={exportingPdf}
-                className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs sm:text-sm font-medium hover:bg-blue-700 active:scale-[0.98] transition-all flex items-center gap-1.5 shadow-sm disabled:opacity-50"
-              >
-                <Download className="h-4 w-4" />
-                Download PDF
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
