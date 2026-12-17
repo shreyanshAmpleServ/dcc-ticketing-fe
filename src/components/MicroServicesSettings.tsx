@@ -304,6 +304,8 @@ const MicroServicesSettings: React.FC = () => {
           current: pagination?.current_page || 1,
           pageSize: limit,
           total: pagination?.total_count || 0,
+          showSizeChanger: true,
+          pageSizeOptions: [10, 20, 30, 50, 100],
           onChange: (p, l) => {
             setPage(p);
             setLimit(l);

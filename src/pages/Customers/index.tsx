@@ -507,9 +507,9 @@ const CustomersManagement = () => {
         {isLoading ? (
           <div className="space-y-2.5">
             {Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="bg-white rounded-xl border border-slate-200 p-3.5 animate-pulse space-y-2">
-                <div className="h-4 w-36 bg-slate-200 rounded" />
-                <div className="h-3 w-48 bg-slate-100 rounded" />
+              <div key={idx} className="bg-white rounded-xl border border-slate-200 p-3.5 space-y-2">
+                <div className="h-4 w-36 rounded skeleton-shimmer" />
+                <div className="h-3 w-48 rounded skeleton-shimmer-soft" />
               </div>
             ))}
           </div>

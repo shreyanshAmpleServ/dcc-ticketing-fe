@@ -2,6 +2,7 @@ import { Button, Checkbox, Chip } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCheck, RotateCcw, Save, Shield, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import Loader from 'components/Loader';
 import {
   rolePermissionsFn,
   RolePermissionItem,
@@ -82,8 +83,8 @@ const RolePermissionsPanel = ({ initialRoleId = null }: RolePermissionsPanelProp
 
   if (isLoading) {
     return (
-      <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-        Loading role permissions...
+      <div className="bg-white rounded-xl border border-slate-200">
+        <Loader variant="orbital" size="md" text="Loading role permissions..." minHeight="py-14" />
       </div>
     );
   }

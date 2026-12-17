@@ -6,6 +6,7 @@ import { X, Download, FileText, User } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { supportLevelOptions } from 'pages/Ticket/ManageTickets';
+import Loader from './Loader';
 
 interface Props {
   customerFilter?: any;
@@ -236,9 +237,12 @@ const TicketPrintTable = ({
         {/* ================= PREVIEW ================= */}
         <div className="flex-1 overflow-auto p-2 sm:p-4 md:p-6 bg-gray-100">
           {isLoading ? (
-            <div className="flex items-center justify-center h-full">
-              <div className="animate-spin h-10 w-10 border-b-2 border-blue-600 rounded-full" />
-            </div>
+            <Loader
+              variant="orbital"
+              size="md"
+              text="Preparing ticket preview..."
+              minHeight="h-full min-h-[260px]"
+            />
           ) : tickets.length === 0 ? (
             <div className="text-center text-gray-500 mt-20">No tickets found</div>
           ) : (

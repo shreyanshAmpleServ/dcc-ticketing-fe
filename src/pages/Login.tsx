@@ -1,7 +1,19 @@
 import { useFormik } from 'formik';
-import { ArrowRight, Clock, Lock, Mail, ShieldCheck, Sparkles } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronRight,
+  Clock,
+  Eye,
+  EyeOff,
+  Headphones,
+  Lock,
+  Mail,
+  ShieldCheck,
+  Sparkles
+} from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ButtonLoader } from '../components/Loader';
 import TurnstileCaptcha, { TurnstileCaptchaHandle } from 'components/TurnstileCaptcha';
 import { useAuth } from 'context/AuthContext';
 import CustomInput from 'shared/CustomInput';
@@ -17,7 +29,19 @@ const Login: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string>('');
   const [captchaError, setCaptchaError] = useState<string>('');
+  const [showMobilePassword, setShowMobilePassword] = useState(false);
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+  );
   const captchaRef = useRef<TurnstileCaptchaHandle | null>(null);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mediaQuery.matches);
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   const formik = useFormik({
     initialValues: {
@@ -66,6 +90,223 @@ const Login: React.FC = () => {
   });
 
   const isPending = isSubmitting || isLoading;
+  const emailError = formik.touched.email && formik.errors.email ? String(formik.errors.email) : '';
+  const passwordError = formik.touched.password && formik.errors.password ? String(formik.errors.password) : '';
+
+  if (!isDesktop) {
+    return (
+      <div className="min-h-[100dvh] w-full bg-white flex flex-col overflow-x-hidden">
+        {/* Top Wavy Magenta Header */}
+        <div
+          className="relative h-[82px] w-full shrink-0 overflow-hidden"
+          style={{
+            background: 'linear-gradient(135deg, #B20E4B 0%, #D9165E 52%, #F32775 100%)'
+          }}
+        >
+          {/* Decorative Organic Wave Layers */}
+          <svg
+            viewBox="0 0 430 120"
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full pointer-events-none"
+            aria-hidden="true"
+          >
+            <path
+              d="M-20,0 L450,0 L450,82 C360,115 260,30 150,70 C75,98 20,62 -20,88 Z"
+              fill="rgba(255,255,255,0.08)"
+            />
+            <path
+              d="M-10,0 L290,0 C240,68 135,96 -10,56 Z"
+              fill="rgba(140,8,56,0.22)"
+            />
+            <circle cx="385" cy="18" r="64" fill="rgba(255,120,170,0.14)" />
+          </svg>
+        </div>
+
+        {/* Main White Rounded-Top Sheet */}
+        <div className="relative z-10 -mt-6 flex-1 rounded-t-[28px] bg-white px-5 pb-3 flex flex-col">
+          {/* Overlapping App Icon */}
+          <div className="-mt-[32px] mx-auto w-[64px] h-[64px] rounded-[18px] bg-white p-[3px] shadow-[0_8px_20px_rgba(180,15,75,0.22)] shrink-0">
+            <div className="w-full h-full rounded-[15px] overflow-hidden">
+              <img
+                src={ticketingLogo}
+                alt="DoubleClick IT Support"
+                className="w-full h-full object-cover scale-[1.18]"
+              />
+            </div>
+          </div>
+
+          {/* Centered Content Wrapper (prevents awkward bottom gap on tall screens & fits short screens without scroll) */}
+          <div className="w-full max-w-[420px] mx-auto flex-1 flex flex-col justify-center py-2">
+            {/* Brand Header */}
+            <div className="text-center">
+              <h1 className="text-[20px] font-bold text-[#151828] tracking-[-0.015em] leading-tight">
+                DoubleClick IT Support
+              </h1>
+              <p className="mt-0.5 text-[13px] text-[#5B6070]">Sign in to your support dashboard</p>
+            </div>
+
+            {/* Sign-In Form */}
+            <form className="mt-3.5 space-y-3" onSubmit={formik.handleSubmit} noValidate>
+              {/* Email Address */}
+              <div>
+                <label htmlFor="mobile-email" className="block text-[13px] font-semibold text-[#1B1F30] mb-1">
+                  Email Address
+                </label>
+                <div
+                  className={`h-[44px] rounded-[13px] px-3.5 flex items-center gap-2.5 border transition-colors ${
+                    emailError
+                      ? 'bg-red-50/40 border-red-400 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-500/15'
+                      : 'bg-[#FBF3F6] border-[#EFE2E7] focus-within:border-[#C21456] focus-within:ring-2 focus-within:ring-[#C21456]/15'
+                  } ${isPending ? 'opacity-60' : ''}`}
+                >
+                  <Mail className="h-[17px] w-[17px] text-[#B81453] shrink-0" />
+                  <input
+                    id="mobile-email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    value={formik.values.email}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    disabled={isPending}
+                    placeholder="name@company.com"
+                    className="w-full bg-transparent text-[14px] text-[#151828] placeholder:text-[#8E93A2] focus:outline-none disabled:cursor-not-allowed"
+                  />
+                </div>
+                {emailError && <p className="mt-1 text-xs text-red-600">{emailError}</p>}
+              </div>
+
+              {/* Password */}
+              <div>
+                <label htmlFor="mobile-password" className="block text-[13px] font-semibold text-[#1B1F30] mb-1">
+                  Password
+                </label>
+                <div
+                  className={`h-[44px] rounded-[13px] px-3.5 flex items-center gap-2.5 border transition-colors ${
+                    passwordError
+                      ? 'bg-red-50/40 border-red-400 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-500/15'
+                      : 'bg-[#FBF3F6] border-[#EFE2E7] focus-within:border-[#C21456] focus-within:ring-2 focus-within:ring-[#C21456]/15'
+                  } ${isPending ? 'opacity-60' : ''}`}
+                >
+                  <Lock className="h-[17px] w-[17px] text-[#B81453] shrink-0" />
+                  <input
+                    id="mobile-password"
+                    name="password"
+                    type={showMobilePassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    value={formik.values.password}
+                    onChange={formik.handleChange}
+                    onBlur={formik.handleBlur}
+                    disabled={isPending}
+                    placeholder="Enter your password"
+                    className="w-full bg-transparent text-[14px] text-[#151828] placeholder:text-[#8E93A2] focus:outline-none disabled:cursor-not-allowed"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowMobilePassword(prev => !prev)}
+                    disabled={isPending}
+                    aria-label={showMobilePassword ? 'Hide password' : 'Show password'}
+                    className="text-[#9E2457] hover:text-[#B81453] p-1 -mr-1 focus:outline-none disabled:opacity-50 cursor-pointer"
+                  >
+                    {showMobilePassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+                  </button>
+                </div>
+                {passwordError && <p className="mt-1 text-xs text-red-600">{passwordError}</p>}
+              </div>
+
+              {/* Remember me & Forgot password */}
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="remember-me" className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    id="remember-me"
+                    name="remember-me"
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={e => setRememberMe(e.target.checked)}
+                    className="h-[16px] w-[16px] accent-[#D1145A] border-[#D8C7CE] rounded-[4px] cursor-pointer"
+                    disabled={isPending}
+                  />
+                  <span className="text-[13px] text-[#1F2333] font-medium">Remember me</span>
+                </label>
+
+                <Link
+                  to="/forgot-password"
+                  className="text-[13px] font-semibold text-[#C21456] hover:text-[#A30E46] transition-colors"
+                  tabIndex={isPending ? -1 : 0}
+                >
+                  Forgot password?
+                </Link>
+              </div>
+
+              {/* Security Verification */}
+              {TURNSTILE_SITE_KEY && (
+                <TurnstileCaptcha
+                  ref={captchaRef}
+                  siteKey={TURNSTILE_SITE_KEY}
+                  onVerify={token => {
+                    setCaptchaToken(token);
+                    setCaptchaError('');
+                  }}
+                  onExpire={() => {
+                    setCaptchaToken('');
+                  }}
+                  onError={msg => {
+                    setCaptchaToken('');
+                    setCaptchaError(msg);
+                  }}
+                  error={captchaError}
+                  disabled={isPending}
+                />
+              )}
+
+              {/* Primary Gradient Sign-In Button */}
+              <button
+                type="submit"
+                disabled={isPending}
+                style={{
+                  background: 'linear-gradient(90deg, #B80D4E 0%, #D8165E 50%, #FF2474 100%)'
+                }}
+                className="w-full h-[46px] inline-flex items-center justify-center gap-2 px-4 rounded-[13px] text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(216,22,94,0.3)] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#D8165E] disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer"
+              >
+                {isPending ? (
+                  <>
+                    <ButtonLoader size="sm" className="text-white" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Sign in</span>
+                    <ArrowRight className="h-[17px] w-[17px]" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            {/* Bottom Contact Administrator Card */}
+            <div className="mt-3.5 rounded-[14px] border border-[#F0E6EA] bg-[#FDFBFC] px-3.5 py-2.5 flex items-center gap-3 shadow-[0_2px_10px_rgba(20,23,40,0.03)]">
+              <div className="h-9 w-9 rounded-full bg-[#FCEBF1] flex items-center justify-center shrink-0">
+                <Headphones className="h-[18px] w-[18px] text-[#B81453]" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[12px] text-[#6E7485] leading-snug">Don&apos;t have an account?</p>
+                <p className="text-[13px] font-bold text-[#9C1449] flex items-center gap-1 mt-0.5">
+                  <span>Contact your administrator</span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="pt-2 pb-1 text-center shrink-0">
+            <p className="text-[11.5px] text-[#6E7485]">
+              &copy; {new Date().getFullYear()} DoubleClick (DCC). All rights reserved.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative min-h-screen bg-slate-100/80 flex flex-col justify-center px-4 py-5 sm:px-6 overflow-hidden">
@@ -236,7 +477,7 @@ const Login: React.FC = () => {
               >
                 {isPending ? (
                   <>
-                    <span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <ButtonLoader size="sm" className="text-white" />
                     <span>Signing in...</span>
                   </>
                 ) : (

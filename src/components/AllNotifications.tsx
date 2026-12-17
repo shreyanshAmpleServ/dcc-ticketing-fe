@@ -4,6 +4,7 @@ import { ArrowLeft, Bell, CheckCheck, ChevronLeft, ChevronRight, Filter } from '
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import Loader from './Loader';
 
 interface Notification {
   id: number;
@@ -261,9 +262,7 @@ const NotificationsPage = () => {
       {/* Content */}
       <div className="max-w-7xl mx-auto px-4 py-6">
         {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          </div>
+          <Loader variant="orbital" size="md" text="Loading notifications..." minHeight="py-16" />
         ) : notifications.length === 0 ? (
           <div className="bg-white rounded-lg shadow-sm p-12 text-center">
             <Bell size={64} className="mx-auto mb-4 text-gray-300" />

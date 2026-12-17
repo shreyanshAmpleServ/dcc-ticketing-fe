@@ -32,7 +32,7 @@ import { QuestionMarkRounded } from '@mui/icons-material';
 import { useMutation } from '@tanstack/react-query';
 import { useAuth } from 'context/AuthContext';
 import QuickStats from 'pages/Quick Stats';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useLocation } from 'react-router-dom';
 import { changeUserPasswordFn } from 'services/users';
@@ -121,6 +121,23 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
     }
   };
 
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   const openPasswordModal = () => {
     setError('');
     setPassword('');
@@ -179,88 +196,108 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
 
       {/* Mobile sidebar overlay */}
       <div
-        className={`fixed inset-0 z-[60] transition-opacity ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
+        className={`fixed inset-0 z-[60] md:hidden transition-opacity duration-300 ${
+          isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+        }`}
         aria-hidden={!isOpen}
       >
         <div
-          className={`absolute inset-0 bg-black/30 transition-opacity ${isOpen ? 'opacity-100' : 'opacity-0'}`}
+          className="absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]"
           onClick={onClose}
         />
 
         <aside
-          className={`absolute left-0 top-0 bottom-0 w-64 bg-white shadow-lg transform transition-transform overflow-y-auto ${isOpen ? 'translate-x-0' : '-translate-x-full'
-            }`}
+          className={`absolute left-0 top-0 bottom-0 w-[84vw] max-w-[300px] bg-white shadow-2xl rounded-r-2xl flex flex-col overflow-hidden transform transition-transform duration-300 ease-out ${
+            isOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
           role="dialog"
           aria-modal="true"
+          aria-label="Mobile navigation"
         >
           {/* Mobile Drawer User Header */}
-          <div className="relative bg-gradient-to-br from-slate-50 to-blue-50/70 border-b border-gray-100 px-4 pt-6 pb-5 flex flex-col items-center text-center">
+          <div className="shrink-0 relative bg-primary-50 border-b border-primary-100 px-4 pt-5 pb-5">
             <button
+              type="button"
               onClick={onClose}
               aria-label="Close sidebar"
-              className="absolute right-3 top-3 p-2 rounded-md text-gray-600 hover:bg-white/70"
+              className="absolute right-3 top-3 p-1.5 rounded-lg text-slate-600 hover:text-primary-700 hover:bg-primary-100/60 flex items-center justify-center transition-colors"
             >
-              <ArrowRightToLine size={20} className="!font-bold" />
+              <ArrowRightToLine size={18} />
             </button>
 
             <Link
               to="/profile"
               onClick={onClose}
-              className="flex flex-col items-center text-center w-full no-underline group cursor-pointer"
+              className="flex flex-col items-center text-center no-underline group pt-1"
             >
               {user?.avatar ? (
                 <img
-                  className="h-16 w-16 rounded-full object-cover border-2 border-white shadow-sm mb-3 group-hover:ring-2 group-hover:ring-blue-400 transition-all"
+                  className="h-16 w-16 rounded-full object-cover border-2 border-white shadow-sm shrink-0 group-hover:ring-2 group-hover:ring-blue-400 transition-all"
                   src={user.avatar}
                   alt={fullName}
                 />
               ) : (
-                <div className="h-16 w-16 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-lg font-bold shadow-sm mb-3 group-hover:ring-2 group-hover:ring-blue-400 transition-all">
+                <div className="h-16 w-16 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xl font-bold shadow-sm shrink-0 group-hover:ring-2 group-hover:ring-blue-400 transition-all">
                   {initials}
                 </div>
               )}
 
-              <h3 className="text-sm font-semibold text-gray-900 capitalize truncate max-w-full group-hover:text-blue-600 transition-colors">
+              <h3 className="mt-3 text-sm font-semibold text-gray-900 capitalize truncate max-w-full group-hover:text-blue-600 transition-colors">
                 {fullName}
               </h3>
-              {user?.email && <p className="text-xs text-gray-500 truncate max-w-full mt-0.5">{user.email}</p>}
+              {user?.email && <p className="mt-0.5 text-xs text-gray-500 truncate max-w-full">{user.email}</p>}
             </Link>
           </div>
 
-          <div className="p-4">
-            <ul className="space-y-1.5">
-              {visibleNavigation.map(item => {
-                const isActive = location.pathname === item.href;
-                const Icon = item.icon;
-                return (
-                  <li key={item.name}>
-                    <Link
-                      to={item.href}
-                      onClick={onClose}
-                      className={`flex items-center px-3 py-2 rounded-md text-sm font-medium transition-colors no-underline ${isActive
-                          ? '!bg-primary-50 !text-primary-700 border-r-2 !border-primary-500'
-                          : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+          {/* Scrollable Navigation + Quick Stats */}
+          <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-4 space-y-4">
+            <div>
+              <p className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                Navigation
+              </p>
+              <ul className="space-y-1">
+                {visibleNavigation.map(item => {
+                  const isActive = location.pathname === item.href;
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.name}>
+                      <Link
+                        to={item.href}
+                        onClick={onClose}
+                        className={`flex items-center px-3 py-2.5 rounded-xl text-sm transition-all no-underline ${
+                          isActive
+                            ? '!bg-primary-50 !text-primary-700 font-semibold ring-1 ring-primary-100'
+                            : 'font-medium text-gray-600 hover:bg-gray-100/70 active:bg-gray-100 hover:text-gray-900'
                         }`}
-                    >
-                      <Icon className="mr-3 h-5 w-5 shrink-0" />
-                      <span>{item.name}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+                      >
+                        <Icon
+                          className={`mr-3 h-5 w-5 shrink-0 ${
+                            isActive ? 'text-primary-600' : 'text-gray-500'
+                          }`}
+                        />
+                        <span className="truncate">{item.name}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <div className="border-t border-gray-100 pt-3">
+              <QuickStats />
+            </div>
           </div>
 
-          {/* Mobile Change Password & Logout Section */}
-          <div className="border-t border-gray-100 px-4 py-3">
-            <ul className="space-y-1.5">
+          {/* Pinned Mobile Account Actions */}
+          <div className="shrink-0 border-t border-gray-200/80 bg-gray-50/80 px-3 py-3">
+            <ul className="space-y-1">
               <li>
                 <button
                   type="button"
                   onClick={openPasswordModal}
-                  className="w-full flex items-center px-3 py-2 rounded-md text-sm font-medium text-gray-600 hover:bg-gray-50 hover:text-gray-900 transition-colors"
+                  className="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-gray-700 hover:bg-white hover:text-gray-900 active:bg-gray-100 transition-all"
                 >
-                  <Lock className="mr-3 h-5 w-5 shrink-0" />
+                  <Lock className="mr-3 h-4 w-4 shrink-0 text-gray-500" />
                   <span>Change Password</span>
                 </button>
               </li>
@@ -268,17 +305,13 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
                 <button
                   type="button"
                   onClick={openLogoutModal}
-                  className="w-full flex items-center px-3 py-2 rounded-md text-sm font-medium text-red-600 hover:bg-red-50 transition-colors"
+                  className="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 active:bg-red-100/70 transition-all"
                 >
-                  <LogOut className="mr-3 h-5 w-5 shrink-0" />
+                  <LogOut className="mr-3 h-4 w-4 shrink-0" />
                   <span>Logout</span>
                 </button>
               </li>
             </ul>
-          </div>
-
-          <div className="border-t border-gray-100 mt-2">
-            <QuickStats />
           </div>
         </aside>
       </div>
@@ -405,7 +438,7 @@ export default Sidebar;
 //   ChevronDown,
 //   ChevronRight
 // } from 'lucide-react';
-// import React, { useState } from 'react';
+// import React, { useEffect, useState } from 'react';
 // import { Link, useLocation } from 'react-router-dom';
 // import { useTickets } from '../context/TicketContext';
 

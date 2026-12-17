@@ -88,7 +88,7 @@ const TicketHistory: React.FC<TicketHistoryProps> = ({ agentId }) => {
     setSlaFilter('all');
   };
 
-  if (loading) return <Loader text="Loading tickets..." color="bg-blue-500" />;
+  if (loading) return <Loader variant="orbital" size="md" text="Loading ticket history..." />;
 
   if (tickets.length === 0) return <p className="text-center py-10 text-gray-500">No tickets found.</p>;
 

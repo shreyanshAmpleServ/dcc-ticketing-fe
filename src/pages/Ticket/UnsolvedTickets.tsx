@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import moment from 'moment';
 import { useEffect, useMemo, useState } from 'react';
+import Loader from 'components/Loader';
 import { useNavigate } from 'react-router-dom';
 import { unsolvedTicketsByUserFn, UnsolvedUserGroup } from 'services/Ticket';
 
@@ -217,8 +218,8 @@ export default function UnsolvedTicketsPage() {
       {/* User-wise Accordion List */}
       <div className="space-y-3">
         {isLoading ? (
-          <div className="bg-white rounded-xl border border-slate-200 py-12 text-center text-sm text-slate-500">
-            Loading unsolved tickets...
+          <div className="bg-white rounded-xl border border-slate-200">
+            <Loader variant="orbital" size="md" text="Loading unsolved tickets..." minHeight="py-14" />
           </div>
         ) : filteredGroups.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-1.5">

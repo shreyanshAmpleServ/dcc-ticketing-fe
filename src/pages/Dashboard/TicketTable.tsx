@@ -1,9 +1,9 @@
-import { CircularProgress, Input, Option, Select } from '@mui/joy';
+import { Input, Option, Select } from '@mui/joy';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Ticket as TicketType } from 'types';
-import Loader from '../../components/Loader';
+import Loader, { InlineLoader } from '../../components/Loader';
 import { ticketsListFn } from '../../services/Ticket';
 import { useNotifications } from 'context/NotificationContext';
 import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
@@ -265,9 +265,8 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
               {/* Bottom Loader */}
               <div className="flex justify-center items-center py-3 text-xs text-gray-500">
                 {isFetchingNextPage ? (
-                  <div className="flex justify-center gap-2 items-center py-3 text-xs text-gray-500">
-                    {' '}
-                    <CircularProgress color="neutral" className="mr-2" size="sm" />
+                  <div className="flex justify-center gap-2 items-center py-3 text-xs text-slate-500">
+                    <InlineLoader size="sm" className="text-blue-600" />
                     <span>Loading more...</span>
                   </div>
                 ) : hasNextPage ? (

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Box, FormControl, FormLabel, IconButton, Option, Select, Typography } from '@mui/joy';
+import { Box, Button, FormControl, FormLabel, IconButton, Option, Select, Typography } from '@mui/joy';
 import {
   KeyboardArrowLeft as KeyboardArrowLeftIcon,
   KeyboardArrowRight as KeyboardArrowRightIcon
@@ -44,9 +44,10 @@ export const TablePaginationComponent = React.memo<TablePaginationComponentProps
     );
 
     const pageSizeOptions = React.useMemo(
-      () => pagination.pageSizeOptions || [5, 10, 25, 50],
+      () => pagination.pageSizeOptions || [10, 20, 30, 50, 100],
       [pagination.pageSizeOptions]
     );
+    const showSizeChanger = pagination.showSizeChanger !== false;
 
     if (loading) {
       return <SkeletonPagination />;
@@ -76,8 +77,8 @@ export const TablePaginationComponent = React.memo<TablePaginationComponentProps
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {pagination.showSizeChanger && (
-              <Select size="sm" value={pageSize} onChange={handlePageSizeChange} sx={{ minWidth: 64 }}>
+            {showSizeChanger && (
+              <Select size="sm" value={pageSize} onChange={handlePageSizeChange} sx={{ minWidth: 68 }}>
                 {pageSizeOptions.map(size => (
                   <Option key={size} value={size}>
                     {size}
@@ -90,26 +91,24 @@ export const TablePaginationComponent = React.memo<TablePaginationComponentProps
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', gap: 1 }}>
-            <IconButton
+            <Button
               size="sm"
               variant="outlined"
               color="neutral"
               disabled={currentPage <= 1}
               onClick={handlePreviousPage}
-              sx={{ px: 1.5, fontSize: '0.75rem' }}
             >
               Prev
-            </IconButton>
-            <IconButton
+            </Button>
+            <Button
               size="sm"
               variant="solid"
               color="primary"
               disabled={currentPage >= maxPage}
               onClick={handleNextPage}
-              sx={{ px: 1.5, fontSize: '0.75rem' }}
             >
               Next
-            </IconButton>
+            </Button>
           </Box>
         </Box>
 
@@ -124,7 +123,7 @@ export const TablePaginationComponent = React.memo<TablePaginationComponentProps
             p: 1
           }}
         >
-          {pagination.showSizeChanger && (
+          {showSizeChanger && (
             <FormControl orientation="horizontal" size="sm">
               <FormLabel>Rows per page:</FormLabel>
               <Select value={pageSize} onChange={handlePageSizeChange}>

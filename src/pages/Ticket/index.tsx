@@ -608,11 +608,30 @@ const TicketManagement = () => {
     const current = pagination?.current_page || currentPage;
 
     return (
-      <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between mt-3 shadow-xs">
-        <div className="text-xs text-slate-600">
-          Page <span className="font-semibold text-slate-900">{current}</span> of{' '}
-          <span className="font-semibold text-slate-900">{totalPages}</span>
-          <span className="text-slate-400 ml-1.5">({total} total)</span>
+      <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 mt-3 shadow-xs">
+        <div className="flex items-center gap-2">
+          <Select
+            size="sm"
+            value={pageSize}
+            onChange={(_, val) => {
+              if (val) {
+                const newSize = Number(val);
+                setPageSize(newSize);
+                setCurrentPage(1);
+                setSearchParams({ page: '1', size: String(newSize) });
+              }
+            }}
+            sx={{ minWidth: 68 }}
+          >
+            {[10, 20, 30, 50, 100].map(size => (
+              <Option key={size} value={size}>
+                {size}
+              </Option>
+            ))}
+          </Select>
+          <span className="text-xs text-slate-600">
+            Page <strong>{current}</strong> / <strong>{totalPages}</strong>
+          </span>
         </div>
         <div className="flex gap-2">
           <Button
@@ -1272,7 +1291,25 @@ const TicketManagement = () => {
       {/* Mobile list: UI-only rendering of cards, same data */}
       <div className="block md:hidden space-y-3">
         {isLoading ? (
-          <div className="text-center py-12">Loading...</div>
+          <div className="space-y-3">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-sm space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-4 w-24 rounded skeleton-shimmer" />
+                  <div className="h-5 w-16 rounded-full skeleton-shimmer-soft" />
+                </div>
+                <div className="h-4 w-5/6 rounded skeleton-shimmer" />
+                <div className="h-3.5 w-2/3 rounded skeleton-shimmer-soft" />
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                  <div className="h-3 w-28 rounded skeleton-shimmer-soft" />
+                  <div className="h-5 w-20 rounded-full skeleton-shimmer-soft" />
+                </div>
+              </div>
+            ))}
+          </div>
         ) : tickets.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 text-center py-12 px-4">
             <TicketIcon className="mx-auto h-10 w-10 text-slate-300" />

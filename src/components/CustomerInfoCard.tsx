@@ -10,6 +10,7 @@ import { updateTicketFn } from 'services/Ticket';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
+import Loader from './Loader';
 
 interface Props {
   ticket: Ticket & {
@@ -425,7 +426,7 @@ export default function CustomerInfoManage({ ticket }: Props) {
           {/* Ticket List */}
           <div className="max-h-[420px] overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-lg">
             {isLoadingAllTickets ? (
-              <div className="py-10 text-center text-sm text-slate-500">Loading tickets...</div>
+              <Loader variant="dots" size="sm" text="Loading tickets..." minHeight="py-10" />
             ) : allCustomerTickets.length === 0 ? (
               <div className="py-10 text-center text-sm text-slate-500">
                 No tickets found for status "{statusFilter}".

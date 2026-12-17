@@ -75,8 +75,15 @@ const CompanyManagement = () => {
       {/* Loading Skeleton */}
       {isLoading ? (
         <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-6 h-32 animate-pulse" />
-          <div className="bg-white rounded-xl border border-slate-200 p-6 h-56 animate-pulse" />
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-3">
+            <div className="h-5 w-44 rounded skeleton-shimmer" />
+            <div className="h-4 w-72 rounded skeleton-shimmer-soft" />
+            <div className="h-4 w-56 rounded skeleton-shimmer-soft" />
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-3">
+            <div className="h-5 w-36 rounded skeleton-shimmer" />
+            <div className="h-36 w-full rounded-lg skeleton-shimmer-soft" />
+          </div>
         </div>
       ) : !company ? (
         /* Empty State when no company exists */

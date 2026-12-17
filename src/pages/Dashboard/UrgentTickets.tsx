@@ -111,7 +111,7 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
         <div className="relative min-h-[500px]">
           {isLoading ? (
             <div className="absolute inset-0 flex items-center justify-center">
-              <Loader />
+              <Loader variant="dots" size="sm" text="Loading urgent tickets..." minHeight="py-8" />
             </div>
           ) : displayedTickets.length === 0 ? (
             <div className="text-center py-6">
@@ -139,7 +139,7 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
 
             {isLoading ? (
               <div className="flex justify-center py-6">
-                <Loader />
+                <Loader variant="dots" size="sm" text="Loading urgent tickets..." minHeight="py-8" />
               </div>
             ) : tickets.length === 0 ? (
               <p className="text-gray-500 text-center py-6">No tickets found</p>

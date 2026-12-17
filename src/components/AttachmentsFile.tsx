@@ -73,7 +73,7 @@ export const TicketAttachmentsCard: React.FC<TicketAttachmentsCardProps> = ({
       <div className="max-h-[260px] overflow-y-auto flex flex-col gap-2 pr-1">
         {isLoading ? (
           <div className="h-[90px] flex justify-center items-center">
-            <Loader text="Loading attachments..." color="bg-blue-500" />
+            <Loader variant="dots" size="sm" text="Loading attachments..." minHeight="py-12" />
           </div>
         ) : !attachments || attachments.length === 0 ? (
           <p className="text-xs text-slate-400 text-center py-4">No additional attachments.</p>

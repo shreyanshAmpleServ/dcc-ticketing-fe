@@ -31,7 +31,7 @@ const QuickStats: React.FC = () => {
       return () => window.removeEventListener('ticket:realtime', handleRealtime);
     }, []);
 
-  if (loading) return <Loader text="Loading Quick Stats..." />;
+  if (loading) return <Loader variant="bars" size="md" text="Loading Quick Stats..." />;
   if (!stats) return <p className="text-center text-red-500">No stats available</p>;
 
   const data = [

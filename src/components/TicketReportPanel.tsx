@@ -182,12 +182,21 @@ const TicketReportPanel: React.FC<TicketReportPanelProps> = ({
       <div className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {[1, 2, 3, 4, 5].map(i => (
-            <div key={i} className="bg-white rounded-xl border border-slate-200 p-4 h-24 animate-pulse" />
+            <div key={i} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
+              <div className="h-3.5 w-20 rounded skeleton-shimmer-soft" />
+              <div className="h-7 w-14 rounded skeleton-shimmer" />
+            </div>
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="bg-white rounded-xl border border-slate-200 p-4 h-72 animate-pulse" />
-          <div className="bg-white rounded-xl border border-slate-200 p-4 h-72 animate-pulse" />
+          <div className="bg-white rounded-xl border border-slate-200 p-4 h-72 flex flex-col justify-between">
+            <div className="h-4 w-36 rounded skeleton-shimmer" />
+            <div className="h-56 w-full rounded-lg skeleton-shimmer-soft" />
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 p-4 h-72 flex flex-col justify-between">
+            <div className="h-4 w-36 rounded skeleton-shimmer" />
+            <div className="h-56 w-full rounded-lg skeleton-shimmer-soft" />
+          </div>
         </div>
       </div>
     );

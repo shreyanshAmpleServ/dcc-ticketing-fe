@@ -1,7 +1,8 @@
 // TicketSearchDropdown.tsx
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
+import { InlineLoader } from '../components/Loader';
 import { useNavigate } from 'react-router-dom';
 import { ticketsListFn } from 'services/Ticket'; // keep your existing service import path
 
@@ -107,7 +108,7 @@ const TicketSearchDropdown: React.FC = () => {
         <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg max-h-96 overflow-y-auto z-[60]">
           {isLoading ? (
             <div className="flex items-center justify-center py-8 px-4">
-              <Loader2 className="w-5 h-5 text-indigo-600 animate-spin mr-2" />
+              <InlineLoader size="md" className="text-indigo-600 mr-2" />
               <span className="text-sm text-gray-600">Loading tickets...</span>
             </div>
           ) : tickets.length > 0 ? (

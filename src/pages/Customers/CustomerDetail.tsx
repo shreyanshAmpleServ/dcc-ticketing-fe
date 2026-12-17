@@ -63,8 +63,14 @@ const CustomerDetail: React.FC = () => {
   if (isLoading && !customer) {
     return (
       <div className="p-4 space-y-4">
-        <div className="h-24 bg-white rounded-xl border border-slate-200 animate-pulse" />
-        <div className="h-72 bg-white rounded-xl border border-slate-200 animate-pulse" />
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <div className="h-5 w-44 rounded skeleton-shimmer" />
+          <div className="h-4 w-64 rounded skeleton-shimmer-soft" />
+        </div>
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <div className="h-5 w-36 rounded skeleton-shimmer" />
+          <div className="h-52 w-full rounded-lg skeleton-shimmer-soft" />
+        </div>
       </div>
     );
   }

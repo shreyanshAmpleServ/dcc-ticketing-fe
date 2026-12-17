@@ -61,7 +61,7 @@ const UserActivityStats: React.FC = () => {
   }, []);
 
   if (loading) {
-    return <Loader text="Loading activity stats..." />;
+    return <Loader variant="bars" size="md" text="Loading activity stats..." />;
   }
 
   if (!userData) {

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import aivaLogo from '../assets/aiva.png';
+import Loader from './Loader';
 import {
   ArrowUpRight,
   Clock,
@@ -518,9 +519,13 @@ export function AivaChatPanel({
             <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
               <div className={isPage ? 'max-w-3xl mx-auto space-y-5' : 'space-y-4'}>
                 {historyLoading ? (
-                  <div className="text-center py-12 text-xs text-slate-400">
-                    Loading conversation...
-                  </div>
+                  <Loader
+                    variant="dots"
+                    size="sm"
+                    color="indigo"
+                    text="Loading conversation..."
+                    minHeight="py-12"
+                  />
                 ) : history.length === 0 ? (
                   <div className="py-8 sm:py-12 px-2 flex flex-col items-center text-center space-y-5">
                     <div className="space-y-2">

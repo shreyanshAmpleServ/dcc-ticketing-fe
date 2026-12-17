@@ -49,7 +49,19 @@ import {
 } from '../services/Dashboard';
 import { usersOptionFn } from '../services/users';
 
-type TimeRange = '7d' | '30d' | '90d' | '1y' | 'all';
+type TimeRange =
+  | 'today'
+  | 'this_week'
+  | '7d'
+  | 'this_month'
+  | 'last_month'
+  | '30d'
+  | 'this_quarter'
+  | '90d'
+  | 'this_year'
+  | 'last_year'
+  | '1y'
+  | 'all';
 type MetricKey = 'tickets' | 'frt' | 'art' | 'sla';
 
 interface PriorityDistributionItem {
@@ -103,19 +115,60 @@ const METRIC_TO_API: Record<MetricKey, string> = {
 };
 
 function getDateRangeForTimeRange(timeRange: TimeRange) {
-  const to = new Date();
-  const from = new Date();
-  if (timeRange === '7d') from.setDate(to.getDate() - 6);
-  else if (timeRange === '30d') from.setDate(to.getDate() - 29);
-  else if (timeRange === '90d') from.setDate(to.getDate() - 89);
-  else if (timeRange === '1y') from.setFullYear(to.getFullYear() - 1);
-  else if (timeRange === 'all') from.setFullYear(2020, 0, 1);
+  const now = new Date();
+  let from = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let to = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  switch (timeRange) {
+    case 'today':
+      break;
+    case 'this_week': {
+      const day = now.getDay();
+      const diffToMonday = day === 0 ? 6 : day - 1;
+      from.setDate(now.getDate() - diffToMonday);
+      break;
+    }
+    case '7d':
+      from.setDate(now.getDate() - 6);
+      break;
+    case 'this_month':
+      from = new Date(now.getFullYear(), now.getMonth(), 1);
+      break;
+    case 'last_month':
+      from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      to = new Date(now.getFullYear(), now.getMonth(), 0);
+      break;
+    case '30d':
+      from.setDate(now.getDate() - 29);
+      break;
+    case 'this_quarter': {
+      const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
+      from = new Date(now.getFullYear(), quarterStartMonth, 1);
+      break;
+    }
+    case '90d':
+      from.setDate(now.getDate() - 89);
+      break;
+    case 'this_year':
+      from = new Date(now.getFullYear(), 0, 1);
+      break;
+    case 'last_year':
+      from = new Date(now.getFullYear() - 1, 0, 1);
+      to = new Date(now.getFullYear() - 1, 11, 31);
+      break;
+    case '1y':
+      from.setFullYear(now.getFullYear() - 1);
+      break;
+    case 'all':
+      from = new Date(2020, 0, 1);
+      break;
+  }
 
   const fromIso = new Date(
-    Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate(), 0, 0, 0)
+    Date.UTC(from.getFullYear(), from.getMonth(), from.getDate(), 0, 0, 0)
   ).toISOString();
   const toIso = new Date(
-    Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate(), 23, 59, 59, 999)
+    Date.UTC(to.getFullYear(), to.getMonth(), to.getDate(), 23, 59, 59, 999)
   ).toISOString();
   return { fromIso, toIso };
 }
@@ -139,23 +192,23 @@ const formatTrendDate = (raw: string) => {
 };
 
 const KpiSkeleton: React.FC = () => (
-  <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 animate-pulse">
-    <div className="h-4 bg-slate-200 rounded w-1/2 mb-3" />
-    <div className="h-8 bg-slate-200 rounded w-2/3" />
+  <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+    <div className="h-4 skeleton-shimmer rounded w-1/2 mb-3" />
+    <div className="h-8 skeleton-shimmer rounded w-2/3" />
   </div>
 );
 
 const ChartSkeleton: React.FC<{ height?: number }> = ({ height = 250 }) => (
   <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
-    <div style={{ height }} className="bg-slate-100 rounded animate-pulse" />
+    <div style={{ height }} className="skeleton-shimmer-soft rounded-lg" />
   </div>
 );
 
 const TableSkeleton: React.FC = () => (
   <div className="p-5 space-y-2.5">
-    <div className="h-4 bg-slate-200 rounded w-1/3 animate-pulse" />
+    <div className="h-4 skeleton-shimmer rounded w-1/3" />
     {[1, 2, 3, 4].map(i => (
-      <div key={i} className="h-7 bg-slate-100 rounded animate-pulse" />
+      <div key={i} className="h-7 skeleton-shimmer-soft rounded" />
     ))}
   </div>
 );
@@ -169,7 +222,13 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>('tickets');
   const [selectedAgentId, setSelectedAgentId] = useState<string>('');
   const { fromIso, toIso } = useMemo(() => getDateRangeForTimeRange(timeRange), [timeRange]);
-  const trendInterval: 'day' | 'month' = timeRange === '1y' || timeRange === 'all' ? 'month' : 'day';
+  const trendInterval: 'day' | 'month' =
+    timeRange === '1y' ||
+    timeRange === 'this_year' ||
+    timeRange === 'last_year' ||
+    timeRange === 'all'
+      ? 'month'
+      : 'day';
 
   const dashboardRef = useRef<HTMLDivElement | null>(null);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -643,9 +702,16 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
             onChange={e => setTimeRange(e.target.value as TimeRange)}
             className="w-full sm:w-auto border border-slate-200 bg-white rounded-xl sm:rounded-lg px-2.5 sm:px-3 py-2.5 sm:py-2 text-xs sm:text-sm text-slate-700 shadow-sm sm:shadow-none focus:outline-none focus:ring-2 focus:ring-blue-500"
           >
+            <option value="today">Today</option>
+            <option value="this_week">This Week</option>
             <option value="7d">Last 7 days</option>
+            <option value="this_month">This Month</option>
+            <option value="last_month">Last Month</option>
             <option value="30d">Last 30 days</option>
+            <option value="this_quarter">This Quarter</option>
             <option value="90d">Last 90 days</option>
+            <option value="this_year">This Year</option>
+            <option value="last_year">Last Year</option>
             <option value="1y">Last 12 months</option>
             <option value="all">All Time</option>
           </select>

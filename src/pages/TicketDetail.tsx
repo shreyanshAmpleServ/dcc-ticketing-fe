@@ -10,6 +10,7 @@ import PrintTicket from 'components/PrintTicket';
 import { EditTicketButton } from 'components/TicketEditButton';
 import { RemarkModal } from 'components/TicketStatusModal';
 import { BusinessCountdown } from 'components/TicketTimer';
+import { ButtonLoader } from 'components/Loader';
 import { format, formatDistanceToNow } from 'date-fns';
 import {
   Activity,
@@ -2203,7 +2204,7 @@ export default function TicketDetail() {
                           >
                             {isCreating ? (
                               <>
-                                <span className="h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                <ButtonLoader size="xs" className="text-white" />
                                 <span>Sending...</span>
                               </>
                             ) : (

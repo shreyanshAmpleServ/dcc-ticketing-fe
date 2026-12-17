@@ -1,5 +1,6 @@
 import { X } from 'lucide-react';
 import React, { useState } from 'react';
+import { ButtonLoader } from './Loader';
 
 // Remark Modal Component
 interface RemarkModalProps {
@@ -72,7 +73,7 @@ export const RemarkModal: React.FC<RemarkModalProps> = ({
             >
               {isLoading ? (
                 <>
-                  <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                  <ButtonLoader size="sm" className="text-white" />
                   <span>Processing...</span>
                 </>
               ) : (

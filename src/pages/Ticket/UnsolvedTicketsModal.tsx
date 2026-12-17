@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 import moment from 'moment';
+import Loader from 'components/Loader';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { unsolvedTicketsByUserFn, UnsolvedUserGroup } from 'services/Ticket';
@@ -239,9 +240,7 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
         {/* User-wise Accordion List */}
         <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 bg-slate-50/50">
           {isLoading ? (
-            <div className="py-12 text-center text-sm text-slate-500">
-              Loading unsolved tickets...
-            </div>
+            <Loader variant="orbital" size="md" text="Loading unsolved tickets..." minHeight="py-14" />
           ) : filteredGroups.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200 p-10 text-center space-y-1.5">
               <p className="text-sm font-semibold text-slate-800">No unsolved tickets found</p>
