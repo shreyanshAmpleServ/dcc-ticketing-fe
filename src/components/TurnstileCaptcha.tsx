@@ -77,10 +77,11 @@ interface TurnstileCaptchaProps {
   onError?: (message: string) => void;
   error?: string;
   disabled?: boolean;
+  variant?: 'default' | 'mobile';
 }
 
 const TurnstileCaptcha = forwardRef<TurnstileCaptchaHandle, TurnstileCaptchaProps>(
-  ({ siteKey, onVerify, onExpire, onError, error, disabled = false }, ref) => {
+  ({ siteKey, onVerify, onExpire, onError, error, disabled = false, variant = 'default' }, ref) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const widgetIdRef = useRef<string | null>(null);
     const callbacksRef = useRef({ onVerify, onExpire, onError });
@@ -161,31 +162,54 @@ const TurnstileCaptcha = forwardRef<TurnstileCaptchaHandle, TurnstileCaptchaProp
 
     const displayError = error || loadError;
     const isVerified = status === 'verified' && !displayError;
+    const isMobileVariant = variant === 'mobile';
 
     return (
       <div className="space-y-1.5">
         <div
-          className={`rounded-xl border p-2.5 sm:p-3 transition-colors ${
+          className={`border transition-colors ${
+            isMobileVariant ? 'rounded-[15px] p-3.5' : 'rounded-xl p-2.5 sm:p-3'
+          } ${
             displayError
               ? 'border-red-300 bg-red-50/50'
               : isVerified
-              ? 'border-emerald-200 bg-emerald-50/40'
+              ? isMobileVariant
+                ? 'border-[#CBEAD7] bg-[#F5FCF8]'
+                : 'border-emerald-200 bg-emerald-50/40'
+              : isMobileVariant
+              ? 'border-[#E2ECE6] bg-[#F7FBF9]'
               : 'border-slate-200 bg-slate-50/70'
           } ${disabled ? 'opacity-60 pointer-events-none' : ''}`}
         >
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
+          <div className={`flex items-center justify-between gap-2 ${isMobileVariant ? 'mb-3' : 'mb-2'}`}>
+            <div
+              className={`flex items-center ${
+                isMobileVariant
+                  ? 'gap-2 text-[13px] font-semibold text-[#1B2230]'
+                  : 'gap-1.5 text-xs font-medium text-slate-700'
+              }`}
+            >
               <ShieldCheck
-                className={`h-3.5 w-3.5 shrink-0 ${
-                  displayError ? 'text-red-500' : isVerified ? 'text-emerald-600' : 'text-blue-600'
+                className={`${isMobileVariant ? 'h-4 w-4' : 'h-3.5 w-3.5'} shrink-0 ${
+                  displayError
+                    ? 'text-red-500'
+                    : isVerified || isMobileVariant
+                    ? 'text-emerald-600'
+                    : 'text-blue-600'
                 }`}
               />
               <span>Security Verification</span>
             </div>
 
             {isVerified ? (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
-                <CheckCircle2 className="h-3 w-3" />
+              <span
+                className={`inline-flex items-center gap-1 font-semibold rounded-full ${
+                  isMobileVariant
+                    ? 'text-[11.5px] text-[#177842] bg-[#C4F1D5] border border-[#AEE7C3] px-2.5 py-0.5'
+                    : 'text-[11px] text-emerald-700 bg-emerald-100/80 px-2 py-0.5'
+                }`}
+              >
+                <CheckCircle2 className={isMobileVariant ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
                 Verified
               </span>
             ) : status === 'loading' ? (

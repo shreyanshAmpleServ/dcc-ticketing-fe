@@ -1,6 +1,7 @@
 import { useFormik } from 'formik';
 import {
   ArrowRight,
+  Check,
   ChevronRight,
   Clock,
   Eye,
@@ -98,35 +99,45 @@ const Login: React.FC = () => {
       <div className="min-h-[100dvh] w-full bg-white flex flex-col overflow-x-hidden">
         {/* Top Wavy Magenta Header */}
         <div
-          className="relative h-[82px] w-full shrink-0 overflow-hidden"
+          className="relative flex-1 min-h-[120px] w-full overflow-hidden"
           style={{
-            background: 'linear-gradient(135deg, #B20E4B 0%, #D9165E 52%, #F32775 100%)'
+            background: 'linear-gradient(135deg, #BA134E 0%, #D21D60 52%, #E82770 100%)'
           }}
         >
           {/* Decorative Organic Wave Layers */}
           <svg
-            viewBox="0 0 430 120"
+            viewBox="0 0 430 144"
             preserveAspectRatio="none"
             className="absolute inset-0 h-full w-full pointer-events-none"
             aria-hidden="true"
           >
             <path
-              d="M-20,0 L450,0 L450,82 C360,115 260,30 150,70 C75,98 20,62 -20,88 Z"
+              d="M-15,0 L445,0 L445,98 C355,134 250,42 145,86 C75,115 20,76 -15,104 Z"
               fill="rgba(255,255,255,0.08)"
             />
             <path
-              d="M-10,0 L290,0 C240,68 135,96 -10,56 Z"
-              fill="rgba(140,8,56,0.22)"
+              d="M-10,0 L300,0 C248,80 138,112 -10,66 Z"
+              fill="rgba(145,8,56,0.2)"
             />
-            <circle cx="385" cy="18" r="64" fill="rgba(255,120,170,0.14)" />
+            <path
+              d="M-20,108 C85,68 185,128 310,96 C375,79 418,92 445,104 L445,144 L-20,144 Z"
+              fill="rgba(255,130,180,0.12)"
+            />
+            <circle cx="385" cy="24" r="68" fill="rgba(255,120,170,0.14)" />
           </svg>
         </div>
 
-        {/* Main White Rounded-Top Sheet */}
-        <div className="relative z-10 -mt-6 flex-1 rounded-t-[28px] bg-white px-5 pb-3 flex flex-col">
+        {/* Main White Curved-Top Sheet */}
+        <div
+          className="relative z-10 -mt-[28px] shrink-0 bg-white px-4 min-[360px]:px-7 flex flex-col"
+          style={{
+            borderTopLeftRadius: '50% 28px',
+            borderTopRightRadius: '50% 28px'
+          }}
+        >
           {/* Overlapping App Icon */}
-          <div className="-mt-[32px] mx-auto w-[64px] h-[64px] rounded-[18px] bg-white p-[3px] shadow-[0_8px_20px_rgba(180,15,75,0.22)] shrink-0">
-            <div className="w-full h-full rounded-[15px] overflow-hidden">
+          <div className="-mt-[37px] mx-auto w-[74px] h-[74px] rounded-[20px] bg-white p-[3px] shadow-[0_8px_22px_rgba(180,15,75,0.22)] ring-1 ring-black/[0.04] shrink-0">
+            <div className="w-full h-full rounded-[17px] overflow-hidden">
               <img
                 src={ticketingLogo}
                 alt="DoubleClick IT Support"
@@ -135,31 +146,30 @@ const Login: React.FC = () => {
             </div>
           </div>
 
-          {/* Centered Content Wrapper (prevents awkward bottom gap on tall screens & fits short screens without scroll) */}
-          <div className="w-full max-w-[420px] mx-auto flex-1 flex flex-col justify-center py-2">
+          {/* Main Content Wrapper */}
+          <div className="w-full max-w-[400px] mx-auto flex flex-col">
             {/* Brand Header */}
-            <div className="text-center">
-              <h1 className="text-[20px] font-bold text-[#151828] tracking-[-0.015em] leading-tight">
+            <div className="mt-5 text-center">
+              <h1 className="text-[21px] font-bold text-[#151828] tracking-[-0.015em] leading-[26px]">
                 DoubleClick IT Support
               </h1>
-              <p className="mt-0.5 text-[13px] text-[#5B6070]">Sign in to your support dashboard</p>
+              <p className="mt-1 text-[13.5px] text-[#5B6070] leading-[19px]">Sign in to your support dashboard</p>
             </div>
 
             {/* Sign-In Form */}
-            <form className="mt-3.5 space-y-3" onSubmit={formik.handleSubmit} noValidate>
+            <form className="mt-7" onSubmit={formik.handleSubmit} noValidate>
               {/* Email Address */}
               <div>
-                <label htmlFor="mobile-email" className="block text-[13px] font-semibold text-[#1B1F30] mb-1">
+                <label htmlFor="mobile-email" className="block text-[13.5px] font-semibold text-[#1B1F30] leading-[18px] mb-2">
                   Email Address
                 </label>
                 <div
-                  className={`h-[44px] rounded-[13px] px-3.5 flex items-center gap-2.5 border transition-colors ${
-                    emailError
-                      ? 'bg-red-50/40 border-red-400 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-500/15'
-                      : 'bg-[#FBF3F6] border-[#EFE2E7] focus-within:border-[#C21456] focus-within:ring-2 focus-within:ring-[#C21456]/15'
-                  } ${isPending ? 'opacity-60' : ''}`}
+                  className={`h-[46px] rounded-[13px] px-3.5 flex items-center gap-3 border transition-colors ${emailError
+                    ? 'bg-red-50/40 border-red-400 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-500/15'
+                    : 'bg-[#FBF3F6] border-[#E8D8DF] focus-within:border-[#C21456] focus-within:ring-2 focus-within:ring-[#C21456]/15'
+                    } ${isPending ? 'opacity-60' : ''}`}
                 >
-                  <Mail className="h-[17px] w-[17px] text-[#B81453] shrink-0" />
+                  <Mail className="h-[18px] w-[18px] text-[#B81453] shrink-0" />
                   <input
                     id="mobile-email"
                     name="email"
@@ -173,22 +183,21 @@ const Login: React.FC = () => {
                     className="w-full bg-transparent text-[14px] text-[#151828] placeholder:text-[#8E93A2] focus:outline-none disabled:cursor-not-allowed"
                   />
                 </div>
-                {emailError && <p className="mt-1 text-xs text-red-600">{emailError}</p>}
+                {emailError && <p className="mt-1.5 text-xs text-red-600">{emailError}</p>}
               </div>
 
               {/* Password */}
-              <div>
-                <label htmlFor="mobile-password" className="block text-[13px] font-semibold text-[#1B1F30] mb-1">
+              <div className="mt-5">
+                <label htmlFor="mobile-password" className="block text-[13.5px] font-semibold text-[#1B1F30] leading-[18px] mb-2">
                   Password
                 </label>
                 <div
-                  className={`h-[44px] rounded-[13px] px-3.5 flex items-center gap-2.5 border transition-colors ${
-                    passwordError
-                      ? 'bg-red-50/40 border-red-400 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-500/15'
-                      : 'bg-[#FBF3F6] border-[#EFE2E7] focus-within:border-[#C21456] focus-within:ring-2 focus-within:ring-[#C21456]/15'
-                  } ${isPending ? 'opacity-60' : ''}`}
+                  className={`h-[46px] rounded-[13px] px-3.5 flex items-center gap-3 border transition-colors ${passwordError
+                    ? 'bg-red-50/40 border-red-400 focus-within:border-red-500 focus-within:ring-2 focus-within:ring-red-500/15'
+                    : 'bg-[#FBF3F6] border-[#E8D8DF] focus-within:border-[#C21456] focus-within:ring-2 focus-within:ring-[#C21456]/15'
+                    } ${isPending ? 'opacity-60' : ''}`}
                 >
-                  <Lock className="h-[17px] w-[17px] text-[#B81453] shrink-0" />
+                  <Lock className="h-[18px] w-[18px] text-[#B81453] shrink-0" />
                   <input
                     id="mobile-password"
                     name="password"
@@ -208,30 +217,40 @@ const Login: React.FC = () => {
                     aria-label={showMobilePassword ? 'Hide password' : 'Show password'}
                     className="text-[#9E2457] hover:text-[#B81453] p-1 -mr-1 focus:outline-none disabled:opacity-50 cursor-pointer"
                   >
-                    {showMobilePassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+                    {showMobilePassword ? <EyeOff className="h-[19px] w-[19px]" /> : <Eye className="h-[19px] w-[19px]" />}
                   </button>
                 </div>
-                {passwordError && <p className="mt-1 text-xs text-red-600">{passwordError}</p>}
+                {passwordError && <p className="mt-1.5 text-xs text-red-600">{passwordError}</p>}
               </div>
 
               {/* Remember me & Forgot password */}
-              <div className="flex items-center justify-between gap-2">
-                <label htmlFor="remember-me" className="inline-flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    id="remember-me"
-                    name="remember-me"
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={e => setRememberMe(e.target.checked)}
-                    className="h-[16px] w-[16px] accent-[#D1145A] border-[#D8C7CE] rounded-[4px] cursor-pointer"
-                    disabled={isPending}
-                  />
-                  <span className="text-[13px] text-[#1F2333] font-medium">Remember me</span>
+              <div className="mt-[18px] flex items-center justify-between gap-2">
+                <label htmlFor="remember-me" className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                  <span className="relative inline-flex items-center justify-center">
+                    <input
+                      id="remember-me"
+                      name="remember-me"
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={e => setRememberMe(e.target.checked)}
+                      className="peer sr-only"
+                      disabled={isPending}
+                    />
+                    <span
+                      className={`h-[18px] w-[18px] rounded-[5px] border flex items-center justify-center transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#D8165E]/30 ${rememberMe
+                        ? 'bg-[#D8165E] border-[#D8165E] text-white'
+                        : 'bg-white border-[#D4C3CA] text-transparent'
+                        } ${isPending ? 'opacity-60' : ''}`}
+                    >
+                      <Check className="h-[13px] w-[13px]" strokeWidth={3} />
+                    </span>
+                  </span>
+                  <span className="text-[13.5px] text-[#1F2333] font-medium">Remember me</span>
                 </label>
 
                 <Link
                   to="/forgot-password"
-                  className="text-[13px] font-semibold text-[#C21456] hover:text-[#A30E46] transition-colors"
+                  className="text-[13.5px] font-semibold text-[#C21456] hover:text-[#A30E46] transition-colors"
                   tabIndex={isPending ? -1 : 0}
                 >
                   Forgot password?
@@ -240,23 +259,26 @@ const Login: React.FC = () => {
 
               {/* Security Verification */}
               {TURNSTILE_SITE_KEY && (
-                <TurnstileCaptcha
-                  ref={captchaRef}
-                  siteKey={TURNSTILE_SITE_KEY}
-                  onVerify={token => {
-                    setCaptchaToken(token);
-                    setCaptchaError('');
-                  }}
-                  onExpire={() => {
-                    setCaptchaToken('');
-                  }}
-                  onError={msg => {
-                    setCaptchaToken('');
-                    setCaptchaError(msg);
-                  }}
-                  error={captchaError}
-                  disabled={isPending}
-                />
+                <div className="mt-[22px]">
+                  <TurnstileCaptcha
+                    ref={captchaRef}
+                    siteKey={TURNSTILE_SITE_KEY}
+                    variant="mobile"
+                    onVerify={token => {
+                      setCaptchaToken(token);
+                      setCaptchaError('');
+                    }}
+                    onExpire={() => {
+                      setCaptchaToken('');
+                    }}
+                    onError={msg => {
+                      setCaptchaToken('');
+                      setCaptchaError(msg);
+                    }}
+                    error={captchaError}
+                    disabled={isPending}
+                  />
+                </div>
               )}
 
               {/* Primary Gradient Sign-In Button */}
@@ -266,7 +288,7 @@ const Login: React.FC = () => {
                 style={{
                   background: 'linear-gradient(90deg, #B80D4E 0%, #D8165E 50%, #FF2474 100%)'
                 }}
-                className="w-full h-[46px] inline-flex items-center justify-center gap-2 px-4 rounded-[13px] text-[15px] font-semibold text-white shadow-[0_6px_18px_rgba(216,22,94,0.3)] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#D8165E] disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer"
+                className="mt-[22px] w-full h-[50px] inline-flex items-center justify-center gap-2.5 px-4 rounded-[14px] text-[15.5px] font-semibold text-white shadow-[0_8px_20px_rgba(216,22,94,0.28)] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#D8165E] disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer"
               >
                 {isPending ? (
                   <>
@@ -276,32 +298,32 @@ const Login: React.FC = () => {
                 ) : (
                   <>
                     <span>Sign in</span>
-                    <ArrowRight className="h-[17px] w-[17px]" />
+                    <ArrowRight className="h-[18px] w-[18px]" />
                   </>
                 )}
               </button>
             </form>
 
             {/* Bottom Contact Administrator Card */}
-            <div className="mt-3.5 rounded-[14px] border border-[#F0E6EA] bg-[#FDFBFC] px-3.5 py-2.5 flex items-center gap-3 shadow-[0_2px_10px_rgba(20,23,40,0.03)]">
-              <div className="h-9 w-9 rounded-full bg-[#FCEBF1] flex items-center justify-center shrink-0">
-                <Headphones className="h-[18px] w-[18px] text-[#B81453]" />
+            <div className="mt-[22px] rounded-[16px] border border-[#EFE3E8] bg-[#FCF9FA] px-4 py-3.5 flex items-center gap-4 shadow-[0_2px_10px_rgba(20,23,40,0.03)]">
+              <div className="h-[44px] w-[44px] rounded-full bg-[#FCEBF1] flex items-center justify-center shrink-0">
+                <Headphones className="h-[20px] w-[20px] text-[#B81453]" />
               </div>
               <div className="min-w-0">
-                <p className="text-[12px] text-[#6E7485] leading-snug">Don&apos;t have an account?</p>
-                <p className="text-[13px] font-bold text-[#9C1449] flex items-center gap-1 mt-0.5">
+                <p className="text-[12.5px] text-[#6E7485] leading-snug">Don&apos;t have an account?</p>
+                <p className="text-[13.5px] font-bold text-[#9C1449] flex items-center gap-1 mt-0.5">
                   <span>Contact your administrator</span>
-                  <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                  <ChevronRight className="h-4 w-4 shrink-0" />
                 </p>
               </div>
             </div>
-          </div>
 
-          {/* Footer */}
-          <div className="pt-2 pb-1 text-center shrink-0">
-            <p className="text-[11.5px] text-[#6E7485]">
-              &copy; {new Date().getFullYear()} DoubleClick (DCC). All rights reserved.
-            </p>
+            {/* Footer */}
+            <div className="pt-6 pb-5 text-center shrink-0">
+              <p className="text-[12px] text-[#6E7485]">
+                &copy; {new Date().getFullYear()} DoubleClick (DCC). All rights reserved.
+              </p>
+            </div>
           </div>
         </div>
       </div>

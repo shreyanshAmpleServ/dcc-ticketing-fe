@@ -402,3 +402,48 @@ img {
   background-size: 200% 100%;
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
+
+/* Android Material CircularProgressIndicator animations */
+@keyframes android-circular-rotate {
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes android-circular-dash {
+  0% {
+    stroke-dasharray: 1, 150;
+    stroke-dashoffset: 0;
+  }
+  50% {
+    stroke-dasharray: 85, 150;
+    stroke-dashoffset: -28;
+  }
+  100% {
+    stroke-dasharray: 85, 150;
+    stroke-dashoffset: -113;
+  }
+}
+
+@keyframes android-loader-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-android-rotate {
+  animation: android-circular-rotate 1.4s linear infinite;
+}
+
+.animate-android-dash {
+  animation: android-circular-dash 1.4s ease-in-out infinite;
+}
+
+.animate-android-loader-pop {
+  animation: android-loader-pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}

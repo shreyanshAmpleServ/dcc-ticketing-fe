@@ -360,20 +360,23 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         toast.custom(
           t => (
             <div
-              className={`${t.visible ? 'animate-enter' : 'animate-leave'
-                } max-w-md w-full bg-white shadow-lg rounded-xl pointer-events-auto flex items-start gap-3 p-3.5 border border-blue-200 ring-1 ring-black/5`}
+              className={`${t.visible ? 'animate-enter' : 'animate-leave'} max-w-md w-full text-white rounded-2xl pointer-events-auto flex items-start gap-3 p-3.5 border border-white/20`}
+              style={{
+                background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
+                boxShadow: '0 12px 28px -6px rgba(37, 99, 235, 0.48), 0 4px 10px -2px rgba(79, 70, 229, 0.22)'
+              }}
             >
-              <div className="h-9 w-9 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 text-base">
+              <div className="h-9 w-9 rounded-full bg-white/20 text-white flex items-center justify-center shrink-0 text-base">
                 🎫
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-blue-700">
+                <p className="text-xs font-semibold text-blue-100">
                   New Ticket #{payload.ticket_number || ticketId}
                 </p>
-                <p className="text-sm font-medium text-slate-900 truncate">
+                <p className="text-sm font-medium text-white truncate">
                   {payload.subject || 'New Support Request'}
                 </p>
-                <p className="text-xs text-slate-500 truncate">
+                <p className="text-xs text-blue-100/90 truncate">
                   {payload.customer_name || payload.customer_email || payload.source || 'Inbound Ticket'}
                 </p>
               </div>
@@ -384,14 +387,14 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                     toast.dismiss(t.id);
                     navigateRef.current(`/tickets/${ticketId}`);
                   }}
-                  className="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-blue-700 text-xs font-semibold transition-colors shadow-sm"
                 >
                   View
                 </button>
                 <button
                   type="button"
                   onClick={() => toast.dismiss(t.id)}
-                  className="px-1.5 py-1 text-slate-400 hover:text-slate-600 text-xs font-semibold"
+                  className="px-1.5 py-1 text-white/80 hover:text-white text-xs font-semibold"
                 >
                   ✕
                 </button>

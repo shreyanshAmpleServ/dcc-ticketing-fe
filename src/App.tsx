@@ -1,4 +1,5 @@
-import { Toaster } from 'react-hot-toast';
+import AppToaster from 'components/AppToaster';
+import { MobileAndroidLoader } from 'components/Loader';
 import ContextProvider from 'context';
 import Routers from 'routes';
 import 'react-quill/dist/quill.snow.css';
@@ -9,7 +10,8 @@ function App() {
     <ContextProvider>
       <div className="min-h-screen bg-gray-50">
         <Routers />
-        <Toaster position="top-right" />
+        <AppToaster />
+        <MobileAndroidLoader />
       </div>
     </ContextProvider>
   );

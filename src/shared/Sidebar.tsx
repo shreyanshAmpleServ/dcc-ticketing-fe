@@ -196,9 +196,8 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
 
       {/* Mobile sidebar overlay */}
       <div
-        className={`fixed inset-0 z-[60] md:hidden transition-opacity duration-300 ${
-          isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
-        }`}
+        className={`fixed inset-0 z-[60] md:hidden transition-opacity duration-300 ${isOpen ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
+          }`}
         aria-hidden={!isOpen}
       >
         <div
@@ -207,9 +206,8 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
         />
 
         <aside
-          className={`absolute left-0 top-0 bottom-0 w-[84vw] max-w-[300px] bg-white shadow-2xl rounded-r-2xl flex flex-col overflow-hidden transform transition-transform duration-300 ease-out ${
-            isOpen ? 'translate-x-0' : '-translate-x-full'
-          }`}
+          className={`absolute left-0 top-0 bottom-0 w-[84vw] max-w-[300px] bg-white shadow-2xl rounded-r-2xl flex flex-col overflow-hidden transform transition-transform duration-300 ease-out ${isOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation"
@@ -264,16 +262,14 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed }) => {
                       <Link
                         to={item.href}
                         onClick={onClose}
-                        className={`flex items-center px-3 py-2.5 rounded-xl text-sm transition-all no-underline ${
-                          isActive
-                            ? '!bg-primary-50 !text-primary-700 font-semibold ring-1 ring-primary-100'
-                            : 'font-medium text-gray-600 hover:bg-gray-100/70 active:bg-gray-100 hover:text-gray-900'
-                        }`}
+                        className={`flex items-center px-3 py-2.5 rounded-xl text-sm transition-all no-underline ${isActive
+                          ? '!bg-primary-50 !text-primary-700 font-semibold ring-1 ring-primary-100'
+                          : 'font-medium text-gray-600 hover:bg-gray-100/70 active:bg-gray-100 hover:text-gray-900'
+                          }`}
                       >
                         <Icon
-                          className={`mr-3 h-5 w-5 shrink-0 ${
-                            isActive ? 'text-primary-600' : 'text-gray-500'
-                          }`}
+                          className={`mr-3 h-5 w-5 shrink-0 ${isActive ? 'text-primary-600' : 'text-gray-500'
+                            }`}
                         />
                         <span className="truncate">{item.name}</span>
                       </Link>
