@@ -17,6 +17,14 @@ firebase.initializeApp(firebaseConfig);
 
 const messaging = firebase.messaging();
 
+self.addEventListener('install', () => {
+    self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(clients.claim());
+});
+
 function resolveTargetUrl(data) {
     const fallback = '/notifications';
     const rawUrl = data && data.url ? String(data.url) : data && data.ticketId ? `/tickets/${data.ticketId}` : fallback;
@@ -58,6 +66,15 @@ function cleanNotificationBody(input) {
         .trim();
 }
 
+function resolveNotificationTag(data) {
+    if (!data) return undefined;
+    if (data.tag) return String(data.tag);
+    if (data.type === 'new_ticket' && data.ticketId) return `ticket-created-${data.ticketId}`;
+    if (data.notificationId) return `notif-${data.notificationId}`;
+    if (data.ticketId) return `ticket-${data.ticketId}`;
+    return undefined;
+}
+
 // Show notifications for data-only background messages.
 // When payload.notification is present, FCM already displays it automatically.
 messaging.onBackgroundMessage((payload) => {
@@ -67,7 +84,7 @@ messaging.onBackgroundMessage((payload) => {
 
     const data = payload.data || {};
     const title = data.title || 'New Notification';
-    const tag = data.notificationId ? `notif-${data.notificationId}` : data.ticketId ? `ticket-${data.ticketId}` : undefined;
+    const tag = resolveNotificationTag(data);
     const options = {
         body: cleanNotificationBody(data.body || data.message || ''),
         icon: data.icon || '/favicon.ico',

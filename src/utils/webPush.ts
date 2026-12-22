@@ -15,8 +15,10 @@ export interface DesktopNotificationOptions {
   title: string;
   body?: string;
   tag?: string;
+  url?: string;
   icon?: string;
   durationMs?: number;
+  silent?: boolean;
   onlyWhenInactive?: boolean;
   onClick?: () => void;
 }
@@ -29,11 +31,15 @@ function hasBrowserNotificationSupport(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window;
 }
 
-function hasWebPushBrowserSupport(): boolean {
+export function isNotificationSecureContext(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.isSecureContext);
+}
+
+function hasServiceWorkerSupport(): boolean {
   return (
-    hasBrowserNotificationSupport() &&
+    typeof window !== 'undefined' &&
     'serviceWorker' in navigator &&
-    window.isSecureContext
+    Boolean(window.isSecureContext)
   );
 }
 
@@ -42,7 +48,7 @@ export function hasWebPushVapidKey(): boolean {
 }
 
 export function getInitialWebPushStatus(): WebPushStatus {
-  if (!hasBrowserNotificationSupport()) {
+  if (!hasBrowserNotificationSupport() || !isNotificationSecureContext()) {
     return 'unsupported';
   }
   return Notification.permission;
@@ -75,10 +81,24 @@ function clearStoredWebPushToken(): void {
 
 async function registerFirebaseServiceWorker(): Promise<ServiceWorkerRegistration> {
   const existing = await navigator.serviceWorker.getRegistration(SERVICE_WORKER_PATH);
-  if (existing) {
+  if (existing && existing.active?.scriptURL?.includes(SERVICE_WORKER_PATH)) {
     return existing;
   }
   return navigator.serviceWorker.register(SERVICE_WORKER_PATH, { scope: '/' });
+}
+
+function resolveNotificationTargetUrl(rawUrl?: string): string {
+  const fallback = new URL('/notifications', window.location.origin).href;
+  if (!rawUrl) return fallback;
+  try {
+    const parsed = new URL(rawUrl, window.location.origin);
+    if (parsed.origin === window.location.origin) {
+      return parsed.href;
+    }
+  } catch {
+    // Ignore invalid URL and use fallback
+  }
+  return fallback;
 }
 
 async function syncWebPushTokenWithBackend(userId: number, token: string): Promise<boolean> {
@@ -113,7 +133,7 @@ export async function enableWebPushForUser(
   userId: number,
   requestPermission: boolean
 ): Promise<WebPushResult> {
-  if (!hasBrowserNotificationSupport()) {
+  if (!hasBrowserNotificationSupport() || !isNotificationSecureContext()) {
     return { status: 'unsupported', token: null, synced: false };
   }
 
@@ -126,8 +146,19 @@ export async function enableWebPushForUser(
     return { status: permission, token: null, synced: false };
   }
 
-  // Native desktop notifications already work without FCM VAPID key / service worker.
-  if (!FIREBASE_VAPID_KEY || !hasWebPushBrowserSupport()) {
+  // Always register the service worker once permission is granted so OS-level
+  // notifications work reliably across minimized windows and other tabs even
+  // before a VAPID key is configured.
+  let serviceWorkerRegistration: ServiceWorkerRegistration | null = null;
+  if (hasServiceWorkerSupport()) {
+    try {
+      serviceWorkerRegistration = await registerFirebaseServiceWorker();
+    } catch {
+      serviceWorkerRegistration = null;
+    }
+  }
+
+  if (!FIREBASE_VAPID_KEY || !serviceWorkerRegistration) {
     return { status: 'granted', token: null, synced: false };
   }
 
@@ -137,7 +168,6 @@ export async function enableWebPushForUser(
   }
 
   try {
-    const serviceWorkerRegistration = await registerFirebaseServiceWorker();
     const token = await getToken(messaging, {
       vapidKey: FIREBASE_VAPID_KEY,
       serviceWorkerRegistration
@@ -155,34 +185,11 @@ export async function enableWebPushForUser(
   }
 }
 
-/**
- * Displays an OS/browser desktop notification popup visible even when the user
- * is working in another tab or another application, auto-closing after a few seconds.
- */
-export function showDesktopNotification(options: DesktopNotificationOptions): boolean {
-  if (!hasBrowserNotificationSupport() || Notification.permission !== 'granted') {
-    return false;
-  }
-
-  const onlyWhenInactive = options.onlyWhenInactive !== false;
-  if (onlyWhenInactive && document.visibilityState === 'visible' && document.hasFocus()) {
-    return false;
-  }
-
-  const durationMs = options.durationMs ?? 5500;
-  const body = formatNotificationMessage(options.body);
-  const icon = options.icon || '/favicon.ico';
-  const tag = options.tag;
-
-  const notifOptions: NotificationOptions = {
-    body: body || undefined,
-    icon,
-    badge: '/favicon.ico',
-    tag,
-    requireInteraction: false,
-    silent: true
-  };
-
+function showViaWindowNotification(
+  options: DesktopNotificationOptions,
+  notifOptions: NotificationOptions,
+  durationMs: number
+): boolean {
   try {
     const notification = new Notification(options.title, notifOptions);
     const closeTimer =
@@ -220,29 +227,121 @@ export function showDesktopNotification(options: DesktopNotificationOptions): bo
     notification.onerror = clearCloseTimer;
     return true;
   } catch {
-    // Fallback for browsers that disallow `new Notification()` (e.g. mobile Chrome)
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker
-        .getRegistration(SERVICE_WORKER_PATH)
-        .then(registration => registration || navigator.serviceWorker.ready)
-        .then(registration => {
-          if (!registration) return;
-          return registration.showNotification(options.title, notifOptions).then(() => {
-            if (durationMs > 0 && tag) {
-              window.setTimeout(() => {
-                registration
-                  .getNotifications({ tag })
-                  .then(items => items.forEach(item => item.close()))
-                  .catch(() => {});
-              }, durationMs);
-            }
-          });
-        })
-        .catch(() => {});
-      return true;
-    }
     return false;
   }
+}
+
+/**
+ * Displays an OS/browser desktop notification popup visible even when the browser
+ * is minimized, on another tab, or behind another application.
+ * Prefers ServiceWorkerRegistration.showNotification() so clicks reliably restore
+ * minimized windows and popups render via the OS notification bridge, falling back
+ * to `new Notification()` if the service worker is unavailable.
+ */
+export function showDesktopNotification(options: DesktopNotificationOptions): boolean {
+  if (!hasBrowserNotificationSupport() || Notification.permission !== 'granted') {
+    return false;
+  }
+
+  const onlyWhenInactive = options.onlyWhenInactive !== false;
+  if (onlyWhenInactive && document.visibilityState === 'visible' && document.hasFocus()) {
+    return false;
+  }
+
+  const durationMs = options.durationMs ?? 5500;
+  const body = formatNotificationMessage(options.body);
+  const icon = options.icon || '/favicon.ico';
+  const tag = options.tag;
+  const targetUrl = resolveNotificationTargetUrl(options.url);
+
+  const notifOptions: NotificationOptions & { renotify?: boolean } = {
+    body: body || undefined,
+    icon,
+    badge: '/favicon.ico',
+    tag,
+    requireInteraction: false,
+    silent: options.silent ?? true,
+    renotify: false,
+    data: {
+      url: targetUrl
+    }
+  };
+
+  if (hasServiceWorkerSupport()) {
+    navigator.serviceWorker
+      .getRegistration(SERVICE_WORKER_PATH)
+      .then(registration => {
+        if (!registration || !registration.active) {
+          throw new Error('Service worker not active yet');
+        }
+        return registration.showNotification(options.title, notifOptions).then(() => {
+          if (durationMs > 0 && tag) {
+            window.setTimeout(() => {
+              registration
+                .getNotifications({ tag })
+                .then(items => items.forEach(item => item.close()))
+                .catch(() => {});
+            }, durationMs);
+          }
+        });
+      })
+      .catch(() => {
+        showViaWindowNotification(options, notifOptions, durationMs);
+      });
+    return true;
+  }
+
+  return showViaWindowNotification(options, notifOptions, durationMs);
+}
+
+/**
+ * Triggers an immediate OS-level desktop notification (even while this tab is active)
+ * so the user can verify browser and OS notification settings on their device.
+ */
+export async function sendTestDesktopNotification(): Promise<boolean> {
+  if (!hasBrowserNotificationSupport() || Notification.permission !== 'granted') {
+    return false;
+  }
+
+  const title = 'Desktop Notifications Active';
+  const body = 'Alerts will appear on your laptop even when the browser is minimized or on another tab.';
+  const tag = `notif-test-${Date.now()}`;
+  const notifOptions: NotificationOptions & { renotify?: boolean } = {
+    body,
+    icon: '/favicon.ico',
+    badge: '/favicon.ico',
+    tag,
+    requireInteraction: false,
+    silent: false,
+    renotify: false,
+    data: {
+      url: resolveNotificationTargetUrl('/notifications')
+    }
+  };
+
+  if (hasServiceWorkerSupport()) {
+    try {
+      const registration = await registerFirebaseServiceWorker();
+      if (registration.active) {
+        await registration.showNotification(title, notifOptions);
+        window.setTimeout(() => {
+          registration
+            .getNotifications({ tag })
+            .then(items => items.forEach(item => item.close()))
+            .catch(() => {});
+        }, 6000);
+        return true;
+      }
+    } catch {
+      // Fall back to window Notification below
+    }
+  }
+
+  return showViaWindowNotification(
+    { title, body, tag, durationMs: 6000, silent: false, onlyWhenInactive: false },
+    notifOptions,
+    6000
+  );
 }
 
 export async function unregisterWebPushToken(): Promise<void> {

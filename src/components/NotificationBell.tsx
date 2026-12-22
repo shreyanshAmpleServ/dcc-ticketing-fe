@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useNotifications } from 'context/NotificationContext';
 import { useNavigate } from 'react-router-dom';
+import { isNotificationSecureContext } from 'utils/webPush';
 import {
   formatNotificationFullDateTime,
   formatNotificationMessage,
@@ -48,6 +49,7 @@ const NotificationBell: React.FC = () => {
     pushStatus,
     isEnablingPush,
     enablePushNotifications,
+    sendTestNotification,
     soundEnabled,
     toggleNotificationSound
   } = useNotifications();
@@ -248,12 +250,16 @@ const NotificationBell: React.FC = () => {
             </div>
 
             {/* Push notification banner */}
-            {(pushStatus === 'default' || pushStatus === 'denied') && (
+            {(pushStatus === 'default' || pushStatus === 'denied' || pushStatus === 'granted' || pushStatus === 'unsupported') && (
               <div
                 className={`px-4 py-2.5 border-b flex items-center justify-between gap-3 ${
                   pushStatus === 'denied'
                     ? 'bg-amber-50/70 border-amber-100'
-                    : 'bg-blue-50/60 border-blue-100'
+                    : pushStatus === 'granted'
+                      ? 'bg-emerald-50/70 border-emerald-100'
+                      : pushStatus === 'unsupported'
+                        ? 'bg-slate-50 border-slate-200/80'
+                        : 'bg-blue-50/60 border-blue-100'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
@@ -261,15 +267,25 @@ const NotificationBell: React.FC = () => {
                     className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${
                       pushStatus === 'denied'
                         ? 'bg-amber-100 text-amber-700'
-                        : 'bg-blue-100 text-blue-600'
+                        : pushStatus === 'granted'
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : pushStatus === 'unsupported'
+                            ? 'bg-slate-200/80 text-slate-600'
+                            : 'bg-blue-100 text-blue-600'
                     }`}
                   >
                     <BellRing className="h-3.5 w-3.5" strokeWidth={2.2} />
                   </span>
                   <p className="text-[11.5px] text-slate-700 leading-snug">
                     {pushStatus === 'denied'
-                      ? 'Browser alerts are blocked. Allow notifications in site settings.'
-                      : "Enable desktop alerts so you're notified even in other apps."}
+                      ? 'Desktop popups are blocked. Allow Notifications in your browser site settings.'
+                      : pushStatus === 'granted'
+                        ? 'Desktop popups active when minimized or on another tab.'
+                        : pushStatus === 'unsupported'
+                          ? isNotificationSecureContext()
+                            ? 'Desktop popups are not supported in this browser.'
+                            : 'Desktop popups require HTTPS or localhost.'
+                          : 'Enable desktop popups to get alerts even when minimized or in other apps.'}
                   </p>
                 </div>
                 {pushStatus === 'default' && (
@@ -280,6 +296,15 @@ const NotificationBell: React.FC = () => {
                     className="shrink-0 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-[11.5px] font-semibold transition-colors shadow-sm"
                   >
                     {isEnablingPush ? 'Enabling...' : 'Enable'}
+                  </button>
+                )}
+                {pushStatus === 'granted' && (
+                  <button
+                    type="button"
+                    onClick={() => void sendTestNotification()}
+                    className="shrink-0 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11.5px] font-semibold transition-colors"
+                  >
+                    Test
                   </button>
                 )}
               </div>

@@ -9,6 +9,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   enableWebPushForUser,
   getInitialWebPushStatus,
+  sendTestDesktopNotification,
   showDesktopNotification,
   subscribeForegroundMessages,
   WebPushStatus
@@ -49,6 +50,7 @@ interface NotificationContextType {
   pushStatus: WebPushStatus;
   isEnablingPush: boolean;
   enablePushNotifications: () => Promise<void>;
+  sendTestNotification: () => Promise<void>;
   soundEnabled: boolean;
   toggleNotificationSound: () => void;
   unseenTicketIds: number[];
@@ -89,6 +91,23 @@ const SOCKET_URL = getSocketOrigin(RAW_API_URL);
 const FALLBACK_POLL_INTERVAL = 15000;
 const CONNECTED_NOTIFICATION_POLL_INTERVAL = 30000;
 
+function getDesktopNotificationTag(notif: {
+  id?: number;
+  type?: string | null;
+  ticket_id?: number | null;
+}): string | undefined {
+  if (notif.type === 'new_ticket' && notif.ticket_id) {
+    return `ticket-created-${notif.ticket_id}`;
+  }
+  if (notif.id) {
+    return `notif-${notif.id}`;
+  }
+  if (notif.ticket_id) {
+    return `ticket-${notif.ticket_id}`;
+  }
+  return undefined;
+}
+
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider = ({ children }: NotificationProviderProps) => {
@@ -113,6 +132,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   const baselineTimeRef = useRef<number>(Date.now());
   const lastNotificationIdRef = useRef<number>(0);
   const pollingIntervalRef = useRef<any>(null);
+  const pollingModeRef = useRef<'off' | 'connected' | 'fallback'>('off');
   const socketRef = useRef<Socket | null>(null);
   const seenCreatedTicketIdsRef = useRef<Set<number>>(new Set());
   const seenNotificationIdsRef = useRef<Set<number>>(new Set());
@@ -570,9 +590,10 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                       showDesktopNotification({
                         title: notification.title,
                         body: cleanedMessage,
-                        tag: notification.ticket_id
-                          ? `ticket-${notification.ticket_id}`
-                          : `notif-${notification.id}`,
+                        tag: getDesktopNotificationTag(notification),
+                        url: notification.ticket_id
+                          ? `/tickets/${notification.ticket_id}`
+                          : '/notifications',
                         durationMs: 5500,
                         onClick: openTarget
                       });
@@ -620,6 +641,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   markTicketAsSeenRef.current = markTicketAsSeen;
   const dismissToastsForTicketRef = useRef(dismissToastsForTicket);
   dismissToastsForTicketRef.current = dismissToastsForTicket;
+  const startPollingRef = useRef<(immediate?: boolean) => void>(() => {});
 
     // Real-time Socket.IO connection for instant ticket/reply updates without browser refresh
     useEffect(() => {
@@ -645,16 +667,25 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       isLiveConnectedRef.current = true;
       setIsLiveConnected(true);
       socket.emit('join', userId);
+      if (pollingModeRef.current !== 'connected') {
+        startPollingRef.current(false);
+      }
     });
 
     socket.on('disconnect', () => {
       isLiveConnectedRef.current = false;
       setIsLiveConnected(false);
+      if (pollingModeRef.current !== 'fallback') {
+        startPollingRef.current(false);
+      }
     });
 
     socket.on('connect_error', () => {
       isLiveConnectedRef.current = false;
       setIsLiveConnected(false);
+      if (pollingModeRef.current !== 'fallback') {
+        startPollingRef.current(false);
+      }
     });
 
     socket.on('ticket:created', (payload: any) => {
@@ -694,6 +725,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
           title: `New Ticket #${ticketNo}`,
           body: customerLabel ? `${customerLabel}: ${ticketTitle}` : ticketTitle,
           tag: `ticket-created-${ticketId}`,
+          url: `/tickets/${ticketId}`,
           durationMs: 5500,
           onClick: openTicket
         });
@@ -836,7 +868,8 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       showDesktopNotification({
         title: notif.title,
         body: cleanedMessage,
-        tag: ticketId ? `ticket-${ticketId}` : `notif-${notif.id}`,
+        tag: getDesktopNotificationTag(notif),
+        url: ticketId ? `/tickets/${ticketId}` : '/notifications',
         durationMs: 5500,
         onClick: openTarget
       });
@@ -942,7 +975,12 @@ return () => {
       showDesktopNotification({
         title,
         body,
-        tag: ticketId ? `ticket-${ticketId}` : notifId ? `notif-${notifId}` : undefined,
+        tag: getDesktopNotificationTag({
+          id: notifId || undefined,
+          type,
+          ticket_id: ticketId || null
+        }),
+        url: safePath,
         durationMs: 5500,
         onClick: openTarget
       });
@@ -951,7 +989,25 @@ return () => {
       fetchNotificationsRef.current();
     });
 
-    return unsubscribe;
+    let lastKnownStatus: WebPushStatus = currentStatus;
+    const syncPermissionStatus = () => {
+      const latestStatus = getInitialWebPushStatus();
+      if (!isMountedRef.current) return;
+      if (latestStatus !== lastKnownStatus && latestStatus === 'granted') {
+        enableWebPushForUser(userId, false).catch(() => {});
+      }
+      lastKnownStatus = latestStatus;
+      setPushStatus(latestStatus);
+    };
+
+    window.addEventListener('focus', syncPermissionStatus);
+    document.addEventListener('visibilitychange', syncPermissionStatus);
+
+    return () => {
+      window.removeEventListener('focus', syncPermissionStatus);
+      document.removeEventListener('visibilitychange', syncPermissionStatus);
+      unsubscribe();
+    };
   }, [userId, isLogin]);
 
   const enablePushNotifications = useCallback(async (): Promise<void> => {
@@ -986,29 +1042,76 @@ return () => {
     }
   }, [userId, isEnablingPush]);
 
+  const sendTestNotification = useCallback(async (): Promise<void> => {
+    const status = getInitialWebPushStatus();
+    if (isMountedRef.current) {
+      setPushStatus(status);
+    }
+
+    if (status === 'unsupported') {
+      toast.error('Desktop notifications require HTTPS (or localhost) and a supported browser.');
+      return;
+    }
+
+    if (status === 'denied') {
+      toast.error('Notifications are blocked. Allow them in your browser site settings.');
+      return;
+    }
+
+    if (status === 'default' && userId) {
+      const enabled = await enableWebPushForUser(userId, true);
+      if (isMountedRef.current) {
+        setPushStatus(enabled.status);
+      }
+      if (enabled.status !== 'granted') {
+        toast.error('Please allow browser notifications to test desktop alerts.');
+        return;
+      }
+    }
+
+    const shown = await sendTestDesktopNotification();
+    if (shown) {
+      toast.success('Test popup sent — check your screen corner.');
+    } else {
+      toast.error('Could not display a desktop notification. Check browser and OS settings.');
+    }
+  }, [userId]);
+
 const stopPolling = useCallback(() => {
   if (pollingIntervalRef.current) {
     clearInterval(pollingIntervalRef.current);
     pollingIntervalRef.current = null;
-    setIsPolling(false);
   }
+  pollingModeRef.current = 'off';
+  setIsPolling(false);
 }, []);
 
-const startPolling = useCallback(() => {
+const startPolling = useCallback((immediate = true) => {
   stopPolling();
   if (isLogin || !userId) return;
 
+  const isConnected = isLiveConnectedRef.current;
+  pollingModeRef.current = isConnected ? 'connected' : 'fallback';
   setIsPolling(true);
-  fetchNotificationsRef.current();
+  if (immediate) {
+    fetchNotificationsRef.current();
+  }
 
   pollingIntervalRef.current = setInterval(() => {
+    const liveConnected = isLiveConnectedRef.current;
+    // Skip redundant requests while hidden and Socket.IO is healthy;
+    // keep polling if Socket.IO drops while minimized so OS popups still arrive.
+    if (document.hidden && liveConnected) {
+      return;
+    }
     fetchNotificationsRef.current();
-    // If socket is disconnected, silently sync ticket lists/dashboard as fallback
-    if (!isLiveConnectedRef.current) {
+    if (!liveConnected && !document.hidden) {
       refreshTicketCachesRef.current();
     }
-  }, isLiveConnectedRef.current ? CONNECTED_NOTIFICATION_POLL_INTERVAL : FALLBACK_POLL_INTERVAL);
+  }, isConnected ? CONNECTED_NOTIFICATION_POLL_INTERVAL : FALLBACK_POLL_INTERVAL);
 }, [isLogin, stopPolling, userId]);
+
+startPollingRef.current = startPolling;
 
 useEffect(() => {
   isMountedRef.current = true;
@@ -1018,7 +1121,7 @@ useEffect(() => {
     return;
   }
 
-  startPolling();
+  startPolling(true);
 
   return () => {
     isMountedRef.current = false;
@@ -1028,21 +1131,11 @@ useEffect(() => {
 
 useEffect(() => {
   const handleVisibilityChange = () => {
-    if (document.hidden) {
-      // Keep lightweight fallback polling alive when socket is disconnected so OS popups still fire
-      if (!isLiveConnectedRef.current && userId && !isLogin) {
-        stopPolling();
-        pollingIntervalRef.current = setInterval(() => {
-          if (!isLiveConnectedRef.current) {
-            fetchNotificationsRef.current();
-          }
-        }, CONNECTED_NOTIFICATION_POLL_INTERVAL);
-      } else {
-        stopPolling();
-      }
-    } else {
-      startPolling();
+    if (!document.hidden && userId && !isLogin) {
+      startPolling(true);
       refreshTicketCaches();
+    } else if (document.hidden && userId && !isLogin && !isLiveConnectedRef.current && pollingModeRef.current !== 'fallback') {
+      startPolling(false);
     }
   };
 
@@ -1050,7 +1143,7 @@ useEffect(() => {
   return () => {
     document.removeEventListener('visibilitychange', handleVisibilityChange);
   };
-  }, [startPolling, stopPolling, refreshTicketCaches, userId, isLogin]);
+  }, [startPolling, refreshTicketCaches, userId, isLogin]);
 
 const markAsRead = async (
   id: number,
@@ -1150,6 +1243,7 @@ const value: NotificationContextType = {
   pushStatus,
   isEnablingPush,
   enablePushNotifications,
+  sendTestNotification,
   soundEnabled,
   toggleNotificationSound,
   unseenTicketIds,

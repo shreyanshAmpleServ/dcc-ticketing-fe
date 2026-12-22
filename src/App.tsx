@@ -1,4 +1,5 @@
 import AppToaster from 'components/AppToaster';
+import DesktopNotificationPrompt from 'components/DesktopNotificationPrompt';
 import { MobileAndroidLoader } from 'components/Loader';
 import ContextProvider from 'context';
 import Routers from 'routes';
@@ -10,6 +11,7 @@ function App() {
     <ContextProvider>
       <div className="min-h-screen bg-gray-50">
         <Routers />
+        <DesktopNotificationPrompt />
         <AppToaster />
         <MobileAndroidLoader />
       </div>
