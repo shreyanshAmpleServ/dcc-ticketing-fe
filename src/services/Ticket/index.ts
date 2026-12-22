@@ -134,9 +134,10 @@ export const deleteTicketAttachmentFn = async (id: number) => {
     throw error;
   }
 };
-export const createCommentFn = async (body: any) => {
+export const createCommentFn = async (body: any, options?: { silent?: boolean }) => {
   try {
-    const response = await withToast(() => axiosInstance.post('/ticket-comment', body));
+    const req = () => axiosInstance.post('/ticket-comment', body);
+    const response = options?.silent ? await req() : await withToast(req);
     return response.data;
   } catch (error) {
     throw error;
@@ -148,7 +149,10 @@ export const createCommentFn = async (body: any) => {
  * @param {Ticket} body - ticket data
  * @returns {Promise<Ticket>} - response data
  */
-export const updateTicketFn = async (body: Partial<Ticket>) => {
+export const updateTicketFn = async (
+  body: Partial<Ticket> & { from_reply?: boolean },
+  options?: { silent?: boolean }
+) => {
   try {
     const { id, ...datas } = body;
     const hasFile = (datas as any).attachment_urls instanceof File;
@@ -159,14 +163,15 @@ export const updateTicketFn = async (body: Partial<Ticket>) => {
           formData.append(key, value as any);
         }
       });
-      const response = await withToast(() =>
+      const req = () =>
         axiosInstance.put(`/ticket/${id}`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' }
-        })
-      );
+        });
+      const response = options?.silent ? await req() : await withToast(req);
       return response.data;
     }
-    const response = await withToast(() => axiosInstance.put(`/ticket/${id}`, { ...datas }));
+    const req = () => axiosInstance.put(`/ticket/${id}`, { ...datas });
+    const response = options?.silent ? await req() : await withToast(req);
     return response.data;
   } catch (error) {
     throw error;
@@ -265,6 +270,7 @@ export interface UnsolvedUserGroup {
     isSupportHead: boolean;
   };
   totalUnsolved: number;
+  newCount?: number;
   openCount: number;
   inProgressCount: number;
   breachedCount: number;

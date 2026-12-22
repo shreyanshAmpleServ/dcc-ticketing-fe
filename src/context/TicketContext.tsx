@@ -96,7 +96,7 @@ export function TicketProvider({ children }: { children: React.ReactNode }) {
   const calculateStats = () => {
     const tickets = state.tickets;
     const totalTickets = tickets.length;
-    const openTickets = tickets.filter(t => t.status === 'Open').length;
+    const openTickets = tickets.filter(t => t.status === 'Open' || t.status === 'New').length;
     const inProgressTickets = tickets.filter(t => t.status === 'In Progress').length;
     const resolvedTickets = tickets.filter(t => t.status === 'Resolved').length;
     const closedTickets = tickets.filter(t => t.status === 'Closed').length;

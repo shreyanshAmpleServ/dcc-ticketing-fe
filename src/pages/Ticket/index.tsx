@@ -14,8 +14,8 @@ import dayjs, { Dayjs } from 'dayjs';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 
-const statuses = ['Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Breached', 'ReOpen'];
-const adminStatuses = ['Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Breached', 'ReOpen', 'Un Assigned'];
+const statuses = ['New', 'Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Breached', 'ReOpen'];
+const adminStatuses = ['New', 'Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Breached', 'ReOpen', 'Un Assigned'];
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import ManageTickets, { supportLevelOptions } from './ManageTickets.tsx';
 import TicketPreviewPopover from 'components/TicketHoverDetails.tsx';
@@ -27,7 +27,8 @@ import { PrintRounded } from '@mui/icons-material';
 import TicketPrintTable from 'components/PrintCustomerTicket.tsx';
 import { useAuth } from 'context/AuthContext';
 import { useNotifications } from 'context/NotificationContext';
-import { isAdminUser } from 'utils/isAdminUser';
+import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
+import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 // import { DateRangePicker } from '@mui/x-date-pickers-pro/DateRangePicker';
 
 const TicketManagement = () => {
@@ -104,7 +105,34 @@ const TicketManagement = () => {
       setSupportLevelFilter('');
     }
   }, [state]);
-  const AgentData = JSON.parse(localStorage.getItem('user') as any);
+  const activeUser = authUser || getStoredUser();
+  const currentUserId = activeUser?.id ? Number(activeUser.id) : undefined;
+  const effectiveAgentId = showOwn
+    ? currentUserId || (state?.assigned_agent_id ? Number(state.assigned_agent_id) : undefined)
+    : agentFilter
+      ? Number(agentFilter) || undefined
+      : undefined;
+
+  const handleToggleAssignedToMe = () => {
+    if (!showOwn && !currentUserId && !state?.assigned_agent_id) {
+      toast.error('User profile is still loading. Please try again.');
+      return;
+    }
+    setShowOwn(prev => {
+      const next = !prev;
+      if (next && statusFilter === 'Un Assigned') {
+        setStatusFilter('all');
+      }
+      return next;
+    });
+    setAgentFilter('');
+    setCurrentPage(1);
+    setSearchParams(prev => {
+      const nextParams = new URLSearchParams(prev);
+      nextParams.set('page', '1');
+      return nextParams;
+    });
+  };
 
   const { data: ticketsData, isLoading } = useQuery({
     queryKey: [
@@ -113,10 +141,8 @@ const TicketManagement = () => {
       pageSize,
       search,
       statusFilter,
-      state?.assigned_agent_id,
       showOwn,
-      AgentData?.id,
-      agentFilter,
+      effectiveAgentId,
       customerFilter,
       dateRange,
       isReOpened,
@@ -128,14 +154,7 @@ const TicketManagement = () => {
         limit: Number(pageSize),
         search: search || undefined,
         reopen_count: isReOpened,
-        assigned_agent_id: state?.assigned_agent_id
-          ? state.assigned_agent_id
-          : showOwn
-            ? // : showOwn && AgentData?.role_name?.toLowerCase() !== 'admin'
-            AgentData.id
-            : agentFilter
-              ? agentFilter
-              : undefined,
+        assigned_agent_id: effectiveAgentId,
         status: statusFilter !== 'all' && statusFilter !== 'ReOpened' ? statusFilter : '',
         customer_id: customerFilter ? Number(customerFilter?.value) : undefined,
         support_level_id: supportLevelFilter || undefined,
@@ -146,7 +165,7 @@ const TicketManagement = () => {
   });
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, statusFilter, agentFilter, customerFilter, dateRange, isReOpened]);
+  }, [search, statusFilter, agentFilter, showOwn, customerFilter, dateRange, isReOpened, supportLevelFilter]);
   // console.log('Customer id : ', customerFilter);
   const { data: customersData } = useQuery({
     queryKey: ['customers-option', searchCustomer],
@@ -203,20 +222,7 @@ const TicketManagement = () => {
     await deleteTicket({ ids: keys.map(key => Number(key)) });
     setSelectedTicketKeys([]);
   };
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'Open':
-        return 'bg-green-100 text-green-700'; // ✅ Green for active/open
-      case 'In Progress':
-        return 'bg-blue-100 text-blue-700'; // ✅ Amber/Yellow for pending
-      case 'Merged':
-        return 'bg-purple-100 text-purple-700'; // ✅ Amber/Yellow for pending
-      case 'Closed':
-        return 'bg-slate-200 text-slate-800'; // ✅ Better subtle gray for closed
-      default:
-        return 'bg-green-700 text-white'; // ✅ Clean neutral fallback
-    }
-  };
+  const getStatusColor = (status: string) => getZendeskStatusBadgeClass(status, { isTable: true });
   const getSLAStatusColor = (status: string) => {
     switch (status) {
       case 'Within':
@@ -247,6 +253,24 @@ const TicketManagement = () => {
   };
 
   const columns: CustomTableColumn<Ticket>[] = [
+    {
+      key: 'status',
+      dataIndex: 'status',
+      title: 'STATUS',
+      sortable: true,
+      width: 120,
+      render: (status: string) => {
+        const displayStatus = formatTableTicketStatus(status);
+        return (
+          <span
+            title={displayStatus}
+            className={`inline-block max-w-full truncate align-middle px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${getStatusColor(status)}`}
+          >
+            {displayStatus}
+          </span>
+        );
+      }
+    },
     {
       key: 'ticket_number',
       title: 'TICKET NO',
@@ -330,21 +354,6 @@ const TicketManagement = () => {
           </span>
         );
       }
-    },
-    {
-      key: 'status',
-      dataIndex: 'status',
-      title: 'STATUS',
-      sortable: true,
-      width: 185,
-      render: (status: string) => (
-        <span
-          title={status}
-          className={`inline-block max-w-full truncate align-middle px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap ${getStatusColor(status)}`}
-        >
-          {status}
-        </span>
-      )
     },
     {
       key: 'sla_status',
@@ -488,6 +497,9 @@ const TicketManagement = () => {
         {/* Header: Ticket #, Badges & Actions */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+            <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusColor(ticket.status)}`}>
+              {formatTableTicketStatus(ticket.status)}
+            </span>
             <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-100">
               #{ticket.ticket_number}
             </span>
@@ -496,9 +508,6 @@ const TicketManagement = () => {
                 NEW
               </span>
             )}
-            <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusColor(ticket.status)}`}>
-              {ticket.status}
-            </span>
             {supportLevelLabel && (
               <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-indigo-50 text-indigo-700">
                 {supportLevelLabel}
@@ -810,10 +819,7 @@ const TicketManagement = () => {
             })}
             <button
               type="button"
-              onClick={() => {
-                setShowOwn(prev => !prev);
-                setAgentFilter('');
-              }}
+              onClick={handleToggleAssignedToMe}
               className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap border transition-colors shrink-0 ${
                 showOwn
                   ? 'bg-indigo-600 text-white border-indigo-600'
@@ -857,7 +863,14 @@ const TicketManagement = () => {
               <Select
                 value={statusFilter}
                 placeholder="Select Status"
-                onChange={(_, value) => setStatusFilter(value || 'all')}
+                onChange={(_, value) => {
+                  const nextStatus = value || 'all';
+                  setStatusFilter(nextStatus);
+                  if (nextStatus === 'Un Assigned') {
+                    setShowOwn(false);
+                    setAgentFilter('');
+                  }
+                }}
                 sx={{ width: '100%', minHeight: '38px' }}
               >
                 <Option value="all">All Status</Option>
@@ -889,20 +902,18 @@ const TicketManagement = () => {
                 )}
               />
             </div>
-            {/* Assign To Me Button */}
+            {/* Assigned to Me Button */}
             <div className="col-span-1 w-full flex items-center order-4 sm:order-none">
               <button
-                onClick={() => {
-                  setShowOwn(!showOwn);
-                  setAgentFilter('');
-                }}
+                type="button"
+                onClick={handleToggleAssignedToMe}
                 className={`w-full h-[38px] px-3 rounded-md border transition-all duration-200 text-sm whitespace-nowrap ${
                   showOwn
-                    ? 'border-blue-400 bg-blue-500 bg-opacity-30 text-blue-700'
-                    : 'border-gray-300 bg-white hover:bg-gray-50'
+                    ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
+                    : 'border-gray-300 bg-white text-slate-700 hover:bg-gray-50'
                 } shadow-xs hover:shadow-md cursor-pointer text-center font-medium`}
               >
-                Assign To Me
+                Assigned to Me
               </button>
             </div>
           </div>
@@ -1037,6 +1048,14 @@ const TicketManagement = () => {
                 {formatDateDisplay()}
                 <button onClick={() => setDateRange([null, null])} className="hover:text-indigo-900 ml-1">
                   <X className="w-3.5 h-3.5" />
+                </button>
+              </span>
+            )}
+            {showOwn && (
+              <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 text-blue-700 rounded-full text-sm">
+                Assigned to Me
+                <button type="button" onClick={() => setShowOwn(false)} className="hover:text-blue-900">
+                  ×
                 </button>
               </span>
             )}
@@ -1393,16 +1412,7 @@ const TicketManagement = () => {
         onClose={() => setShowPrintModal(false)}
         dateRange={dateRange}
         statusFilter={statusFilter}
-        agentFilter={
-          state?.assigned_agent_id
-            ? state.assigned_agent_id
-            : showOwn
-              ? // : showOwn && AgentData?.role_name?.toLowerCase() !== 'admin'
-              AgentData.id
-              : agentFilter
-                ? agentFilter
-                : undefined
-        }
+        agentFilter={effectiveAgentId}
         isReOpened={isReOpened}
       />
       <ManageTickets open={open} setOpen={setOpen} selected={selected} setSelected={setSelected} />

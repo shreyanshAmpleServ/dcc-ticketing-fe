@@ -5,6 +5,7 @@ import { Search, X } from 'lucide-react';
 import { InlineLoader } from '../components/Loader';
 import { useNavigate } from 'react-router-dom';
 import { ticketsListFn } from 'services/Ticket'; // keep your existing service import path
+import { getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 
 export function useDebounce<T>(value: T, delay: number = 500): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -55,16 +56,7 @@ const TicketSearchDropdown: React.FC = () => {
     navigate(`/tickets/${ticketId}`);
   };
 
-  const getStatusColor = (status: string) => {
-    const colors: Record<string, string> = {
-      open: 'bg-blue-100 text-blue-700',
-      closed: 'bg-gray-100 text-gray-700',
-      pending: 'bg-yellow-100 text-yellow-700',
-      'in-progress': 'bg-purple-100 text-purple-700',
-      resolved: 'bg-green-100 text-green-700'
-    };
-    return colors[status?.toLowerCase()] || 'bg-gray-100 text-gray-700';
-  };
+  const getStatusColor = (status: string) => getZendeskStatusBadgeClass(status);
 
   const getPriorityColor = (priority: string) => {
     const colors: Record<string, string> = {

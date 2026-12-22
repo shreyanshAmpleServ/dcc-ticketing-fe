@@ -18,7 +18,8 @@ const ALL_DEFAULT_SECTIONS = [
   'roles',
   'department',
   'support-type',
-  'company'
+  'company',
+  'group-by'
 ];
 const STANDARD_DEFAULT_SECTIONS = ['dashboard', 'tickets', 'analytics', 'customers'];
 

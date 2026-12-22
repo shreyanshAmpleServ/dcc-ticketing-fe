@@ -6,17 +6,20 @@ import { BrowserRouter } from 'react-router-dom';
 import { NotificationProvider } from './NotificationContext';
 
 const ContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: {
-        staleTime: 10 * 1000,
-        refetchOnWindowFocus: true,
-        refetchOnMount: true,
-        refetchInterval: false,
-        gcTime: 60 * 1000
-      }
-    }
-  });
+  const [queryClient] = React.useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 10 * 1000,
+            refetchOnWindowFocus: true,
+            refetchOnMount: true,
+            refetchInterval: false,
+            gcTime: 60 * 1000
+          }
+        }
+      })
+  );
 
   return (
     <QueryClientProvider client={queryClient}>

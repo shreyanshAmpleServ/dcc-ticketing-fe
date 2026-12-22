@@ -10,7 +10,9 @@ interface CustomEditorProps {
   value: string;
   onChange: (text: string, mentions: { id: string; display: string }[]) => void;
   onPasteImage?: (file: File) => void;
-  searchUsers: (query: string) => Promise<{ id: string; display: string }[]>;
+  searchUsers: (
+    query: string
+  ) => Promise<{ id: string; display: string; name?: string; email?: string; avatar?: string }[]>;
   isInternal?: boolean;
   mentionData?: any;
   placeholder?: string;

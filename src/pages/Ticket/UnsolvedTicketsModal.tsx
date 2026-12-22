@@ -17,6 +17,7 @@ import Loader from 'components/Loader';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { unsolvedTicketsByUserFn, UnsolvedUserGroup } from 'services/Ticket';
+import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 
 interface UnsolvedTicketsModalProps {
   open: boolean;
@@ -28,14 +29,6 @@ const getInitials = (name: string) => {
   if (parts.length === 0) return 'U';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-};
-
-const getStatusChipColor = (status: string): 'primary' | 'success' | 'warning' | 'neutral' => {
-  const s = (status || '').toLowerCase();
-  if (s === 'open') return 'success';
-  if (s === 'in progress') return 'primary';
-  if (s.includes('waiting')) return 'warning';
-  return 'neutral';
 };
 
 export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsModalProps) {
@@ -79,7 +72,8 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
             (t.subject || '').toLowerCase().includes(q) ||
             (t.customer_name || '').toLowerCase().includes(q) ||
             (t.customer_email || '').toLowerCase().includes(q) ||
-            (t.status || '').toLowerCase().includes(q)
+            (t.status || '').toLowerCase().includes(q) ||
+            formatTableTicketStatus(t.status).toLowerCase().includes(q)
         );
 
         if (matchingTickets.length === 0) return null;
@@ -308,13 +302,18 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
                       <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-800">
                         {group.tickets.length} Total
                       </span>
+                      {(group.newCount || 0) > 0 && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-300">
+                          {group.newCount} New
+                        </span>
+                      )}
                       {group.openCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 border border-red-200">
                           {group.openCount} Open
                         </span>
                       )}
                       {group.inProgressCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-700 text-white">
                           {group.inProgressCount} In Progress
                         </span>
                       )}
@@ -334,13 +333,14 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
                         <table className="w-full text-left border-collapse text-xs">
                           <thead>
                             <tr className="bg-slate-50 text-slate-500 uppercase tracking-wider text-[11px] border-b border-slate-200">
-                              <th className="py-2 px-4 font-semibold">Ticket #</th>
+                              <th className="py-2 px-4 font-semibold">Status</th>
+                              <th className="py-2 px-3 font-semibold">Ticket #</th>
                               <th className="py-2 px-3 font-semibold">Subject</th>
                               <th className="py-2 px-3 font-semibold">Customer</th>
-                              <th className="py-2 px-3 font-semibold">Status</th>
                               <th className="py-2 px-3 font-semibold">Priority</th>
                               <th className="py-2 px-3 font-semibold">SLA</th>
-                              <th className="py-2 px-4 font-semibold">Created</th>
+                              <th className="py-2 px-3 font-semibold">Requested At</th>
+                              <th className="py-2 px-4 font-semibold">Updated At</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100">
@@ -353,7 +353,17 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
                                 }}
                                 className="hover:bg-blue-50/40 cursor-pointer transition-colors"
                               >
-                                <td className="py-2.5 px-4 font-mono font-semibold text-blue-700 whitespace-nowrap">
+                                <td className="py-2.5 px-4 whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${getZendeskStatusBadgeClass(
+                                      t.status,
+                                      { isTable: true }
+                                    )}`}
+                                  >
+                                    {formatTableTicketStatus(t.status)}
+                                  </span>
+                                </td>
+                                <td className="py-2.5 px-3 font-mono font-semibold text-blue-700 whitespace-nowrap">
                                   <span className="inline-flex items-center gap-1">
                                     #{t.ticket_number}
                                     <ExternalLink className="h-3 w-3 opacity-60" />
@@ -370,11 +380,6 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
                                 <td className="py-2.5 px-3 text-slate-600 max-w-[180px] truncate">
                                   {t.customer_name}
                                 </td>
-                                <td className="py-2.5 px-3 whitespace-nowrap">
-                                  <Chip size="sm" variant="soft" color={getStatusChipColor(t.status)}>
-                                    {t.status}
-                                  </Chip>
-                                </td>
                                 <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
                                   {t.priority}
                                 </td>
@@ -387,8 +392,11 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
                                     {t.sla_status}
                                   </Chip>
                                 </td>
-                                <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
+                                <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
                                   {t.created_at ? moment(t.created_at).format('DD MMM, hh:mm A') : '—'}
+                                </td>
+                                <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
+                                  {t.updated_at ? moment(t.updated_at).format('DD MMM, hh:mm A') : '—'}
                                 </td>
                               </tr>
                             ))}
@@ -408,7 +416,15 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
                             className="p-3.5 hover:bg-blue-50/40 active:bg-blue-50 cursor-pointer space-y-2"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${getZendeskStatusBadgeClass(
+                                    t.status,
+                                    { isTable: true }
+                                  )}`}
+                                >
+                                  {formatTableTicketStatus(t.status)}
+                                </span>
                                 <span className="font-mono text-xs font-bold text-blue-700">
                                   #{t.ticket_number}
                                 </span>
@@ -418,9 +434,10 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[11px] text-slate-400 shrink-0">
-                                {t.created_at ? moment(t.created_at).format('DD MMM, hh:mm A') : '—'}
-                              </span>
+                              <div className="text-[10px] text-slate-400 shrink-0 text-right leading-tight">
+                                <div>Req: {t.created_at ? moment(t.created_at).format('DD MMM, hh:mm A') : '—'}</div>
+                                <div>Upd: {t.updated_at ? moment(t.updated_at).format('DD MMM, hh:mm A') : '—'}</div>
+                              </div>
                             </div>
 
                             <p className="text-xs font-semibold text-slate-900 line-clamp-2">
@@ -432,9 +449,6 @@ export default function UnsolvedTicketsModal({ open, onClose }: UnsolvedTicketsM
                                 {t.customer_name}
                               </span>
                               <div className="flex items-center gap-1 flex-wrap">
-                                <Chip size="sm" variant="soft" color={getStatusChipColor(t.status)}>
-                                  {t.status}
-                                </Chip>
                                 <Chip
                                   size="sm"
                                   variant="soft"

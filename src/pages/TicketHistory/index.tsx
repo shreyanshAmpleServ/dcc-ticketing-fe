@@ -4,6 +4,7 @@ import Loader from 'components/Loader';
 import { getCurrentUserFn } from 'services/authentication';
 import { Calendar, Clock, RotateCcw, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 
 interface TicketHistoryProps {
   agentId?: number | null;
@@ -187,14 +188,9 @@ const TicketHistory: React.FC<TicketHistoryProps> = ({ agentId }) => {
                 <div>
                   {/* Status Badge */}
                   <span
-                    className={`absolute top-3 right-3 text-xs px-3 py-1 rounded-full font-medium
-                      ${
-                        status.toLowerCase() === 'open'
-                          ? 'bg-green-100 text-green-700'
-                          : status.toLowerCase() === 'closed' || status.toLowerCase() === 'resolved'
-                          ? 'bg-gray-200 text-gray-700'
-                          : 'bg-yellow-100 text-yellow-700'
-                      }`}
+                    className={`absolute top-3 right-3 text-xs px-3 py-1 rounded-full font-medium ${getZendeskStatusBadgeClass(
+                      status
+                    )}`}
                   >
                     {status.charAt(0).toUpperCase() + status.slice(1)}
                   </span>

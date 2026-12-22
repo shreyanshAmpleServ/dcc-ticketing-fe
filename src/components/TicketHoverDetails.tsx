@@ -3,29 +3,13 @@ import moment from 'moment';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Ticket } from 'types';
+import { getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 
 interface TicketPreviewPopoverProps {
   ticket: Ticket | null;
 }
 
-const getStatusBadgeClasses = (status?: string) => {
-  switch ((status || '').toLowerCase()) {
-    case 'open':
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    case 'in progress':
-      return 'bg-sky-50 text-sky-700 border-sky-200';
-    case 'resolved':
-      return 'bg-teal-50 text-teal-700 border-teal-200';
-    case 'closed':
-      return 'bg-slate-100 text-slate-600 border-slate-200';
-    case 'merged':
-      return 'bg-purple-50 text-purple-700 border-purple-200';
-    case 'reopen':
-      return 'bg-amber-50 text-amber-700 border-amber-200';
-    default:
-      return 'bg-slate-100 text-slate-700 border-slate-200';
-  }
-};
+const getStatusBadgeClasses = (status?: string) => getZendeskStatusBadgeClass(status);
 
 const getSlaBadgeClasses = (sla?: string | null) => {
   switch ((sla || '').toLowerCase()) {

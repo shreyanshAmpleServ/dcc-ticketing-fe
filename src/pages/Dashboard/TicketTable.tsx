@@ -8,6 +8,7 @@ import { ticketsListFn } from '../../services/Ticket';
 import { useNotifications } from 'context/NotificationContext';
 import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
 import { useAuth } from 'context/AuthContext';
+import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 
 interface TicketTableProps {
   tickets?: TicketType[];
@@ -15,7 +16,7 @@ interface TicketTableProps {
   fetchTickets?: boolean;
 }
 
-const statuses = ['Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Breached'];
+const statuses = ['New', 'Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Breached'];
 
 const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps) => {
   const navigate = useNavigate();
@@ -87,20 +88,7 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // Status badge colors
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'open':
-        return 'bg-green-100 text-green-700';
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-700';
-      case 'closed':
-        return 'bg-slate-200 text-slate-800';
-      case 'resolved':
-        return 'bg-green-700 text-white';
-      default:
-        return 'bg-blue-100 text-blue-700';
-    }
-  };
+  const getStatusColor = (status: string) => getZendeskStatusBadgeClass(status, { isTable: true });
 
   const getSLAStatusColor = (status: string) => {
     switch (status.toLowerCase()) {
@@ -152,12 +140,12 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
       {/* Ticket Table */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
         {/* Table Header (Desktop) */}
-        <div className="hidden md:flex sticky top-0 bg-slate-200 rounded-t-lg z-10 border-b border-gray-200 px-4 py-2 font-medium text-xs">
-          <div className="flex-[1]">TICKET NO</div>
-          <div className="flex-[2] pl-10">SUBJECT</div>
+        <div className="hidden md:flex items-center gap-2 sticky top-0 bg-slate-200 rounded-t-lg z-10 border-b border-gray-200 px-3 py-2 font-medium text-xs">
+          <div className="flex-[0.9]">STATUS</div>
+          <div className="flex-[1.1]">TICKET NO</div>
+          <div className="flex-[2]">SUBJECT</div>
           <div className="flex-[1.5]">CUSTOMER</div>
-          <div className="flex-[1] text-center">STATUS</div>
-          <div className="flex-[1] whitespace-nowrap">SLA STATUS</div>
+          <div className="flex-[0.9] text-center whitespace-nowrap">SLA STATUS</div>
         </div>
 
         {/* Table Body */}
@@ -181,16 +169,24 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
                         markTicketAsSeen(row.id);
                         navigate(`/tickets/${row?.id}`);
                       }}
-                      className={`hidden md:flex border-b hover:cursor-pointer gap-2 border-gray-100 px-2 py-2 text-xs transition-colors ${
+                      className={`hidden md:flex items-center border-b hover:cursor-pointer gap-2 border-gray-100 px-3 py-2 text-xs transition-colors ${
                         isUnseen ? 'bg-blue-50 hover:bg-blue-100/70' : 'hover:bg-green-50'
                       }`}
                     >
-                      <div className="flex-[1.3] flex items-center gap-1.5">
-                        <span className={`underline hover:text-red-600 ${isUnseen ? 'font-semibold text-blue-800' : ''}`}>
+                      <div className="flex-[0.9]">
+                        <span
+                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${getStatusColor(row.status || '')}`}
+                        >
+                          {formatTableTicketStatus(row.status)}
+                        </span>
+                      </div>
+
+                      <div className="flex-[1.1] flex items-center gap-1.5 min-w-0">
+                        <span className={`underline hover:text-red-600 truncate ${isUnseen ? 'font-semibold text-blue-800' : ''}`}>
                           {row.ticket_number}
                         </span>
                         {isUnseen && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200 shrink-0">
                             NEW
                           </span>
                         )}
@@ -198,17 +194,9 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
 
                       <div className="flex-[2] break-words overflow-hidden">{row.subject}</div>
 
-                      <div className="flex-[2]">{customerName}</div>
+                      <div className="flex-[1.5] truncate">{customerName}</div>
 
-                      <div className="flex-[1] text-center">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusColor(row.status || '')}`}
-                        >
-                          {row.status}
-                        </span>
-                      </div>
-
-                      <div className="flex-[1] text-center">
+                      <div className="flex-[0.9] text-center">
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getSLAStatusColor(
                             row.sla_status || ''
@@ -230,7 +218,12 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusColor(row.status || '')}`}
+                          >
+                            {formatTableTicketStatus(row.status)}
+                          </span>
                           <span className="text-xs font-semibold text-blue-700 underline">#{row.ticket_number}</span>
                           {isUnseen && (
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-600 text-white">
@@ -238,12 +231,7 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
                             </span>
                           )}
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusColor(row.status || '')}`}
-                          >
-                            {row.status}
-                          </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
                           {row.sla_status && (
                             <span
                               className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getSLAStatusColor(

@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   FolderTree,
+  Layers,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -49,6 +50,7 @@ const navigation = [
   { name: 'Department', href: '/department', icon: Building, sectionKey: 'department' },
   { name: 'Support Type', href: '/support-type', icon: FolderTree, sectionKey: 'support-type' },
   { name: 'Company', href: '/companies', icon: Building2, sectionKey: 'company' },
+  { name: 'Group By', href: '/group-by', icon: Layers, sectionKey: 'group-by' },
   { name: 'AI Assistant', href: '/ai-assistant', icon: Sparkles }
 ];
 interface SidebarProps {

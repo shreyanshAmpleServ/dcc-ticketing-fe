@@ -8,6 +8,7 @@ import Loader from '../../components/Loader';
 import { useNotifications } from 'context/NotificationContext';
 import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
 import { useAuth } from 'context/AuthContext';
+import { getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 
 interface UrgentTicketCardProps {
   limit?: number;
@@ -46,18 +47,7 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
     }
   }, [tickets, syncKnownTickets]);
 
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'open':
-        return 'bg-green-100 text-green-700';
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-700';
-      case 'closed':
-        return 'bg-gray-200 text-gray-800';
-      default:
-        return 'bg-gray-100 text-gray-700';
-    }
-  };
+  const getStatusColor = (status: string) => getZendeskStatusBadgeClass(status);
 
   const renderTickets = (ticketsToRender: TicketType[]) => {
     return ticketsToRender.map(ticket => {

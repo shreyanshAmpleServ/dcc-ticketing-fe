@@ -1,22 +1,16 @@
 import { ReactRenderer } from '@tiptap/react';
-import tippy from 'tippy.js';
+import tippy, { Instance as TippyInstance } from 'tippy.js';
 import 'tippy.js/dist/tippy.css';
 import MentionList from './mentionList';
 
-export const mentionSuggestion = (searchUsers: any) => ({
-  // items: async ({ query }: any) => {
-  //   return await searchUsers(query);
-  // },
-  items: async ({ query }: any) => {
-    console.log('MENTION QUERY:', query);
-    const result = await searchUsers(query);
-    console.log('MENTION RESULT:', result);
-    return result;
+export const mentionSuggestion = (searchUsers: (query: string) => Promise<any[]>) => ({
+  items: async ({ query }: { query: string }) => {
+    return await searchUsers(query);
   },
 
   render: () => {
-    let component: any;
-    let popup: any;
+    let component: ReactRenderer<any>;
+    let popup: TippyInstance[] | undefined;
 
     return {
       onStart: (props: any) => {
@@ -25,6 +19,8 @@ export const mentionSuggestion = (searchUsers: any) => ({
           editor: props.editor
         });
 
+        if (!props.clientRect) return;
+
         popup = tippy('body', {
           getReferenceClientRect: props.clientRect,
           appendTo: () => document.body,
@@ -32,12 +28,35 @@ export const mentionSuggestion = (searchUsers: any) => ({
           showOnCreate: true,
           interactive: true,
           trigger: 'manual',
-          placement: 'bottom-start'
+          placement: 'top-start',
+          theme: 'mention-clean',
+          arrow: false,
+          offset: [0, 8],
+          maxWidth: 'none',
+          zIndex: 9999,
+          popperOptions: {
+            modifiers: [
+              {
+                name: 'flip',
+                options: {
+                  fallbackPlacements: ['bottom-start', 'top-end', 'bottom-end']
+                }
+              },
+              {
+                name: 'preventOverflow',
+                options: {
+                  padding: 8
+                }
+              }
+            ]
+          }
         });
       },
 
       onUpdate(props: any) {
-        component.updateProps(props);
+        component?.updateProps(props);
+
+        if (!props.clientRect || !popup?.[0]) return;
         popup[0].setProps({
           getReferenceClientRect: props.clientRect
         });
@@ -45,15 +64,15 @@ export const mentionSuggestion = (searchUsers: any) => ({
 
       onKeyDown(props: any) {
         if (props.event.key === 'Escape') {
-          popup[0].hide();
+          popup?.[0]?.hide();
           return true;
         }
-        return component.ref?.onKeyDown(props);
+        return component?.ref?.onKeyDown(props) ?? false;
       },
 
       onExit() {
-        popup[0].destroy();
-        component.destroy();
+        popup?.[0]?.destroy();
+        component?.destroy();
       }
     };
   }

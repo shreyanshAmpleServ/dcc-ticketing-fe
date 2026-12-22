@@ -43,6 +43,7 @@ export const supportLevelOptions = [
 ];
 // const statuses = ['Open', 'In Progress', 'Resolved', 'Closed'];
 const statuses = [
+  'New',
   'Open',
   'In Progress',
   'Waiting for Customer Response',
@@ -127,7 +128,7 @@ const ManageTickets: React.FC<ManageTicketsProps> = ({ open, setOpen, selected, 
       subject: selected?.subject || '',
       description: selected?.description || '',
       priority: selected?.priority || 'Medium',
-      status: selected?.status || 'Open',
+      status: selected?.status || 'New',
       source: selected?.source || 'Email',
       sla_deadline: selected?.sla_deadline || null,
       sla_status: selected?.sla_status || 'Within',

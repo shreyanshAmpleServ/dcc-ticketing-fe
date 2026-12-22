@@ -4,6 +4,7 @@ import { ArrowLeft, Bell, CheckCheck, ChevronLeft, ChevronRight, Filter } from '
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import { getStoredUser } from 'utils/isAdminUser';
 import Loader from './Loader';
 
 interface Notification {
@@ -40,9 +41,7 @@ const API_BASE_URL = 'https://ticketing_app_api.dcctz.com/api/v1';
 
 const NotificationsPage = () => {
   const navigate = useNavigate();
-  const storedUser = localStorage.getItem('user');
-
-  const userId = storedUser ? JSON.parse(storedUser)?.id : 1; // Get from auth context
+  const userId = getStoredUser()?.id ?? 1; // Get from auth storage
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState<boolean>(true);

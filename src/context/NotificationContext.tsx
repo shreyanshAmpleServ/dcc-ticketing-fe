@@ -231,13 +231,17 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
 
   const refreshTicketCaches = useCallback(
     (ticketId?: number) => {
-      queryClient.invalidateQueries({ queryKey: ['ticket'] });
-      queryClient.invalidateQueries({ queryKey: ['tickets'] });
-      queryClient.invalidateQueries({ queryKey: ['ticket-list'] });
-      queryClient.invalidateQueries({ queryKey: ['ticket-search'] });
-      queryClient.invalidateQueries({ queryKey: ['tickets-details'] });
+      queryClient.invalidateQueries({ queryKey: ['ticket'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['tickets'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['ticket-list'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['ticket-search'] }, { cancelRefetch: false });
       if (ticketId) {
-        queryClient.invalidateQueries({ queryKey: ['tickets-details', String(ticketId)] });
+        queryClient.invalidateQueries(
+          { queryKey: ['tickets-details', String(ticketId)], exact: true },
+          { cancelRefetch: false }
+        );
+      } else {
+        queryClient.invalidateQueries({ queryKey: ['tickets-details'] }, { cancelRefetch: false });
       }
       window.dispatchEvent(new CustomEvent('ticket:realtime', { detail: { ticketId } }));
     },

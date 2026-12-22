@@ -77,6 +77,7 @@ import {
 } from 'services/Ticket';
 import { usersOptionFn } from 'services/users';
 import { MicroService, Ticket } from 'types/index';
+import { getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 import TicketActions from '../components/TicketActions';
 import { supportLevelOptions } from './Ticket/ManageTickets';
 import TicketDetailSkeleton from './Ticket/TicketDetailSkeleton';
@@ -105,6 +106,7 @@ const PriorityBadge: React.FC<PriorityBadgeProps> = ({ priority = '' }) => {
 };
 
 const STATUS_OPTIONS = [
+  'New',
   'Open',
   'In Progress',
   'Waiting for Customer Response',
@@ -194,8 +196,24 @@ export default function TicketDetail() {
   const composerRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const conversationRef = useRef<HTMLDivElement | null>(null);
+  const lastCommentRef = useRef<HTMLDivElement | null>(null);
+  const prevTicketScrollStateRef = useRef<{
+    ticketId: string | number | undefined;
+    commentCount: number;
+    lastCommentId: number | string | undefined;
+    filter: 'all' | 'public' | 'internal' | 'system';
+    sortNewestFirst: boolean;
+    scrollable: boolean;
+  }>({
+    ticketId: undefined,
+    commentCount: 0,
+    lastCommentId: undefined,
+    filter: 'all',
+    sortNewestFirst: false,
+    scrollable: true
+  });
 
-  const [headerHeight, setHeaderHeight] = useState(72);
+  const [headerHeight, setHeaderHeight] = useState(49);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [showResolveModal, setShowResolveModal] = useState(false);
   const [showCloseModal, setShowCloseModal] = useState(false);
@@ -223,10 +241,14 @@ export default function TicketDetail() {
   const [composerHeight, setComposerHeight] = useState<number | null>(null);
   const [isComposerMinimized, setIsComposerMinimized] = useState(true);
   const [showSignaturePreview, setShowSignaturePreview] = useState(false);
-  const [isConversationScrollable, setIsConversationScrollable] = useState(false);
+  const [isConversationScrollable, setIsConversationScrollable] = useState(true);
   const [showQuickReplyMenu, setShowQuickReplyMenu] = useState(false);
   const [quickReplySearch, setQuickReplySearch] = useState('');
   const quickReplyRef = useRef<HTMLDivElement | null>(null);
+  const [replyNextStatus, setReplyNextStatus] = useState<string>('');
+  const [showReplyStatusMenu, setShowReplyStatusMenu] = useState(false);
+  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
+  const replyStatusMenuRef = useRef<HTMLDivElement | null>(null);
   const [includeSignature, setIncludeSignature] = useState<boolean>(() => {
     const saved = localStorage.getItem('ticket_reply_include_signature');
     return saved !== 'false';
@@ -338,6 +360,24 @@ export default function TicketDetail() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [showQuickReplyMenu]);
 
+  useEffect(() => {
+    if (!showReplyStatusMenu) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (replyStatusMenuRef.current && !replyStatusMenuRef.current.contains(e.target as Node)) {
+        setShowReplyStatusMenu(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowReplyStatusMenu(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showReplyStatusMenu]);
+
   const handleSelectMicroService = (service: MicroService) => {
     const rawDesc = (service.description || '').trim();
     const formattedDesc = /<[a-z][\s\S]*>/i.test(rawDesc)
@@ -377,6 +417,11 @@ export default function TicketDetail() {
   });
 
   const ticket = TicketDetail?.data;
+
+  useEffect(() => {
+    setReplyNextStatus('');
+    setShowReplyStatusMenu(false);
+  }, [ticket?.id]);
 
   // Measure fixed header height so main content never overlaps on any breakpoint
   useEffect(() => {
@@ -455,17 +500,14 @@ export default function TicketDetail() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const scrollToComposer = () => {
-    setIsComposerMinimized(false);
-    setTimeout(() => {
-      const editorEl = composerRef.current?.querySelector('.ProseMirror') as HTMLElement | null;
-      editorEl?.focus();
-    }, 60);
-  };
-
   const scrollToBottom = () => {
-    if (isConversationScrollable) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    if (isConversationScrollable && conversationRef.current) {
+      conversationRef.current.scrollTo({
+        top: sortNewestFirst ? 0 : conversationRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    } else if (lastCommentRef.current) {
+      lastCommentRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
     }
@@ -496,11 +538,7 @@ export default function TicketDetail() {
   const canAllocate = ticket?.status !== 'Closed' && ticket?.status !== 'Merged';
 
   const { mutateAsync: createComment, isPending: isCreating } = useMutation({
-    mutationFn: createCommentFn,
-    onSuccess: (res: any) => {
-      toast.success(res.data?.message || 'Reply sent successfully!');
-      client.refetchQueries({ queryKey: ['tickets-details'] });
-    }
+    mutationFn: (body: any) => createCommentFn(body, { silent: true })
   });
 
   const { mutate: createTicketAttachment } = useMutation({
@@ -511,11 +549,19 @@ export default function TicketDetail() {
     }
   });
 
-  const { mutate: updateTicketProgress, isPending: isUpdatingProgress } = useMutation({
-    mutationFn: updateTicketFn,
+  const {
+    mutate: updateTicketProgress,
+    isPending: isUpdatingProgress
+  } = useMutation({
+    mutationFn: (body: Partial<Ticket>) => updateTicketFn(body),
     onSuccess: () => {
       client.invalidateQueries({ queryKey: ['tickets-details', id] });
     }
+  });
+
+  const { mutateAsync: updateTicketSilentAsync, isPending: isUpdatingSilent } = useMutation({
+    mutationFn: (body: Partial<Ticket> & { from_reply?: boolean }) =>
+      updateTicketFn(body, { silent: true })
   });
 
   const { mutate: updateTicketStatus } = useMutation({
@@ -547,10 +593,16 @@ export default function TicketDetail() {
 
   const mentionData = useMemo(
     () =>
-      usersData?.data?.map((u: any) => ({
-        id: String(u.id),
-        display: u.email || u.name || `${u.first_name || ''} ${u.last_name || ''}`.trim()
-      })) || [],
+      usersData?.data?.map((u: any) => {
+        const fullName = `${u.first_name || ''} ${u.last_name || ''}`.trim();
+        return {
+          id: String(u.id),
+          display: u.email || u.name || fullName,
+          name: fullName || u.name || u.username || u.email || 'User',
+          email: u.email || '',
+          avatar: u.avatar || ''
+        };
+      }) || [],
     [usersData]
   );
 
@@ -558,16 +610,28 @@ export default function TicketDetail() {
     async (query: string) => {
       setSearchUser(query);
       if (!mentionData.length) return [];
-      const q = (query || '').toLowerCase();
-      return mentionData.filter((u: any) => u.display.toLowerCase().includes(q));
+      const q = (query || '').trim().toLowerCase();
+      if (!q) return mentionData;
+      return mentionData.filter(
+        (u: any) =>
+          u.display.toLowerCase().includes(q) ||
+          u.name.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q)
+      );
     },
     [mentionData]
   );
 
-  // Classify and count comments for filter tabs
+  // Classify and count comments for filter tabs (chronological oldest -> newest by default so latest is at bottom)
   const classifiedComments = useMemo(() => {
     const comments = Array.isArray(ticket?.ticket_comments) ? ticket.ticket_comments : [];
-    const mapped = comments.map((c: any) => {
+    const sorted = [...comments].sort((a: any, b: any) => {
+      const tA = a?.created_at ? new Date(a.created_at).getTime() : 0;
+      const tB = b?.created_at ? new Date(b.created_at).getTime() : 0;
+      if (tA !== tB) return tA - tB;
+      return Number(a?.id || 0) - Number(b?.id || 0);
+    });
+    const mapped = sorted.map((c: any) => {
       const cType = (c?.comment_type || '').toLowerCase();
       const explicitInternal =
         typeof c?.is_internal === 'boolean'
@@ -605,6 +669,79 @@ export default function TicketDetail() {
     if (commentFilter === 'public') return classifiedComments.filter((c: any) => c._kind === 'customer' || c._kind === 'agent');
     return classifiedComments.filter((c: any) => c._kind === commentFilter);
   }, [classifiedComments, commentFilter]);
+
+  // Automatically scroll comment section to show the latest comment at the bottom
+  useEffect(() => {
+    if (!ticket?.id || filteredComments.length === 0) {
+      if (!ticket?.id) {
+        prevTicketScrollStateRef.current = {
+          ticketId: undefined,
+          commentCount: 0,
+          lastCommentId: undefined,
+          filter: commentFilter,
+          sortNewestFirst,
+          scrollable: isConversationScrollable
+        };
+      }
+      return;
+    }
+
+    const latestItem = sortNewestFirst
+      ? filteredComments[0]
+      : filteredComments[filteredComments.length - 1];
+    const currentLastId = latestItem?.id;
+    const currentCount = filteredComments.length;
+    const prev = prevTicketScrollStateRef.current;
+
+    const isTicketChanged = prev.ticketId !== ticket.id;
+    const isViewChanged =
+      prev.filter !== commentFilter ||
+      prev.sortNewestFirst !== sortNewestFirst ||
+      (!prev.scrollable && isConversationScrollable);
+    const isNewCommentArrived =
+      !isTicketChanged &&
+      !isViewChanged &&
+      (currentCount > prev.commentCount ||
+        (currentLastId !== undefined && currentLastId !== prev.lastCommentId));
+
+    prevTicketScrollStateRef.current = {
+      ticketId: ticket.id,
+      commentCount: currentCount,
+      lastCommentId: currentLastId,
+      filter: commentFilter,
+      sortNewestFirst,
+      scrollable: isConversationScrollable
+    };
+
+    if (!isTicketChanged && !isViewChanged && !isNewCommentArrived) {
+      return;
+    }
+
+    const scrollToLatestComment = (behavior: ScrollBehavior) => {
+      if (isConversationScrollable && conversationRef.current) {
+        const container = conversationRef.current;
+        const targetTop = sortNewestFirst ? 0 : container.scrollHeight;
+        container.scrollTo({ top: targetTop, behavior });
+      } else if (!isConversationScrollable && isNewCommentArrived && !sortNewestFirst) {
+        lastCommentRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(() => {
+      scrollToLatestComment(isNewCommentArrived ? 'smooth' : 'auto');
+    });
+    const settleTimer = window.setTimeout(() => {
+      if (isConversationScrollable && conversationRef.current) {
+        const container = conversationRef.current;
+        container.scrollTop = sortNewestFirst ? 0 : container.scrollHeight;
+      }
+    }, 180);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(settleTimer);
+    };
+  }, [ticket?.id, filteredComments, commentFilter, sortNewestFirst, isConversationScrollable]);
 
   const hasComposerContent = useMemo(() => {
     const stripped = newMessage
@@ -784,45 +921,174 @@ export default function TicketDetail() {
     setAttachments(prev => prev.filter((_, i) => i !== index));
   };
 
+  const currentTicketStatus = ticket?.status || 'Open';
+  const isNewTicket = currentTicketStatus.trim().toLowerCase() === 'new';
+  const effectiveTargetStatus =
+    replyNextStatus && replyNextStatus !== currentTicketStatus
+      ? replyNextStatus
+      : isNewTicket
+        ? 'Open'
+        : '';
+  const isChangingStatus = Boolean(effectiveTargetStatus);
+
   const handleSendMessage = async () => {
-    if (!hasComposerContent || isCreating) return;
+    if (!hasComposerContent || isCreating || isSubmittingReply || isUpdatingProgress || isUpdatingSilent) return;
 
-    const cleanedText = newMessage.replace(/\@\[@(.+?)\]\((.+?)\)/g, '@$1');
-    const regexMentions = extractMentions(newMessage);
-    const mentionedUserIds = Array.from(
-      new Set([
-        ...mentionedUsers.map(m => String(m.id)),
-        ...regexMentions.map(m => String(m.id))
-      ].filter(Boolean))
-    );
+    setIsSubmittingReply(true);
+    let commentSent = false;
+    const targetQueryKey = ['tickets-details', id] as const;
 
-    const stripped = cleanedText.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
-    const finalCommentText =
-      stripped.length > 0 || /<img\s/i.test(cleanedText)
-        ? cleanedText
-        : '<p>Attached file(s)</p>';
-
-    const formData = new FormData();
-    formData.append('ticket_id', ticket?.id || '');
-    formData.append('is_internal', isInternal ? 'true' : 'false');
-    formData.append('comment_type', isInternal ? 'internal' : 'public');
-    formData.append('include_signature', includeSignature && hasUserSignature ? 'true' : 'false');
-    if (mentionedUserIds.length > 0) {
-      formData.append('mentioned_users', JSON.stringify(mentionedUserIds));
-    }
-    if (attachments.length > 0) {
-      attachments.forEach(file => {
-        formData.append('attachments', file);
+    const patchTicketDetailCache = (newComments: any[], nextStatus?: string) => {
+      client.setQueryData(targetQueryKey, (old: any) => {
+        if (!old?.data) return old;
+        const existing = Array.isArray(old.data.ticket_comments) ? old.data.ticket_comments : [];
+        const mergedById = new Map<string, any>();
+        for (const item of existing) {
+          if (item?.id != null) mergedById.set(String(item.id), item);
+        }
+        for (const item of newComments) {
+          if (item?.id != null) mergedById.set(String(item.id), item);
+        }
+        const mergedComments = Array.from(mergedById.values()).sort((a: any, b: any) => {
+          const tA = a?.created_at ? new Date(a.created_at).getTime() : 0;
+          const tB = b?.created_at ? new Date(b.created_at).getTime() : 0;
+          if (tA !== tB) return tA - tB;
+          return Number(a?.id || 0) - Number(b?.id || 0);
+        });
+        return {
+          ...old,
+          data: {
+            ...old.data,
+            ...(nextStatus ? { status: nextStatus } : {}),
+            ticket_comments: mergedComments
+          }
+        };
       });
+    };
+
+    try {
+      const cleanedText = newMessage.replace(/\@\[@(.+?)\]\((.+?)\)/g, '@$1');
+      const regexMentions = extractMentions(newMessage);
+      const mentionedUserIds = Array.from(
+        new Set([
+          ...mentionedUsers.map(m => String(m.id)),
+          ...regexMentions.map(m => String(m.id))
+        ].filter(Boolean))
+      );
+
+      const stripped = cleanedText.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+      const plainSummary = cleanedText
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const fallbackReplyRemark =
+        plainSummary.length > 240 ? `${plainSummary.slice(0, 237)}...` : plainSummary;
+      const resolvedRemark =
+        fallbackReplyRemark || (attachments.length > 0 ? 'Updated with attachment(s)' : '');
+
+      const finalCommentText =
+        stripped.length > 0 || /<img\s/i.test(cleanedText)
+          ? cleanedText
+          : '<p>Attached file(s)</p>';
+
+      const formData = new FormData();
+      formData.append('ticket_id', ticket?.id || '');
+      formData.append('is_internal', isInternal ? 'true' : 'false');
+      formData.append('comment_type', isInternal ? 'internal' : 'public');
+      formData.append('include_signature', includeSignature && hasUserSignature ? 'true' : 'false');
+      if (mentionedUserIds.length > 0) {
+        formData.append('mentioned_users', JSON.stringify(mentionedUserIds));
+      }
+      if (attachments.length > 0) {
+        attachments.forEach(file => {
+          formData.append('attachments', file);
+        });
+      }
+      if (effectiveTargetStatus) {
+        formData.append('target_status', effectiveTargetStatus);
+      }
+      formData.append('comment_text', finalCommentText);
+
+      const commentRes = await createComment(formData as any);
+      commentSent = true;
+
+      const createdComment = commentRes?.data;
+      const createdSystemComment = createdComment?.system_comment;
+      const backendTicketStatus =
+        typeof createdComment?.ticket_status === 'string' ? createdComment.ticket_status : undefined;
+
+      patchTicketDetailCache(
+        [createdComment, createdSystemComment].filter(Boolean),
+        backendTicketStatus
+      );
+
+      setNewMessage('');
+      setSearchUser('');
+      setAttachments([]);
+      setMentionedUsers([]);
+
+      if (effectiveTargetStatus) {
+        const alreadyChangedByBackend =
+          String(backendTicketStatus || '').trim().toLowerCase() ===
+          effectiveTargetStatus.trim().toLowerCase();
+
+        if (!alreadyChangedByBackend) {
+          const nowIso = new Date().toISOString();
+          const isReopeningFromResolved =
+            currentTicketStatus === 'Resolved' &&
+            (effectiveTargetStatus === 'Open' || effectiveTargetStatus === 'In Progress');
+
+          await updateTicketSilentAsync({
+            id: ticket.id,
+            status: effectiveTargetStatus as any,
+            from_reply: true,
+            ...(resolvedRemark && { reason: resolvedRemark }),
+            ...(effectiveTargetStatus === 'Resolved' && { resolved_at: nowIso }),
+            ...(effectiveTargetStatus === 'Closed' && { closed_at: nowIso }),
+            ...(isReopeningFromResolved && {
+              reopen_count: (ticket?.reopen_count || 0) + 1,
+              last_reopened_at: nowIso
+            })
+          });
+          patchTicketDetailCache([], effectiveTargetStatus);
+        }
+
+        if (effectiveTargetStatus === 'Resolved' || effectiveTargetStatus === 'Closed') {
+          void postAskToAI(ticket?.email_body_text || ticket?.description, ticket?.ticket_comments).catch(
+            err => console.error('❌ AI ask error:', err)
+          );
+        }
+
+        setReplyNextStatus('');
+        setShowReplyStatusMenu(false);
+        toast.success(
+          isInternal
+            ? `Internal note saved and status changed to ${effectiveTargetStatus}!`
+            : `Reply sent and status changed to ${effectiveTargetStatus}!`
+        );
+      } else {
+        toast.success(isInternal ? 'Internal note saved successfully!' : 'Reply sent successfully!');
+      }
+
+      await client.refetchQueries({ queryKey: targetQueryKey, exact: true }, { cancelRefetch: true });
+      void client.invalidateQueries({ queryKey: ['ticket'] }, { cancelRefetch: false });
+      void client.invalidateQueries({ queryKey: ['ticket-list'] }, { cancelRefetch: false });
+    } catch (err: any) {
+      const errMsg = err?.response?.data?.message || err?.message || 'Something went wrong.';
+      if (commentSent) {
+        await client.refetchQueries({ queryKey: targetQueryKey, exact: true }, { cancelRefetch: true });
+        toast.error(
+          isInternal
+            ? `Internal note saved, but status change failed: ${errMsg}`
+            : `Reply sent, but status change failed: ${errMsg}`
+        );
+      } else {
+        toast.error(errMsg);
+      }
+    } finally {
+      setIsSubmittingReply(false);
     }
-    formData.append('comment_text', finalCommentText);
-
-    await createComment(formData as any);
-
-    setNewMessage('');
-    setSearchUser('');
-    setAttachments([]);
-    setMentionedUsers([]);
   };
 
   const getPriorityColor = (priority: string) => {
@@ -840,26 +1106,7 @@ export default function TicketDetail() {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'Open':
-        return 'text-blue-700 bg-blue-50 border-blue-200';
-      case 'In Progress':
-        return 'text-orange-700 bg-orange-50 border-orange-200';
-      case 'Waiting for Customer Response':
-        return 'text-amber-700 bg-amber-50 border-amber-200';
-      case 'Waiting for Technical Team Response':
-        return 'text-indigo-700 bg-indigo-50 border-indigo-200';
-      case 'Resolved':
-        return 'text-emerald-700 bg-emerald-50 border-emerald-200';
-      case 'Closed':
-        return 'text-slate-700 bg-slate-100 border-slate-300';
-      case 'Merged':
-        return 'text-purple-700 bg-purple-50 border-purple-200';
-      default:
-        return 'text-slate-700 bg-slate-50 border-slate-200';
-    }
-  };
+  const getStatusColor = (status: string) => getZendeskStatusBadgeClass(status);
 
   const getSLAColor = (slaStatus: string) => {
     switch (slaStatus) {
@@ -938,12 +1185,15 @@ export default function TicketDetail() {
       >
         <div
           className={`px-3 sm:px-5 py-2 flex flex-col gap-2 ${sidebarCollapsed
-            ? 'lg:flex-row lg:items-center lg:justify-between lg:gap-3'
-            : 'xl:flex-row xl:items-center xl:justify-between xl:gap-3'
+            ? 'lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-3 lg:gap-y-1.5'
+            : 'xl:flex-row xl:flex-wrap xl:items-center xl:justify-between xl:gap-x-3 xl:gap-y-1.5'
             }`}
         >
           {/* Left: Back, Ticket # & Subject (+ Mobile Print/Edit) */}
-          <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div
+            className={`flex items-center gap-2 min-w-0 flex-1 overflow-hidden ${sidebarCollapsed ? 'lg:min-w-[200px]' : 'xl:min-w-[200px]'
+              }`}
+          >
             <button
               type="button"
               onClick={() => navigate(-1)}
@@ -957,14 +1207,14 @@ export default function TicketDetail() {
             <button
               type="button"
               onClick={() => handleCopy(ticket?.ticket_number || '', 'ticket', 'Ticket number')}
-              className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-mono text-xs font-bold border border-slate-200 transition-colors shrink-0 whitespace-nowrap"
+              className="h-7 max-w-[170px] inline-flex items-center gap-1.5 px-2.5 rounded-md bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-mono text-xs font-bold border border-slate-200 transition-colors shrink-0 whitespace-nowrap"
               title="Copy ticket number"
             >
-              <span>#{ticket?.ticket_number}</span>
+              <span className="truncate">#{ticket?.ticket_number}</span>
               {copiedField === 'ticket' ? (
-                <Check className="h-3 w-3 text-emerald-600" />
+                <Check className="h-3 w-3 text-emerald-600 shrink-0" />
               ) : (
-                <Copy className="h-3 w-3 text-slate-400" />
+                <Copy className="h-3 w-3 text-slate-400 shrink-0" />
               )}
             </button>
 
@@ -977,7 +1227,7 @@ export default function TicketDetail() {
               </h1>
             </div>
 
-            {/* Mobile/Tablet Quick Print, Edit & Show Panel Icon */}
+            {/* Mobile/Tablet Quick Print, Edit & Show Icon */}
             <div
               className={`${sidebarCollapsed ? 'flex lg:hidden' : 'flex xl:hidden'
                 } items-center gap-1.5 shrink-0`}
@@ -995,8 +1245,8 @@ export default function TicketDetail() {
                 type="button"
                 onClick={handlePanelButtonClick}
                 className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors"
-                title="Show ticket details panel"
-                aria-label="Show Panel"
+                title="Show ticket details"
+                aria-label="Show"
               >
                 <PanelRightOpen className="h-4 w-4" />
               </button>
@@ -1005,7 +1255,7 @@ export default function TicketDetail() {
 
           {/* Right: Inline Status/Priority, SLA Countdown & Unified Action Cluster */}
           <div
-            className={`flex items-center justify-between flex-nowrap overflow-x-auto no-scrollbar gap-1.5 min-w-0 ${sidebarCollapsed ? 'lg:justify-end lg:overflow-visible lg:shrink-0' : 'xl:justify-end xl:overflow-visible xl:shrink-0'
+            className={`flex items-center justify-between flex-nowrap overflow-x-auto no-scrollbar gap-1.5 min-w-0 max-w-full ${sidebarCollapsed ? 'lg:justify-end lg:overflow-visible lg:shrink-0' : 'xl:justify-end xl:overflow-visible xl:shrink-0'
               }`}
           >
             <div className="flex items-center flex-nowrap gap-1.5 shrink-0">
@@ -1046,16 +1296,6 @@ export default function TicketDetail() {
                 }}
               />
 
-              <span
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold capitalize whitespace-nowrap ${getSLAColor(
-                  ticket?.sla_status || ''
-                )}`}
-                title="SLA Health"
-              >
-                {ticket?.sla_status === 'Breached' && <ShieldAlert className="h-3.5 w-3.5" />}
-                <span>SLA: {ticket?.sla_status || '—'}</span>
-              </span>
-
               <BusinessCountdown
                 workStartedAt={ticket?.sla_paused_at || ticket.created_at!}
                 takenTime={ticket?.sla_taken_time_sec}
@@ -1078,7 +1318,8 @@ export default function TicketDetail() {
             <div className="flex items-center gap-1.5 shrink-0">
               {ticket?.status !== 'Closed' && ticket?.status !== 'Merged' && (
                 <>
-                  {(ticket?.status === 'Open' ||
+                  {(ticket?.status === 'New' ||
+                    ticket?.status === 'Open' ||
                     ticket?.status === 'Waiting for Customer Response' ||
                     ticket?.status === 'Waiting for Technical Team Response') && (
                       <button
@@ -1086,9 +1327,10 @@ export default function TicketDetail() {
                         disabled={isUpdatingProgress || isFetching}
                         onClick={() => handleStatusChange('In Progress', '')}
                         className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-xs whitespace-nowrap"
+                        title={ticket?.status === 'New' || ticket?.status === 'Open' ? 'Start work' : 'Resume work'}
                       >
                         <Play className="h-3.5 w-3.5" />
-                        <span>{ticket?.status === 'Open' ? 'Start Work' : 'Resume Work'}</span>
+                        <span>{ticket?.status === 'New' || ticket?.status === 'Open' ? 'Start' : 'Resume'}</span>
                       </button>
                     )}
 
@@ -1126,16 +1368,6 @@ export default function TicketDetail() {
                       <span>Close Ticket</span>
                     </button>
                   )}
-
-                  <button
-                    type="button"
-                    onClick={scrollToComposer}
-                    className="hidden sm:inline-flex h-8 items-center gap-1.5 px-2.5 rounded-lg text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition-colors whitespace-nowrap"
-                    title="Jump to reply composer"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                    <span>Reply</span>
-                  </button>
                 </>
               )}
 
@@ -1147,11 +1379,11 @@ export default function TicketDetail() {
                     ? 'border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100'
                     }`}
-                  title="Toggle ticket details panel"
+                  title="Toggle ticket details"
                 >
                   <span className={`${sidebarCollapsed ? 'lg:hidden' : 'xl:hidden'} inline-flex items-center gap-1.5`}>
                     <PanelRightOpen className="h-4 w-4" />
-                    <span>Show Panel</span>
+                    <span>Show</span>
                   </span>
                   <span
                     className={`hidden ${sidebarCollapsed ? 'lg:inline-flex' : 'xl:inline-flex'} items-center gap-1.5`}
@@ -1159,12 +1391,12 @@ export default function TicketDetail() {
                     {showRightSidebar ? (
                       <>
                         <PanelRightClose className="h-4 w-4" />
-                        <span>Hide Panel</span>
+                        <span>Hide</span>
                       </>
                     ) : (
                       <>
                         <PanelRightOpen className="h-4 w-4" />
-                        <span>Show Panel</span>
+                        <span>Show</span>
                       </>
                     )}
                   </span>
@@ -1188,47 +1420,54 @@ export default function TicketDetail() {
       </div>
 
       {/* Dynamic Spacer matching exact fixed header height */}
-      <div style={{ height: Math.max(headerHeight + 4, 64) }} aria-hidden="true" />
+      <div
+        className="-mt-0.5 sm:-mt-1"
+        style={{ height: Math.max(headerHeight, 48) }}
+        aria-hidden="true"
+      />
 
       {/* CONTEXTUAL STATUS BANNERS */}
-      <div className="space-y-2.5 mb-4">
-        {ticket?.is_merged && ticket?.parent_ticket && (
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-purple-50 border border-purple-200 text-purple-900">
-            <div className="flex items-center gap-2.5 text-sm">
-              <GitMerge className="h-4 w-4 text-purple-600 shrink-0" />
-              <span>
-                This ticket was merged into parent ticket{' '}
-                <strong className="font-semibold">#{ticket.parent_ticket.ticket_number}</strong> —{' '}
-                <span className="text-purple-700">{ticket.parent_ticket.subject}</span>
-              </span>
+      {((ticket?.is_merged && ticket?.parent_ticket) ||
+        (ticket?.sla_status === 'Breached' && !isTicketStopped)) && (
+        <div className="space-y-2.5 mb-3">
+          {ticket?.is_merged && ticket?.parent_ticket && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-purple-50 border border-purple-200 text-purple-900">
+              <div className="flex items-center gap-2.5 text-sm">
+                <GitMerge className="h-4 w-4 text-purple-600 shrink-0" />
+                <span>
+                  This ticket was merged into parent ticket{' '}
+                  <strong className="font-semibold">#{ticket.parent_ticket.ticket_number}</strong> —{' '}
+                  <span className="text-purple-700">{ticket.parent_ticket.subject}</span>
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate(`/tickets/${ticket.parent_ticket.id}`)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-colors"
+              >
+                <span>Open Parent Ticket</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate(`/tickets/${ticket.parent_ticket.id}`)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-colors"
-            >
-              <span>Open Parent Ticket</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+          )}
 
-        {ticket?.sla_status === 'Breached' && !isTicketStopped && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-900">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium">
-              <ShieldAlert className="h-4 w-4 text-red-600 shrink-0" />
-              <span>
-                SLA Breached — Prioritized attention recommended.
-                {resolutionSLA?.target_time && (
-                  <span className="text-red-700 font-normal ml-1.5">
-                    Target was {format(new Date(resolutionSLA.target_time), 'MMM d, yyyy · hh:mm a')}
-                  </span>
-                )}
-              </span>
+          {ticket?.sla_status === 'Breached' && !isTicketStopped && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-900">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-medium">
+                <ShieldAlert className="h-4 w-4 text-red-600 shrink-0" />
+                <span>
+                  SLA Breached — Prioritized attention recommended.
+                  {resolutionSLA?.target_time && (
+                    <span className="text-red-700 font-normal ml-1.5">
+                      Target was {format(new Date(resolutionSLA.target_time), 'MMM d, yyyy · hh:mm a')}
+                    </span>
+                  )}
+                </span>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* MAIN WORKSPACE */}
       <div
@@ -1504,7 +1743,7 @@ export default function TicketDetail() {
                 {/* Conversation Feed */}
                 <div
                   ref={conversationRef}
-                  className={`p-4 sm:p-5 space-y-3.5 bg-slate-50/30 ${isConversationScrollable ? 'max-h-[380px] overflow-y-auto' : ''
+                  className={`p-4 sm:p-5 space-y-3.5 bg-slate-50/30 ${isConversationScrollable ? 'max-h-[440px] sm:max-h-[500px] overflow-y-auto' : ''
                     }`}
                 >
                   {filteredComments.length === 0 ? (
@@ -1522,7 +1761,8 @@ export default function TicketDetail() {
                       </p>
                     </div>
                   ) : (
-                    filteredComments.map((response: any) => {
+                    filteredComments.map((response: any, commentIdx: number) => {
+                      const isBottomLatest = !sortNewestFirst && commentIdx === filteredComments.length - 1;
                       const commentAttachments = parseAttachmentUrls(response?.attachment_urls);
                       const authorName = response?.ticket_comment_customers?.first_name
                         ? `${response.ticket_comment_customers.first_name} ${response.ticket_comment_customers.last_name || ''
@@ -1549,7 +1789,8 @@ export default function TicketDetail() {
                         return (
                           <div
                             key={response.id}
-                            className="flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-slate-100/80 border border-slate-200/80 text-xs text-slate-600"
+                            ref={isBottomLatest ? lastCommentRef : undefined}
+                            className="flex items-start justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-slate-100/80 border border-slate-200/80 text-xs text-slate-600 scroll-mb-36"
                           >
                             <div className="flex items-start gap-2.5 min-w-0">
                               <div className="mt-0.5 h-5 w-5 rounded-full bg-white border border-slate-200 flex items-center justify-center shrink-0">
@@ -1580,7 +1821,8 @@ export default function TicketDetail() {
                       return (
                         <article
                           key={response.id}
-                          className={`rounded-xl border p-4 sm:p-5 transition-all ${isNoteMsg
+                          ref={isBottomLatest ? (lastCommentRef as React.RefObject<HTMLElement>) : undefined}
+                          className={`rounded-xl border p-4 sm:p-5 transition-all scroll-mb-36 ${isNoteMsg
                             ? 'bg-amber-50/75 border-amber-200 border-l-4 border-l-amber-400'
                             : isCustomerMsg
                               ? 'bg-white border-slate-200 border-l-4 border-l-blue-500 shadow-sm'
@@ -1765,14 +2007,14 @@ export default function TicketDetail() {
                       }`}
                   >
                     <div className="flex items-center gap-2 min-w-0 flex-1">
-                      <div className="hidden sm:inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0">
+                      <div className="hidden sm:inline-flex items-center h-8 rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0">
                         <button
                           type="button"
                           onClick={() => {
                             setIsInternal(false);
                             setIsComposerMinimized(false);
                           }}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${!isInternal
+                          className={`h-7 inline-flex items-center gap-1 px-2.5 rounded-md text-xs font-semibold transition-all ${!isInternal
                             ? 'bg-white text-blue-700 shadow-sm'
                             : 'text-slate-600 hover:text-slate-900'
                             }`}
@@ -1786,7 +2028,7 @@ export default function TicketDetail() {
                             setIsInternal(true);
                             setIsComposerMinimized(false);
                           }}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-semibold transition-all ${isInternal
+                          className={`h-7 inline-flex items-center gap-1 px-2.5 rounded-md text-xs font-semibold transition-all ${isInternal
                             ? 'bg-amber-400 text-amber-950 shadow-sm'
                             : 'text-slate-600 hover:text-slate-900'
                             }`}
@@ -1798,11 +2040,13 @@ export default function TicketDetail() {
                       <button
                         type="button"
                         onClick={() => setIsComposerMinimized(false)}
-                        className="block flex-1 min-w-0 text-left px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 text-xs text-slate-500 truncate transition-colors"
+                        className="h-8 flex items-center flex-1 min-w-0 text-left px-3 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100/80 text-xs text-slate-500 truncate transition-colors"
                       >
-                        {isInternal
-                          ? 'Click to write an internal note...'
-                          : `Write a reply to ${requesterEmail || 'customer'}...`}
+                        <span className="truncate">
+                          {isInternal
+                            ? 'Click to write an internal note...'
+                            : `Write a reply to ${requesterEmail || 'customer'}...`}
+                        </span>
                       </button>
                       {hasComposerContent && (
                         <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[10px] font-semibold shrink-0">
@@ -1810,25 +2054,33 @@ export default function TicketDetail() {
                         </span>
                       )}
                     </div>
+                    <span
+                      className={`hidden md:inline-flex items-center h-8 px-2.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 ${getZendeskStatusBadgeClass(
+                        currentTicketStatus
+                      )}`}
+                      title={`Current ticket status: ${currentTicketStatus}`}
+                    >
+                      {currentTicketStatus}
+                    </span>
                     <button
                       type="button"
                       onClick={() => {
                         setIsComposerMinimized(false);
                         setShowQuickReplyMenu(true);
                       }}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-[11px] font-semibold text-indigo-700 transition-colors shrink-0"
+                      className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs font-semibold text-indigo-700 transition-colors shrink-0"
                       title="Insert pre-defined Quick Reply from Micro Services"
                     >
-                      <Zap className="h-3 w-3" />
+                      <Zap className="h-3.5 w-3.5" />
                       <span className="hidden sm:inline">Quick Reply</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsComposerMinimized(false)}
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors shrink-0"
+                      className="h-8 inline-flex items-center gap-1 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors shrink-0"
                       title="Expand reply input"
                     >
-                      <ChevronUp className="h-3 w-3" />
+                      <ChevronUp className="h-3.5 w-3.5" />
                       <span>Expand</span>
                     </button>
                   </div>
@@ -1860,13 +2112,13 @@ export default function TicketDetail() {
                     </div>
                     <div className="p-2.5 sm:p-3">
                       {/* Public Reply vs Internal Note Tab Switcher */}
-                      <div className="flex items-center justify-between gap-1.5 mb-1.5 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-2 min-w-0">
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0">
+                          <div className="inline-flex items-center h-7 rounded-lg bg-slate-100 p-0.5 border border-slate-200 shrink-0">
                             <button
                               type="button"
                               onClick={() => setIsInternal(false)}
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all ${!isInternal
+                              className={`h-6 inline-flex items-center gap-1 px-2 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all ${!isInternal
                                 ? 'bg-white text-blue-700 shadow-sm'
                                 : 'text-slate-600 hover:text-slate-900'
                                 }`}
@@ -1878,7 +2130,7 @@ export default function TicketDetail() {
                             <button
                               type="button"
                               onClick={() => setIsInternal(true)}
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all ${isInternal
+                              className={`h-6 inline-flex items-center gap-1 px-2 rounded-md text-[11px] font-semibold whitespace-nowrap transition-all ${isInternal
                                 ? 'bg-amber-400 text-amber-950 shadow-sm'
                                 : 'text-slate-600 hover:text-slate-900'
                                 }`}
@@ -1893,7 +2145,7 @@ export default function TicketDetail() {
                             <button
                               type="button"
                               onClick={() => setShowQuickReplyMenu(prev => !prev)}
-                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition-colors ${showQuickReplyMenu
+                              className={`h-7 inline-flex items-center gap-1 px-2 rounded-lg border text-[11px] font-semibold whitespace-nowrap transition-colors ${showQuickReplyMenu
                                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                                 : 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100'
                                 }`}
@@ -1973,7 +2225,7 @@ export default function TicketDetail() {
                         <div className="text-[11px] text-slate-500 flex items-center justify-end gap-1.5 min-w-0 flex-1">
                           {isInternal ? (
                             <span
-                              className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100/80 text-amber-800 border border-amber-200 font-medium truncate max-w-full"
+                              className="hidden sm:inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-amber-100/80 text-amber-800 border border-amber-200 font-medium truncate max-w-full"
                               title="Private to agents & @mentioned users"
                             >
                               <Lock className="h-3 w-3 shrink-0" />
@@ -1981,7 +2233,7 @@ export default function TicketDetail() {
                             </span>
                           ) : (
                             <span
-                              className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium truncate max-w-full"
+                              className="hidden sm:inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-medium truncate max-w-full"
                               title={`To: ${requesterEmail || 'Customer'}${ccCount > 0 ? ` (+${ccCount} CC)` : ''}`}
                             >
                               <Mail className="h-3 w-3 shrink-0" />
@@ -1997,7 +2249,7 @@ export default function TicketDetail() {
                               setComposerHeight(null);
                               setIsComposerLarge(prev => !prev);
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium whitespace-nowrap transition-colors shrink-0"
+                            className="h-7 inline-flex items-center gap-1 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium whitespace-nowrap transition-colors shrink-0"
                             title={isComposerLarge ? 'Shrink reply editor' : 'Make reply editor large'}
                           >
                             {isComposerLarge ? (
@@ -2015,7 +2267,7 @@ export default function TicketDetail() {
                           <button
                             type="button"
                             onClick={() => setIsComposerMinimized(true)}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium whitespace-nowrap transition-colors shrink-0"
+                            className="h-7 inline-flex items-center gap-1 px-2 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-medium whitespace-nowrap transition-colors shrink-0"
                             title="Minimize reply box to compact bar"
                           >
                             <ChevronDown className="h-3 w-3" />
@@ -2151,10 +2403,13 @@ export default function TicketDetail() {
                       )}
 
                       {/* Composer Footer */}
-                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
-                            <Paperclip className="h-3.5 w-3.5 text-slate-500" />
+                      <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label
+                            className="h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                            title="Attach files (or drag & drop files anywhere in the reply box)"
+                          >
+                            <Paperclip className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                             <span>Attach Files</span>
                             <input
                               type="file"
@@ -2164,56 +2419,213 @@ export default function TicketDetail() {
                               className="hidden"
                             />
                           </label>
-                          <span className="text-[11px] text-slate-400 hidden sm:inline">
-                            or drag &amp; drop files here
-                          </span>
                           {hasUserSignature ? (
                             <button
                               type="button"
                               onClick={toggleIncludeSignature}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors ${includeSignature
+                              className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${includeSignature
                                 ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                                 }`}
                               title="Toggle appending your email signature"
                             >
-                              <Check className={`h-3 w-3 ${includeSignature ? 'opacity-100' : 'opacity-30'}`} />
+                              <Check className={`h-3 w-3 shrink-0 ${includeSignature ? 'opacity-100' : 'opacity-30'}`} />
                               <span>Signature {includeSignature ? 'On' : 'Off'}</span>
                             </button>
                           ) : (
                             <button
                               type="button"
                               onClick={() => navigate('/profile')}
-                              className="text-[11px] font-medium text-blue-600 hover:underline"
+                              className="h-8 inline-flex items-center px-2.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-xs font-medium text-blue-700 transition-colors whitespace-nowrap shrink-0"
                             >
                               + Add Signature
                             </button>
                           )}
+                          <span className="text-[11px] text-slate-400 hidden 2xl:inline whitespace-nowrap">
+                            or drag &amp; drop files here
+                          </span>
                         </div>
 
-                        <div className="flex items-center gap-2.5 ml-auto">
-                          <span className="text-[11px] text-slate-400 hidden md:inline">Ctrl + Enter to send</span>
-                          <button
-                            type="button"
-                            onClick={handleSendMessage}
-                            disabled={!hasComposerContent || isCreating}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed ${isInternal
-                              ? 'bg-amber-600 hover:bg-amber-700'
-                              : 'bg-blue-600 hover:bg-blue-700'
-                              }`}
-                          >
-                            {isCreating ? (
-                              <>
-                                <ButtonLoader size="xs" className="text-white" />
-                                <span>Sending...</span>
-                              </>
-                            ) : (
-                              <>
-                                {isInternal ? <Lock className="h-3.5 w-3.5" /> : <Send className="h-3.5 w-3.5" />}
-                                <span>{isInternal ? 'Save Internal Note' : 'Send Public Reply'}</span>
-                              </>
+                        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                          <span className="text-[11px] text-slate-400 hidden 2xl:inline whitespace-nowrap">
+                            Ctrl + Enter to send
+                          </span>
+
+                          <div ref={replyStatusMenuRef} className="relative flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowReplyStatusMenu(prev => !prev)}
+                              disabled={isCreating || isSubmittingReply || isUpdatingProgress}
+                              className={`h-8 inline-flex items-center gap-1.5 px-2.5 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap max-w-[235px] disabled:opacity-50 ${getZendeskStatusBadgeClass(
+                                isChangingStatus ? effectiveTargetStatus : currentTicketStatus
+                              )}`}
+                              title={
+                                isChangingStatus
+                                  ? `Will change status from "${currentTicketStatus}" to "${effectiveTargetStatus}"`
+                                  : `Current status: ${currentTicketStatus} — click to change status on send`
+                              }
+                            >
+                              <span className="truncate">
+                                {isChangingStatus
+                                  ? `${currentTicketStatus} → ${effectiveTargetStatus}`
+                                  : `Status: ${currentTicketStatus}`}
+                              </span>
+                              <ChevronUp
+                                className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+                                  showReplyStatusMenu ? 'rotate-180' : ''
+                                }`}
+                              />
+                            </button>
+
+                            {showReplyStatusMenu && (
+                              <div className="absolute bottom-full right-0 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-slate-200 shadow-2xl z-50 overflow-hidden">
+                                <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2">
+                                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    Ticket Status Action
+                                  </p>
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${getZendeskStatusBadgeClass(
+                                      currentTicketStatus
+                                    )}`}
+                                  >
+                                    {currentTicketStatus}
+                                  </span>
+                                </div>
+                                <div className="py-1 max-h-64 overflow-y-auto">
+                                  {isNewTicket ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setReplyNextStatus('');
+                                        setShowReplyStatusMenu(false);
+                                      }}
+                                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${
+                                        effectiveTargetStatus === 'Open'
+                                          ? 'bg-blue-50/60 font-semibold text-blue-700'
+                                          : 'text-slate-700'
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className="truncate">Send &amp; Open (Default)</span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <span
+                                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${getZendeskStatusBadgeClass(
+                                            'Open'
+                                          )}`}
+                                        >
+                                          Open
+                                        </span>
+                                        {effectiveTargetStatus === 'Open' && (
+                                          <Check className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                                        )}
+                                      </div>
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setReplyNextStatus('');
+                                        setShowReplyStatusMenu(false);
+                                      }}
+                                      className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${
+                                        !isChangingStatus
+                                          ? 'bg-blue-50/60 font-semibold text-blue-700'
+                                          : 'text-slate-700'
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span className="truncate">Only Send (Keep {currentTicketStatus})</span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 shrink-0">
+                                        <span
+                                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${getZendeskStatusBadgeClass(
+                                            currentTicketStatus
+                                          )}`}
+                                        >
+                                          {currentTicketStatus}
+                                        </span>
+                                        {!isChangingStatus && <Check className="h-3.5 w-3.5 text-blue-600 shrink-0" />}
+                                      </div>
+                                    </button>
+                                  )}
+                                  <div className="my-1 border-t border-slate-100" />
+                                  <div className="px-3 py-1">
+                                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                      Send &amp; Change Status To
+                                    </p>
+                                  </div>
+                                  {STATUS_OPTIONS.filter(
+                                    s => s !== 'New' && s !== currentTicketStatus && !(isNewTicket && s === 'Open')
+                                  ).map(statusOpt => {
+                                    const active = effectiveTargetStatus === statusOpt;
+                                    return (
+                                      <button
+                                        key={statusOpt}
+                                        type="button"
+                                        onClick={() => {
+                                          setReplyNextStatus(statusOpt);
+                                          setShowReplyStatusMenu(false);
+                                        }}
+                                        className={`w-full text-left px-3 py-2 text-xs flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors ${
+                                          active ? 'bg-blue-50/60 font-semibold' : ''
+                                        }`}
+                                      >
+                                        <span
+                                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium truncate ${getZendeskStatusBadgeClass(
+                                            statusOpt
+                                          )}`}
+                                        >
+                                          {statusOpt}
+                                        </span>
+                                        {active && <Check className="h-3.5 w-3.5 text-blue-600 shrink-0" />}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
                             )}
-                          </button>
+
+                            <button
+                              type="button"
+                              onClick={handleSendMessage}
+                              disabled={!hasComposerContent || isCreating || isSubmittingReply || isUpdatingProgress}
+                              title={
+                                isChangingStatus
+                                  ? `Send ${isInternal ? 'note' : 'reply'} and change status from "${currentTicketStatus}" to "${effectiveTargetStatus}" (Ctrl + Enter)`
+                                  : `Send ${isInternal ? 'internal note' : 'public reply'} and keep status "${currentTicketStatus}" (Ctrl + Enter)`
+                              }
+                              className={`h-8 inline-flex items-center gap-1.5 px-3.5 rounded-lg text-xs font-semibold text-white transition-all shadow-sm disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 ${
+                                isInternal
+                                  ? 'bg-amber-600 hover:bg-amber-700'
+                                  : 'bg-blue-600 hover:bg-blue-700'
+                              }`}
+                            >
+                              {isCreating || isSubmittingReply || isUpdatingProgress ? (
+                                <>
+                                  <ButtonLoader size="xs" className="text-white" />
+                                  <span>Sending...</span>
+                                </>
+                              ) : (
+                                <>
+                                  {isInternal ? (
+                                    <Lock className="h-3.5 w-3.5 shrink-0" />
+                                  ) : (
+                                    <Send className="h-3.5 w-3.5 shrink-0" />
+                                  )}
+                                  <span>
+                                    {isChangingStatus
+                                      ? isInternal
+                                        ? 'Save Note & Change Status'
+                                        : 'Send & Change Status'
+                                      : isInternal
+                                        ? 'Save Internal Note'
+                                        : 'Send Public Reply'}
+                                  </span>
+                                </>
+                              )}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>

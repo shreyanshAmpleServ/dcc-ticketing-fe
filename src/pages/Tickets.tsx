@@ -3,6 +3,7 @@ import { AlertCircle, Calendar, Clock, Filter, Plus, Search, User } from 'lucide
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTickets } from '../context/TicketContext';
+import { formatTableTicketStatus, getZendeskStatusBadgeClass } from '../utils/formatTicketStatus';
 
 const Tickets = () => {
   const { state } = useTickets();
@@ -37,20 +38,7 @@ const Tickets = () => {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'open':
-        return 'text-blue-600 bg-blue-50 border-blue-200';
-      case 'in-progress':
-        return 'text-orange-600 bg-orange-50 border-orange-200';
-      case 'resolved':
-        return 'text-green-600 bg-green-50 border-green-200';
-      case 'closed':
-        return 'text-gray-600 bg-gray-50 border-gray-200';
-      default:
-        return 'text-gray-600 bg-gray-50 border-gray-200';
-    }
-  };
+  const getStatusColor = (status: string) => getZendeskStatusBadgeClass(status, { isTable: true });
 
   const getSLAColor = (sla_status: string) => {
     switch (sla_status) {
@@ -134,6 +122,9 @@ const Tickets = () => {
             <thead className="bg-gray-50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Status
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Ticket
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -141,9 +132,6 @@ const Tickets = () => {
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Priority
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Assigned To
@@ -157,6 +145,15 @@ const Tickets = () => {
             <tbody className="bg-white divide-y divide-gray-200 overflow-x-auto w-[80vw]">
               {filteredTickets.map(ticket => (
                 <tr key={ticket.id} className="hover:bg-gray-50 transition-colors">
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <span
+                      className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full border ${getStatusColor(
+                        ticket.status
+                      )}`}
+                    >
+                      {formatTableTicketStatus(ticket.status)}
+                    </span>
+                  </td>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <Link to={`/tickets/${ticket.id}`} className="text-primary-600 hover:text-primary-900">
                       <div>
@@ -185,15 +182,6 @@ const Tickets = () => {
                       )}`}
                     >
                       {ticket.priority}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span
-                      className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full border ${getStatusColor(
-                        ticket.status
-                      )}`}
-                    >
-                      {ticket.status.replace('-', ' ')}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">

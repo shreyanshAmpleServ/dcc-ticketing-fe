@@ -6,6 +6,7 @@ import { X, Download, FileText, User } from 'lucide-react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { supportLevelOptions } from 'pages/Ticket/ManageTickets';
+import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 import Loader from './Loader';
 
 interface Props {
@@ -63,10 +64,10 @@ const TicketPrintTable = ({
 
       // ===== TABLE DATA =====
       const tableBody = tickets.map((t: any) => [
+        formatTableTicketStatus(t.status),
         t.ticket_number,
         t.subject,
         t.customer_name || '-',
-        t.status,
         t.sla_priority?.priority || 'N/A',
         supportLevelOptions.find(o => o.id == t.support_level_id)?.lavel_name || 'N/A',
         moment(t.created_at).calendar(null, {
@@ -85,7 +86,7 @@ const TicketPrintTable = ({
 
       autoTable(pdf, {
         startY: 35,
-        head: [['Ticket #', 'Subject', 'Customer', 'Status', 'Priority', 'Support Level', 'Created', 'Updated']],
+        head: [['Status', 'Ticket #', 'Subject', 'Customer', 'Priority', 'Support Level', 'Created', 'Updated']],
         body: tableBody,
         theme: 'grid',
         styles: {
@@ -264,17 +265,7 @@ export default TicketPrintTable;
 // /* ===================== TABLE CONTENT ===================== */
 
 const PrintTableContent = ({ tickets, customerName }: { tickets: any[]; customerName?: string }) => {
-  const getStatusStyle = (status: string) => {
-    const statusLower = status?.toLowerCase() || '';
-    if (statusLower.includes('open') || statusLower.includes('new'))
-      return 'bg-blue-50 text-blue-700 border-blue-200';
-    if (statusLower.includes('progress') || statusLower.includes('pending') || statusLower.includes('waiting'))
-      return 'bg-amber-50 text-amber-700 border-amber-200';
-    if (statusLower.includes('closed') || statusLower.includes('resolved'))
-      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    if (statusLower.includes('cancelled')) return 'bg-red-50 text-red-700 border-red-200';
-    return 'bg-slate-50 text-slate-700 border-slate-200';
-  };
+  const getStatusStyle = (status: string) => getZendeskStatusBadgeClass(status, { isTable: true });
 
   const getPriorityStyle = (priority: string) => {
     const priorityLower = priority?.toLowerCase() || '';
@@ -334,21 +325,21 @@ const PrintTableContent = ({ tickets, customerName }: { tickets: any[]; customer
               }`}
             >
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                  #{t.ticket_number}
-                </span>
-                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   <span
                     className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${getStatusStyle(t.status)}`}
                   >
-                    {t.status}
+                    {formatTableTicketStatus(t.status)}
                   </span>
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] border ${getPriorityStyle(priority)}`}
-                  >
-                    {priority}
+                  <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                    #{t.ticket_number}
                   </span>
                 </div>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] border ${getPriorityStyle(priority)}`}
+                >
+                  {priority}
+                </span>
               </div>
 
               <p className="text-sm font-medium text-slate-900 mb-2.5 leading-snug">{t.subject}</p>
@@ -380,6 +371,9 @@ const PrintTableContent = ({ tickets, customerName }: { tickets: any[]; customer
           <thead>
             <tr className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
               <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
+                Status
+              </th>
+              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
                 Ticket #
               </th>
               <th className="px-3.5 py-3 text-left font-semibold min-w-[200px] border-r border-blue-500/40">
@@ -387,9 +381,6 @@ const PrintTableContent = ({ tickets, customerName }: { tickets: any[]; customer
               </th>
               <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
                 Agent
-              </th>
-              <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
-                Status
               </th>
               <th className="px-3.5 py-3 text-left font-semibold whitespace-nowrap border-r border-blue-500/40">
                 Priority
@@ -409,19 +400,19 @@ const PrintTableContent = ({ tickets, customerName }: { tickets: any[]; customer
                 key={t.id}
                 className={`${i % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'} hover:bg-blue-50/50 transition-colors`}
               >
+                <td className="border-r border-slate-200 px-3.5 py-2.5 whitespace-nowrap">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusStyle(t.status)}`}
+                  >
+                    {formatTableTicketStatus(t.status)}
+                  </span>
+                </td>
                 <td className="border-r border-slate-200 whitespace-nowrap px-3.5 py-2.5 font-mono text-xs text-blue-700 font-semibold">
                   {t.ticket_number}
                 </td>
                 <td className="border-r border-slate-200 px-3.5 py-2.5 text-slate-800">{t.subject}</td>
                 <td className="border-r border-slate-200 px-3.5 py-2.5 whitespace-nowrap text-slate-700">
                   {t.agents_user ? `${t.agents_user.first_name} ${t.agents_user.last_name}` : '-'}
-                </td>
-                <td className="border-r border-slate-200 px-3.5 py-2.5 whitespace-nowrap">
-                  <span
-                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusStyle(t.status)}`}
-                  >
-                    {t.status}
-                  </span>
                 </td>
                 <td className="border-r border-slate-200 px-3.5 py-2.5 whitespace-nowrap">
                   <span

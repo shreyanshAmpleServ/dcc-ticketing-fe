@@ -34,6 +34,7 @@ import RolesManagement from 'pages/Roles';
 import SLAConfigurations from 'pages/SLAConfiguration';
 import SystemSettingsManagement from 'pages/SystemSetting';
 import AIAssistantPage from 'pages/AIAssistant';
+import GroupByManagement from 'pages/GroupBy';
 import { ReactElement } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 // import AgentsManagement from 'pages/Agents';
@@ -261,6 +262,15 @@ const routes: RouteType[] = [
     status: true,
     requiresAuth: true,
     icon: 'Sparkles'
+  },
+  {
+    path: '/group-by',
+    element: <GroupByManagement />,
+    title: 'Group By',
+    status: true,
+    requiresAuth: true,
+    sectionKey: 'group-by',
+    icon: 'Layers'
   }
 ];
 
@@ -280,7 +290,8 @@ const ROUTE_SECTION_MAP: Record<string, string> = {
   '/roles': 'roles',
   '/department': 'department',
   '/support-type': 'support-type',
-  '/companies': 'company'
+  '/companies': 'company',
+  '/group-by': 'group-by'
 };
 
 const RootRedirect = () => {

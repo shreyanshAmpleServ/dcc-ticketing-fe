@@ -253,7 +253,15 @@ export interface Ticket {
   description: string;
   priority: number;
   // priority: 'Low' | 'Medium' | 'High';
-  status: 'Open' | 'In Progress' | 'Closed' | 'Resolved' | 'Merged';
+  status:
+    | 'New'
+    | 'Open'
+    | 'In Progress'
+    | 'Waiting for Customer Response'
+    | 'Waiting for Technical Team Response'
+    | 'Closed'
+    | 'Resolved'
+    | 'Merged';
   source?: string;
   sla_deadline?: string | null;
   sla_status?: 'Within' | 'Breached' | 'Met' | null;
