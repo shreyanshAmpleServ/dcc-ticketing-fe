@@ -9,6 +9,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import {
   enableWebPushForUser,
   getInitialWebPushStatus,
+  showDesktopNotification,
   subscribeForegroundMessages,
   WebPushStatus
 } from 'utils/webPush';
@@ -20,6 +21,7 @@ import {
 } from 'utils/notificationSound';
 import { isPhoneView } from 'utils/mobileView';
 import NotificationToast from 'components/NotificationToast';
+import { formatNotificationMessage } from 'components/NotificationMeta';
 
 // Types
 interface Notification {
@@ -29,6 +31,7 @@ interface Notification {
   title: string;
   message: string;
   ticket_id: number | null;
+  ticket_number?: string | number | null;
   read: boolean;
   sent_via: string | null;
   created_at: Date | string;
@@ -37,7 +40,8 @@ interface Notification {
 interface NotificationContextType {
   notifications: Notification[];
   unreadCount: number;
-  markAsRead: (id: number) => Promise<void>;
+  markAsRead: (id: number, options?: { markTicket?: boolean }) => Promise<void>;
+  markTicketNotificationsRead: (ticketId?: number | null) => Promise<void>;
   markAllAsRead: () => Promise<void>;
   fetchNotifications: () => Promise<void>;
   isPolling: boolean;
@@ -48,8 +52,11 @@ interface NotificationContextType {
   soundEnabled: boolean;
   toggleNotificationSound: () => void;
   unseenTicketIds: number[];
+  unreadCommentTicketIds: number[];
   isNewTicket: (ticketId?: number | null) => boolean;
+  hasNewComment: (ticketId?: number | null) => boolean;
   markTicketAsSeen: (ticketId?: number | null) => void;
+  markCommentAsSeen: (ticketId?: number | null) => void;
   syncKnownTickets: (tickets: Array<{ id?: number | null; created_at?: string | Date | null }>) => void;
 }
 
@@ -70,12 +77,12 @@ interface NotificationResponse {
 const RAW_API_URL =
   axiosInstance.defaults.baseURL ||
   import.meta.env.VITE_API_BASE_URL ||
-  'https://ticketing_app_api.dcctz.com/api/v1/';
+  'https://ticketing-app-api.dcctz.com/api/v1/';
 const getSocketOrigin = (apiUrl: string): string => {
   try {
     return new URL(apiUrl).origin;
   } catch {
-    return 'https://ticketing_app_api.dcctz.com';
+    return 'https://ticketing-app-api.dcctz.com';
   }
 };
 const SOCKET_URL = getSocketOrigin(RAW_API_URL);
@@ -100,13 +107,19 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   const [isEnablingPush, setIsEnablingPush] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => !isNotificationSoundMuted());
   const [unseenTicketIds, setUnseenTicketIds] = useState<number[]>([]);
+  const [unreadCommentTicketIds, setUnreadCommentTicketIds] = useState<number[]>([]);
   const seenTicketIdsRef = useRef<Set<number>>(new Set());
+  const notificationsRef = useRef<Notification[]>([]);
   const baselineTimeRef = useRef<number>(Date.now());
   const lastNotificationIdRef = useRef<number>(0);
   const pollingIntervalRef = useRef<any>(null);
   const socketRef = useRef<Socket | null>(null);
   const seenCreatedTicketIdsRef = useRef<Set<number>>(new Set());
   const seenNotificationIdsRef = useRef<Set<number>>(new Set());
+  const activeTicketToastsRef = useRef<Map<number, Set<string>>>(new Map());
+  const recentTicketReadRef = useRef<Map<number, number>>(new Map());
+  const pathnameRef = useRef<string>(pathname);
+  pathnameRef.current = pathname;
   const isMountedRef = useRef<boolean>(true);
   const isLiveConnectedRef = useRef<boolean>(false);
   const isFetchingNotificationsRef = useRef<boolean>(false);
@@ -116,6 +129,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       userId
         ? {
             unseen: `unseen_ticket_ids_${userId}`,
+            unseenComments: `unread_comment_ticket_ids_${userId}`,
             seen: `seen_ticket_ids_${userId}`,
             baseline: `ticket_seen_baseline_${userId}`
           }
@@ -126,12 +140,14 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   useEffect(() => {
     if (!storageKeys) {
       setUnseenTicketIds([]);
+      setUnreadCommentTicketIds([]);
       seenTicketIdsRef.current = new Set();
       return;
     }
 
     try {
       const savedUnseen = JSON.parse(localStorage.getItem(storageKeys.unseen) || '[]');
+      const savedUnseenComments = JSON.parse(localStorage.getItem(storageKeys.unseenComments) || '[]');
       const savedSeen = JSON.parse(localStorage.getItem(storageKeys.seen) || '[]');
       const savedBaseline = localStorage.getItem(storageKeys.baseline);
 
@@ -143,6 +159,11 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
           ? savedUnseen
               .map(Number)
               .filter(id => Boolean(id) && !seenTicketIdsRef.current.has(id))
+          : []
+      );
+      setUnreadCommentTicketIds(
+        Array.isArray(savedUnseenComments)
+          ? Array.from(new Set(savedUnseenComments.map(Number).filter(Boolean)))
           : []
       );
 
@@ -169,6 +190,162 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       }
     },
     [storageKeys]
+  );
+
+  const persistUnreadComments = useCallback(
+    (ids: number[]) => {
+      if (!storageKeys) return;
+      try {
+        localStorage.setItem(storageKeys.unseenComments, JSON.stringify(ids.slice(-200)));
+      } catch {
+        // Ignore storage quota errors
+      }
+    },
+    [storageKeys]
+  );
+
+  const addUnreadCommentTicketId = useCallback(
+    (ticketId?: number | null) => {
+      const id = Number(ticketId);
+      if (!id) return;
+      setUnreadCommentTicketIds(prev => {
+        if (prev.includes(id)) return prev;
+        const next = [...prev, id];
+        persistUnreadComments(next);
+        return next;
+      });
+    },
+    [persistUnreadComments]
+  );
+
+  const dismissToastsForTicket = useCallback((ticketId?: number | null) => {
+    const id = Number(ticketId);
+    if (!id) return;
+    const toastIds = activeTicketToastsRef.current.get(id);
+    if (!toastIds || toastIds.size === 0) return;
+    toastIds.forEach(tid => toast.dismiss(tid));
+    activeTicketToastsRef.current.delete(id);
+  }, []);
+
+  const syncUnreadCommentTicketsFromList = useCallback(
+    (list: Notification[]) => {
+      const nextIds = Array.from(
+        new Set(
+          list
+            .filter(n => !n.read && n.type === 'new_comment' && n.ticket_id)
+            .map(n => Number(n.ticket_id))
+            .filter(Boolean)
+        )
+      );
+      setUnreadCommentTicketIds(prev => {
+        if (
+          prev.length === nextIds.length &&
+          prev.every(item => nextIds.includes(item))
+        ) {
+          return prev;
+        }
+        persistUnreadComments(nextIds);
+        return nextIds;
+      });
+    },
+    [persistUnreadComments]
+  );
+
+  const applyLocalTicketRead = useCallback(
+    (ticketId: number, serverUnreadCount?: number) => {
+      let localDelta = 0;
+      const nextList = notificationsRef.current.map(n => {
+        if (!n.read && Number(n.ticket_id) === ticketId) {
+          localDelta += 1;
+          return { ...n, read: true };
+        }
+        return n;
+      });
+      notificationsRef.current = nextList;
+      setNotifications(nextList);
+
+      if (typeof serverUnreadCount === 'number' && !Number.isNaN(serverUnreadCount)) {
+        setUnreadCount(Math.max(0, serverUnreadCount));
+      } else if (localDelta > 0) {
+        setUnreadCount(prev => Math.max(0, prev - localDelta));
+      }
+
+      setUnreadCommentTicketIds(prev => {
+        if (!prev.includes(ticketId)) return prev;
+        const next = prev.filter(item => item !== ticketId);
+        persistUnreadComments(next);
+        return next;
+      });
+
+      dismissToastsForTicket(ticketId);
+      window.dispatchEvent(
+        new CustomEvent('notifications:changed', {
+          detail: {
+            type: 'read',
+            scope: 'ticket',
+            ticketId,
+            unreadCount: serverUnreadCount
+          }
+        })
+      );
+    },
+    [persistUnreadComments, dismissToastsForTicket]
+  );
+
+  const markTicketNotificationsRead = useCallback(
+    async (ticketId?: number | null): Promise<void> => {
+      const id = Number(ticketId);
+      if (!id || !userId) return;
+
+      const hasKnownUnreadForTicket = notificationsRef.current.some(
+        n => !n.read && Number(n.ticket_id) === id
+      );
+      applyLocalTicketRead(id);
+
+      const lastSentAt = recentTicketReadRef.current.get(id) || 0;
+      const now = Date.now();
+      if (!hasKnownUnreadForTicket && now - lastSentAt < 1500) {
+        return;
+      }
+      recentTicketReadRef.current.set(id, now);
+
+      try {
+        const res = await axiosInstance.put(`/notifications/ticket/${id}/read`);
+        const serverUnread = res?.data?.data?.unreadCount;
+        if (typeof serverUnread === 'number' && !Number.isNaN(serverUnread)) {
+          setUnreadCount(Math.max(0, serverUnread));
+          window.dispatchEvent(
+            new CustomEvent('notifications:changed', {
+              detail: {
+                type: 'read',
+                scope: 'ticket',
+                ticketId: id,
+                unreadCount: serverUnread
+              }
+            })
+          );
+        }
+      } catch {
+        // Best-effort sync with backend read state; next poll/socket reconciles
+      }
+    },
+    [userId, applyLocalTicketRead]
+  );
+
+  const markCommentAsSeen = useCallback(
+    (ticketId?: number | null) => {
+      void markTicketNotificationsRead(ticketId);
+    },
+    [markTicketNotificationsRead]
+  );
+
+  const hasNewComment = useCallback(
+    (ticketId?: number | null) => {
+      const id = Number(ticketId);
+      if (!id) return false;
+      return unreadCommentTicketIds.includes(id);
+    },
+    [unreadCommentTicketIds]
   );
 
   const addUnseenTicketId = useCallback(
@@ -204,8 +381,9 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         persistUnseen(next);
         return next;
       });
+      markCommentAsSeen(id);
     },
-    [persistUnseen, storageKeys]
+    [persistUnseen, markCommentAsSeen, storageKeys]
   );
 
   const isNewTicket = useCallback(
@@ -245,40 +423,60 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       type?: string | null;
       title: string;
       subtitle?: string;
+      ticketId?: number | null;
       ticketNumber?: string | number | null;
       source?: string | null;
       customer?: string | null;
+      createdAt?: Date | string | null;
       actionLabel?: string;
       duration?: number;
       onView?: () => void;
     }) => {
       const duration = options.duration ?? 6000;
       const position = isPhoneView() ? 'bottom-center' : 'bottom-right';
-      toast.custom(
+      const cleanedSubtitle = formatNotificationMessage(options.subtitle);
+      const trackedTicketId = Number(options.ticketId || 0);
+
+      const toastId = toast.custom(
         t => (
           <NotificationToast
             visible={t.visible}
             type={options.type}
             title={options.title}
-            subtitle={options.subtitle}
+            subtitle={cleanedSubtitle || undefined}
             ticketNumber={options.ticketNumber}
             source={options.source}
             customer={options.customer}
+            createdAt={options.createdAt}
             actionLabel={options.actionLabel}
             durationMs={duration}
             onView={
               options.onView
                 ? () => {
                     toast.dismiss(t.id);
+                    if (trackedTicketId) {
+                      activeTicketToastsRef.current.get(trackedTicketId)?.delete(t.id);
+                    }
                     options.onView?.();
                   }
                 : undefined
             }
-            onDismiss={() => toast.dismiss(t.id)}
+            onDismiss={() => {
+              toast.dismiss(t.id);
+              if (trackedTicketId) {
+                activeTicketToastsRef.current.get(trackedTicketId)?.delete(t.id);
+              }
+            }}
           />
         ),
         { duration, position }
       );
+
+      if (trackedTicketId && toastId) {
+        const set = activeTicketToastsRef.current.get(trackedTicketId) || new Set<string>();
+        set.add(toastId);
+        activeTicketToastsRef.current.set(trackedTicketId, set);
+      }
     },
     []
   );
@@ -349,16 +547,34 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                     });
                     const toShow = newerNotifications.slice(0, 3);
                     toShow.forEach(notification => {
+                      const cleanedMessage = formatNotificationMessage(notification.message);
+                      const openTarget = () => {
+                        if (notification.ticket_id) {
+                          void markTicketNotificationsRead(notification.ticket_id);
+                          navigateRef.current(`/tickets/${notification.ticket_id}`);
+                        } else {
+                          navigateRef.current('/notifications');
+                        }
+                      };
                       showNotificationToast({
                         type: notification.type,
                         title: notification.title,
-                        subtitle: notification.message,
-                        ticketNumber: notification.ticket_id,
-                        actionLabel: 'View ticket',
+                        subtitle: cleanedMessage,
+                        ticketId: notification.ticket_id,
+                        ticketNumber: notification.ticket_number || notification.ticket_id,
+                        createdAt: notification.created_at,
+                        actionLabel: notification.ticket_id ? 'View ticket' : 'Open',
                         duration: 5500,
-                        onView: notification.ticket_id
-                          ? () => navigateRef.current(`/tickets/${notification.ticket_id}`)
-                          : () => navigateRef.current('/notifications')
+                        onView: openTarget
+                      });
+                      showDesktopNotification({
+                        title: notification.title,
+                        body: cleanedMessage,
+                        tag: notification.ticket_id
+                          ? `ticket-${notification.ticket_id}`
+                          : `notif-${notification.id}`,
+                        durationMs: 5500,
+                        onClick: openTarget
                       });
                     });
                     playNotificationSound();
@@ -369,13 +585,20 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
           }
 
             setNotifications(newNotifications);
+            notificationsRef.current = newNotifications;
             setUnreadCount(newUnreadCount);
+            syncUnreadCommentTicketsFromList(newNotifications);
           } catch (error) {
             console.error('❌ Error fetching notifications:', error);
           } finally {
             isFetchingNotificationsRef.current = false;
           }
-        }, [userId, showNotificationToast]);
+        }, [
+          userId,
+          showNotificationToast,
+          markTicketNotificationsRead,
+          syncUnreadCommentTicketsFromList
+        ]);
 
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
@@ -385,8 +608,18 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   fetchNotificationsRef.current = fetchNotifications;
   const addUnseenTicketIdRef = useRef(addUnseenTicketId);
   addUnseenTicketIdRef.current = addUnseenTicketId;
+  const addUnreadCommentTicketIdRef = useRef(addUnreadCommentTicketId);
+  addUnreadCommentTicketIdRef.current = addUnreadCommentTicketId;
   const showNotificationToastRef = useRef(showNotificationToast);
   showNotificationToastRef.current = showNotificationToast;
+  const markTicketNotificationsReadRef = useRef(markTicketNotificationsRead);
+  markTicketNotificationsReadRef.current = markTicketNotificationsRead;
+  const applyLocalTicketReadRef = useRef(applyLocalTicketRead);
+  applyLocalTicketReadRef.current = applyLocalTicketRead;
+  const markTicketAsSeenRef = useRef(markTicketAsSeen);
+  markTicketAsSeenRef.current = markTicketAsSeen;
+  const dismissToastsForTicketRef = useRef(dismissToastsForTicket);
+  dismissToastsForTicketRef.current = dismissToastsForTicket;
 
     // Real-time Socket.IO connection for instant ticket/reply updates without browser refresh
     useEffect(() => {
@@ -436,50 +669,171 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         seenCreatedTicketIdsRef.current.add(ticketId);
         playNotificationSound();
 
+        const ticketNo = payload.ticket_number || ticketId;
+        const ticketTitle = payload.subject || 'New Support Request';
+        const customerLabel = payload.customer_name || payload.customer_email || undefined;
+        const openTicket = () => {
+          markTicketAsSeenRef.current(ticketId);
+          navigateRef.current(`/tickets/${ticketId}`);
+        };
+
         showNotificationToastRef.current({
           type: 'new_ticket',
-          title: payload.subject || 'New Support Request',
-          ticketNumber: payload.ticket_number || ticketId,
-          customer: payload.customer_name || payload.customer_email || undefined,
+          title: ticketTitle,
+          ticketId,
+          ticketNumber: ticketNo,
+          customer: customerLabel,
           source: payload.source || 'Inbound Ticket',
+          createdAt: payload.created_at,
           actionLabel: 'View ticket',
           duration: 6000,
-          onView: () => navigateRef.current(`/tickets/${ticketId}`)
+          onView: openTicket
+        });
+
+        showDesktopNotification({
+          title: `New Ticket #${ticketNo}`,
+          body: customerLabel ? `${customerLabel}: ${ticketTitle}` : ticketTitle,
+          tag: `ticket-created-${ticketId}`,
+          durationMs: 5500,
+          onClick: openTicket
         });
       }
 
-    refreshTicketCachesRef.current(ticketId || undefined);
-    fetchNotificationsRef.current();
-  });
+      refreshTicketCachesRef.current(ticketId || undefined);
+      fetchNotificationsRef.current();
+    });
 
     socket.on('ticket:updated', (payload: any) => {
       refreshTicketCachesRef.current(payload?.id ? Number(payload.id) : undefined);
       fetchNotificationsRef.current();
-});
+    });
 
-socket.on('notification', (notif: Notification) => {
-  if (!notif?.id) return;
-  if (seenNotificationIdsRef.current.has(notif.id)) return;
-  if (seenNotificationIdsRef.current.size > 300) {
-    seenNotificationIdsRef.current.clear();
-  }
-  seenNotificationIdsRef.current.add(notif.id);
-  setNotifications(prev => (prev.some(n => n.id === notif.id) ? prev : [notif, ...prev]));
-  if (!notif.read) {
-    setUnreadCount(prev => prev + 1);
-  }
-  lastNotificationIdRef.current = Math.max(lastNotificationIdRef.current, notif.id);
-  playNotificationSound();
-  showNotificationToastRef.current({
-    type: notif.type,
-    title: notif.title,
-    subtitle: notif.message,
-    ticketNumber: notif.ticket_id,
-    actionLabel: notif.ticket_id ? 'View ticket' : 'Open',
-    duration: 5500,
-    onView: () => navigateRef.current(notif.ticket_id ? `/tickets/${notif.ticket_id}` : '/notifications')
-  });
-});
+    socket.on('notifications:read', (payload: {
+      scope: 'single' | 'ticket' | 'all';
+      notificationIds?: number[];
+      ticketId?: number | null;
+      unreadCount?: number;
+    }) => {
+      if (!payload) return;
+      if (payload.scope === 'all') {
+        const nextList = notificationsRef.current.map(n => ({ ...n, read: true }));
+        notificationsRef.current = nextList;
+        setNotifications(nextList);
+        setUnreadCount(0);
+        setUnreadCommentTicketIds([]);
+        persistUnreadComments([]);
+        toast.dismiss();
+        activeTicketToastsRef.current.clear();
+      } else if (payload.scope === 'ticket' && payload.ticketId) {
+        applyLocalTicketReadRef.current(Number(payload.ticketId), payload.unreadCount);
+        return;
+      } else if (payload.scope === 'single' && Array.isArray(payload.notificationIds)) {
+        const idSet = new Set(payload.notificationIds.map(Number));
+        const nextList = notificationsRef.current.map(n =>
+          idSet.has(n.id) ? { ...n, read: true } : n
+        );
+        notificationsRef.current = nextList;
+        setNotifications(nextList);
+        if (typeof payload.unreadCount === 'number' && !Number.isNaN(payload.unreadCount)) {
+          setUnreadCount(Math.max(0, payload.unreadCount));
+        }
+        syncUnreadCommentTicketsFromList(nextList);
+      }
+
+      window.dispatchEvent(
+        new CustomEvent('notifications:changed', { detail: { type: 'read', ...payload } })
+      );
+    });
+
+    socket.on('notification', (notif: Notification) => {
+      if (!notif?.id) return;
+      if (seenNotificationIdsRef.current.has(notif.id)) return;
+      if (seenNotificationIdsRef.current.size > 300) {
+        seenNotificationIdsRef.current.clear();
+      }
+      seenNotificationIdsRef.current.add(notif.id);
+
+      // Avoid double popup when ticket:created already alerted this ticket
+      const isDuplicateNewTicket =
+        notif.type === 'new_ticket' &&
+        Boolean(notif.ticket_id) &&
+        seenCreatedTicketIdsRef.current.has(Number(notif.ticket_id));
+
+      const ticketId = Number(notif.ticket_id || 0);
+      const isActivelyViewingTicket = Boolean(
+        ticketId &&
+          document.visibilityState === 'visible' &&
+          document.hasFocus() &&
+          pathnameRef.current === `/tickets/${ticketId}`
+      );
+
+      const cleanedMessage = formatNotificationMessage(notif.message);
+      const effectiveNotif: Notification = isActivelyViewingTicket
+        ? { ...notif, read: true }
+        : notif;
+
+      setNotifications(prev => {
+        const next = prev.some(n => n.id === notif.id) ? prev : [effectiveNotif, ...prev];
+        notificationsRef.current = next;
+        return next;
+      });
+      lastNotificationIdRef.current = Math.max(lastNotificationIdRef.current, notif.id);
+
+      window.dispatchEvent(
+        new CustomEvent('notifications:changed', {
+          detail: { type: 'new', notification: effectiveNotif }
+        })
+      );
+
+      if (ticketId) {
+        refreshTicketCachesRef.current(ticketId);
+      }
+
+      if (isActivelyViewingTicket) {
+        playNotificationSound();
+        void markTicketNotificationsReadRef.current(ticketId);
+        return;
+      }
+
+      if (!notif.read) {
+        setUnreadCount(prev => prev + 1);
+      }
+      if (notif.type === 'new_comment' && ticketId) {
+        addUnreadCommentTicketIdRef.current(ticketId);
+      }
+
+      if (isDuplicateNewTicket) return;
+
+      const openTarget = () => {
+        if (ticketId) {
+          void markTicketNotificationsReadRef.current(ticketId);
+          navigateRef.current(`/tickets/${ticketId}`);
+        } else {
+          navigateRef.current('/notifications');
+        }
+      };
+
+      playNotificationSound();
+      showNotificationToastRef.current({
+        type: notif.type,
+        title: notif.title,
+        subtitle: cleanedMessage,
+        ticketId: ticketId || null,
+        ticketNumber: notif.ticket_number || notif.ticket_id,
+        createdAt: notif.created_at,
+        actionLabel: ticketId ? 'View ticket' : 'Open',
+        duration: 5500,
+        onView: openTarget
+      });
+
+      showDesktopNotification({
+        title: notif.title,
+        body: cleanedMessage,
+        tag: ticketId ? `ticket-${ticketId}` : `notif-${notif.id}`,
+        durationMs: 5500,
+        onClick: openTarget
+      });
+    });
 
 return () => {
   socket.disconnect();
@@ -546,7 +900,7 @@ return () => {
       }
 
       const title = payload.notification?.title || data.title || 'New Notification';
-      const body = payload.notification?.body || data.body || data.message || '';
+      const body = formatNotificationMessage(payload.notification?.body || data.body || data.message || '');
       const rawUrl = data.url || (ticketId ? `/tickets/${ticketId}` : '/notifications');
       let safePath = '/notifications';
       try {
@@ -558,16 +912,32 @@ return () => {
         safePath = ticketId ? `/tickets/${ticketId}` : '/notifications';
       }
 
+      const openTarget = () => {
+        if (ticketId) {
+          void markTicketNotificationsReadRef.current(ticketId);
+        }
+        navigateRef.current(safePath);
+      };
+
       playNotificationSound();
 
       showNotificationToastRef.current({
         type,
         title,
         subtitle: body,
+        ticketId: ticketId || null,
         ticketNumber: ticketId || null,
         actionLabel: ticketId ? 'View ticket' : 'Open',
         duration: 6000,
-        onView: () => navigateRef.current(safePath)
+        onView: openTarget
+      });
+
+      showDesktopNotification({
+        title,
+        body,
+        tag: ticketId ? `ticket-${ticketId}` : notifId ? `notif-${notifId}` : undefined,
+        durationMs: 5500,
+        onClick: openTarget
       });
 
       refreshTicketCachesRef.current(ticketId || undefined);
@@ -591,18 +961,16 @@ return () => {
         if (result.token) {
           toast.success(
             result.synced
-              ? 'Browser push notifications enabled'
-              : 'Push token generated (backend registration endpoint pending)'
+              ? 'Desktop and push notifications enabled'
+              : 'Desktop notifications enabled'
           );
         } else {
-          toast.error('Could not retrieve Firebase push token');
+          toast.success('Desktop notifications enabled');
         }
       } else if (result.status === 'denied') {
         toast.error('Notifications are blocked. Please allow them in your browser settings.');
-      } else if (result.status === 'missing_vapid_key') {
-        toast.error('Missing VITE_FIREBASE_VAPID_KEY in frontend environment config.');
       } else if (result.status === 'unsupported') {
-        toast.error('Push notifications require HTTPS (or localhost) and a supported browser.');
+        toast.error('Desktop notifications are not supported in this browser.');
       }
     } finally {
       if (isMountedRef.current) {
@@ -654,7 +1022,17 @@ useEffect(() => {
 useEffect(() => {
   const handleVisibilityChange = () => {
     if (document.hidden) {
-      stopPolling();
+      // Keep lightweight fallback polling alive when socket is disconnected so OS popups still fire
+      if (!isLiveConnectedRef.current && userId && !isLogin) {
+        stopPolling();
+        pollingIntervalRef.current = setInterval(() => {
+          if (!isLiveConnectedRef.current) {
+            fetchNotificationsRef.current();
+          }
+        }, CONNECTED_NOTIFICATION_POLL_INTERVAL);
+      } else {
+        stopPolling();
+      }
     } else {
       startPolling();
       refreshTicketCaches();
@@ -665,17 +1043,58 @@ useEffect(() => {
   return () => {
     document.removeEventListener('visibilitychange', handleVisibilityChange);
   };
-  }, [startPolling, stopPolling, refreshTicketCaches]);
+  }, [startPolling, stopPolling, refreshTicketCaches, userId, isLogin]);
 
-const markAsRead = async (id: number): Promise<void> => {
+const markAsRead = async (
+  id: number,
+  options?: { markTicket?: boolean }
+): Promise<void> => {
+  const target = notificationsRef.current.find(n => n.id === id);
+  const shouldMarkTicket = Boolean(options?.markTicket && target?.ticket_id);
+
+  if (shouldMarkTicket && target?.ticket_id) {
+    await markTicketNotificationsRead(target.ticket_id);
+    return;
+  }
+
   try {
-    const res = await axiosInstance.put(`/notifications/${id}/read`);
+    const query = options?.markTicket ? '?markTicket=true' : '';
+    const res = await axiosInstance.put(`/notifications/${id}/read${query}`);
     if (!res.data) {
       throw new Error(`HTTP error! status: ${res.status}`);
     }
 
-    setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
-    setUnreadCount(prev => Math.max(0, prev - 1));
+    const resData = res.data?.data;
+    if (options?.markTicket && resData?.ticketId) {
+      applyLocalTicketRead(Number(resData.ticketId), resData.unreadCount);
+      return;
+    }
+
+    const wasUnread = Boolean(target && !target.read);
+    const nextList = notificationsRef.current.map(n =>
+      n.id === id ? { ...n, read: true } : n
+    );
+    notificationsRef.current = nextList;
+    setNotifications(nextList);
+
+    if (typeof resData?.unreadCount === 'number' && !Number.isNaN(resData.unreadCount)) {
+      setUnreadCount(Math.max(0, resData.unreadCount));
+    } else if (wasUnread) {
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    }
+
+    syncUnreadCommentTicketsFromList(nextList);
+    window.dispatchEvent(
+      new CustomEvent('notifications:changed', {
+        detail: {
+          type: 'read',
+          scope: 'single',
+          notificationIds: [id],
+          ticketId: resData?.ticketId ?? target?.ticket_id ?? null,
+          unreadCount: resData?.unreadCount
+        }
+      })
+    );
   } catch (error) {
     console.error('❌ Error marking as read:', error);
     toast.error('Failed to mark notification as read');
@@ -690,8 +1109,21 @@ const markAllAsRead = async (): Promise<void> => {
       throw new Error(`HTTP error! status: ${res.status}`);
     }
 
-    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    setNotifications(prev => {
+      const next = prev.map(n => ({ ...n, read: true }));
+      notificationsRef.current = next;
+      return next;
+    });
     setUnreadCount(0);
+    setUnreadCommentTicketIds([]);
+    persistUnreadComments([]);
+    toast.dismiss();
+    activeTicketToastsRef.current.clear();
+    window.dispatchEvent(
+      new CustomEvent('notifications:changed', {
+        detail: { type: 'read', scope: 'all', unreadCount: 0 }
+      })
+    );
     toast.success('All notifications marked as read');
   } catch (error) {
     console.error('❌ Error marking all as read:', error);
@@ -703,6 +1135,7 @@ const value: NotificationContextType = {
   notifications,
   unreadCount,
   markAsRead,
+  markTicketNotificationsRead,
   markAllAsRead,
   fetchNotifications,
   isPolling,
@@ -713,8 +1146,11 @@ const value: NotificationContextType = {
   soundEnabled,
   toggleNotificationSound,
   unseenTicketIds,
+  unreadCommentTicketIds,
   isNewTicket,
+  hasNewComment,
   markTicketAsSeen,
+  markCommentAsSeen,
   syncKnownTickets
 };
 

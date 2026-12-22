@@ -1,8 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Bell, BellRing, CheckCheck, Inbox, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  BellRing,
+  Check,
+  CheckCheck,
+  Clock,
+  Inbox,
+  Volume2,
+  VolumeX,
+  X
+} from 'lucide-react';
 import { useNotifications } from 'context/NotificationContext';
 import { useNavigate } from 'react-router-dom';
-import { formatNotificationTimeAgo, getNotificationMeta, NotificationIconBadge } from './NotificationMeta';
+import {
+  formatNotificationFullDateTime,
+  formatNotificationMessage,
+  formatNotificationTimeAgo,
+  getNotificationMeta,
+  NotificationIconBadge
+} from './NotificationMeta';
 
 interface Notification {
   id: number;
@@ -19,10 +37,12 @@ interface Notification {
 const NotificationBell: React.FC = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'all' | 'unread'>('all');
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const {
     notifications = [],
     unreadCount = 0,
     markAsRead = async () => {},
+    markTicketNotificationsRead = async () => {},
     markAllAsRead = async () => {},
     isLiveConnected = false,
     pushStatus,
@@ -33,6 +53,13 @@ const NotificationBell: React.FC = () => {
   } = useNotifications();
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [isOpen]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -56,13 +83,15 @@ const NotificationBell: React.FC = () => {
   }, []);
 
   const handleNotificationClick = async (notification: Notification): Promise<void> => {
-    if (!notification.read) {
-      await markAsRead(notification.id);
-    }
-
     if (notification.ticket_id) {
+      void markTicketNotificationsRead(notification.ticket_id);
       navigate(`/tickets/${notification.ticket_id}`);
       setIsOpen(false);
+      return;
+    }
+
+    if (!notification.read) {
+      await markAsRead(notification.id);
     }
   };
 
@@ -204,7 +233,7 @@ const NotificationBell: React.FC = () => {
             </div>
 
             {/* Push notification banner */}
-            {(pushStatus === 'default' || pushStatus === 'missing_vapid_key' || pushStatus === 'denied') && (
+            {(pushStatus === 'default' || pushStatus === 'denied') && (
               <div
                 className={`px-4 py-2.5 border-b flex items-center justify-between gap-3 ${
                   pushStatus === 'denied'
@@ -225,9 +254,7 @@ const NotificationBell: React.FC = () => {
                   <p className="text-[11.5px] text-slate-700 leading-snug">
                     {pushStatus === 'denied'
                       ? 'Browser alerts are blocked. Allow notifications in site settings.'
-                      : pushStatus === 'missing_vapid_key'
-                        ? 'Add VITE_FIREBASE_VAPID_KEY to enable web push alerts.'
-                        : 'Enable desktop alerts for new tickets and replies.'}
+                      : "Enable desktop alerts so you're notified even in other apps."}
                   </p>
                 </div>
                 {pushStatus === 'default' && (
@@ -263,6 +290,10 @@ const NotificationBell: React.FC = () => {
                 <div className="divide-y divide-slate-100">
                   {visibleNotifications.map(notification => {
                     const meta = getNotificationMeta(notification.type);
+                    const cleanedMessage = formatNotificationMessage(notification.message);
+                    const fullTime = formatNotificationFullDateTime(notification.created_at);
+                    const shortTime = formatNotificationTimeAgo(notification.created_at, true, nowMs);
+
                     return (
                       <div
                         key={notification.id}
@@ -295,28 +326,39 @@ const NotificationBell: React.FC = () => {
                               >
                                 {notification.title}
                               </h4>
-                              <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
-                                <span className="text-[11px] font-medium text-slate-400 tabular-nums whitespace-nowrap">
-                                  {formatNotificationTimeAgo(notification.created_at)}
-                                </span>
+                              <div className="flex items-center gap-1 shrink-0 mt-0.5">
                                 {!notification.read && (
-                                  <span
-                                    className="w-2 h-2 rounded-full shrink-0"
-                                    style={{ backgroundColor: meta.accentColor }}
-                                    aria-label="Unread"
-                                  />
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        void markAsRead(notification.id);
+                                      }}
+                                      title="Mark as read"
+                                      aria-label="Mark notification as read"
+                                      className="hidden group-hover:inline-flex p-0.5 rounded text-slate-400 hover:text-blue-600 hover:bg-blue-100/70 transition-colors"
+                                    >
+                                      <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                                    </button>
+                                    <span
+                                      className="w-2 h-2 rounded-full shrink-0 group-hover:hidden"
+                                      style={{ backgroundColor: meta.accentColor }}
+                                      aria-label="Unread"
+                                    />
+                                  </>
                                 )}
                               </div>
                             </div>
 
-                            {notification.message && (
+                            {cleanedMessage && (
                               <p className="text-[12px] text-slate-500 mt-1 leading-snug line-clamp-2">
-                                {notification.message}
+                                {cleanedMessage}
                               </p>
                             )}
 
-                            <div className="mt-2 flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-1.5 flex-wrap">
+                            <div className="mt-2 pt-1.5 border-t border-slate-100/90 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                                 <span
                                   className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold border ${meta.badgeClass}`}
                                 >
@@ -329,12 +371,21 @@ const NotificationBell: React.FC = () => {
                                 )}
                               </div>
 
-                              {notification.ticket_id && (
-                                <ArrowUpRight
-                                  className="h-3.5 w-3.5 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0"
-                                  strokeWidth={2.2}
-                                />
-                              )}
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span
+                                  title={fullTime}
+                                  className="inline-flex items-center gap-1 text-[10.5px] font-medium text-slate-400 tabular-nums whitespace-nowrap"
+                                >
+                                  <Clock className="h-2.5 w-2.5 shrink-0 text-slate-400/80" strokeWidth={2} />
+                                  {shortTime}
+                                </span>
+                                {notification.ticket_id && (
+                                  <ArrowUpRight
+                                    className="h-3.5 w-3.5 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0"
+                                    strokeWidth={2.2}
+                                  />
+                                )}
+                              </div>
                             </div>
                           </div>
                         </div>

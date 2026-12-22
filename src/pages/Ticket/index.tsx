@@ -1,7 +1,7 @@
 // TicketManagement.tsx
 import { Button, IconButton, Input, Option, Select, Stack } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Calendar, Edit, Filter, Plus, Search, SlidersHorizontal, Ticket as TicketIcon, Trash2, User, UserCheck, X } from 'lucide-react';
+import { AlertCircle, Calendar, Edit, Filter, MessageSquare, Plus, Search, SlidersHorizontal, Ticket as TicketIcon, Trash2, User, UserCheck, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { deleteTicketFn, ticketsFn } from '../../services/Ticket';
@@ -34,7 +34,7 @@ import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/forma
 const TicketManagement = () => {
   const { state }: any = useLocation();
   const { user: authUser } = useAuth();
-  const { isLiveConnected, isNewTicket, markTicketAsSeen, syncKnownTickets } = useNotifications();
+  const { isLiveConnected, isNewTicket, hasNewComment, markTicketAsSeen, syncKnownTickets } = useNotifications();
   const isAdmin = isAdminUser(authUser);
   // const [hoveredTicket, setHoveredTicket] = useState<Ticket | null>(null);
   // const [popupPosition, setPopupPosition] = useState({ x: 0, y: 0 });
@@ -276,11 +276,12 @@ const TicketManagement = () => {
       title: 'TICKET NO',
       dataIndex: 'ticket_number',
       sortable: true,
-      width: 90,
+      width: 120,
       render: (ticket_number: string, record: Ticket) => {
         const isUnseen = isNewTicket(record.id);
+        const isNewReply = hasNewComment(record.id);
         return (
-          <div className="py-0.5">
+          <div className="py-0.5 flex items-center gap-1.5 flex-wrap">
             <Link
               className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-red-600 underline hover:cursor-pointer"
               to={`/tickets/${record.id}`}
@@ -289,12 +290,18 @@ const TicketManagement = () => {
               onMouseLeave={handleHoverHide}
             >
               <span>{ticket_number}</span>
-              {isUnseen && (
-                <span className="no-underline inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
-                  NEW
-                </span>
-              )}
             </Link>
+            {isUnseen && (
+              <span className="no-underline inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-blue-100 text-blue-700 border border-blue-200 leading-none">
+                NEW
+              </span>
+            )}
+            {isNewReply && (
+              <span className="no-underline inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-amber-100 text-amber-800 border border-amber-200 leading-none">
+                <MessageSquare className="h-2.5 w-2.5" strokeWidth={2.3} />
+                REPLY
+              </span>
+            )}
           </div>
         );
       }
@@ -475,6 +482,7 @@ const TicketManagement = () => {
   // Mobile card view (uses same `tickets` array, no data changes)
   const MobileTicketCard: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
     const isUnseen = isNewTicket(ticket.id);
+    const isNewReply = hasNewComment(ticket.id);
     const customerName = ticket.customers?.first_name
       ? `${ticket.customers.first_name} ${ticket.customers.last_name || ''}`.trim()
       : ticket.customer_name || '—';
@@ -487,7 +495,11 @@ const TicketManagement = () => {
     return (
       <div
         className={`rounded-xl border p-3.5 shadow-xs hover:shadow-md transition-all cursor-pointer ${
-          isUnseen ? 'bg-blue-50/80 border-blue-200' : 'bg-white border-slate-200/80'
+          isNewReply
+            ? 'bg-amber-50/85 border-amber-200 border-l-[3.5px] border-l-amber-500'
+            : isUnseen
+              ? 'bg-blue-50/85 border-blue-200 border-l-[3.5px] border-l-blue-600'
+              : 'bg-white border-slate-200/80'
         }`}
         onClick={() => {
           markTicketAsSeen(ticket.id);
@@ -506,6 +518,12 @@ const TicketManagement = () => {
             {isUnseen && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-600 text-white">
                 NEW
+              </span>
+            )}
+            {isNewReply && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500 text-white">
+                <MessageSquare className="h-2.5 w-2.5" strokeWidth={2.3} />
+                NEW REPLY
               </span>
             )}
             {supportLevelLabel && (
@@ -1252,6 +1270,23 @@ const TicketManagement = () => {
         </div>
       </div> */}
 
+      {tickets.some((t: Ticket) => isNewTicket(t.id) || hasNewComment(t.id)) && (
+        <div className="flex items-center gap-3 flex-wrap px-1 text-xs text-slate-600">
+          {tickets.some((t: Ticket) => isNewTicket(t.id)) && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-blue-100 border border-blue-400" />
+              <span className="font-medium text-blue-800">New ticket</span>
+            </span>
+          )}
+          {tickets.some((t: Ticket) => hasNewComment(t.id)) && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-amber-100 border border-amber-400" />
+              <span className="font-medium text-amber-800">New comment / reply</span>
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Desktop table (unchanged behavior) */}
       <div className="hidden md:block ">
         <CustomTable
@@ -1259,17 +1294,15 @@ const TicketManagement = () => {
           dataSource={tickets}
           rowKey="id"
           loading={isLoading}
-          onRow={(record: Ticket) =>
-            isNewTicket(record.id)
-              ? {
-                style: {
-                  '--TableCell-dataBackground': '#eff6ff',
-                  '--TableCell-headBackground': '#eff6ff',
-                  backgroundColor: '#eff6ff'
-                } as React.CSSProperties
-              }
-              : {}
-          }
+          onRow={(record: Ticket) => {
+            if (hasNewComment(record.id)) {
+              return { className: 'ticket-row-new-comment' };
+            }
+            if (isNewTicket(record.id)) {
+              return { className: 'ticket-row-new' };
+            }
+            return {};
+          }}
           rowSelection={
             isAdmin
               ? {

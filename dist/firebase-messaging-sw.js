@@ -33,6 +33,31 @@ function resolveTargetUrl(data) {
   return new URL(fallback, self.location.origin).href;
 }
 
+function cleanNotificationBody(input) {
+  if (!input) return '';
+  let text = String(input)
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^>]*)?\/?>/g, ' ')
+    .replace(/&nbsp;/gi, ' ');
+
+  const quotePattern =
+    /(?:^|[\s\n\r])On\s+(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{4}[\/.-]\d{1,2}[\/.-]\d{1,2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{1,2}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?)[\s\S]{0,260}?\bwrote:\s*(?:[\s\S]*)?$/i;
+
+  const match = quotePattern.exec(text);
+  if (match) {
+    text = text.slice(0, match.index);
+  }
+
+  return text
+    .replace(/(?:^|[\s\n\r])-{2,}\s*(?:Original Message|Forwarded message)\s*-{2,}[\s\S]*$/i, '')
+    .replace(/(?:^|\n)\s*_{6,}[\s\S]*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 // Show notifications for data-only background messages.
 // When payload.notification is present, FCM already displays it automatically.
 messaging.onBackgroundMessage((payload) => {
@@ -42,18 +67,32 @@ messaging.onBackgroundMessage((payload) => {
 
   const data = payload.data || {};
   const title = data.title || 'New Notification';
+  const tag = data.notificationId ? `notif-${data.notificationId}` : data.ticketId ? `ticket-${data.ticketId}` : undefined;
   const options = {
-    body: data.body || data.message || '',
+    body: cleanNotificationBody(data.body || data.message || ''),
     icon: data.icon || '/favicon.ico',
     badge: '/favicon.ico',
-    tag: data.notificationId ? `notif-${data.notificationId}` : data.ticketId ? `ticket-${data.ticketId}` : undefined,
+    tag,
+    requireInteraction: false,
+    renotify: false,
     data: {
       ...data,
       url: resolveTargetUrl(data)
     }
   };
 
-  return self.registration.showNotification(title, options);
+  return self.registration.showNotification(title, options).then(() => {
+    if (!tag) return;
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        self.registration
+          .getNotifications({ tag })
+          .then((list) => list.forEach((item) => item.close()))
+          .catch(() => {})
+          .finally(resolve);
+      }, 6000);
+    });
+  });
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -69,8 +108,11 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of windowClients) {
         try {
           if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
-            if ('navigate' in client) {
-              client.navigate(targetUrl);
+            if ('navigate' in client && client.url !== targetUrl) {
+              return client
+                .navigate(targetUrl)
+                .then((navigatedClient) => (navigatedClient ? navigatedClient.focus() : client.focus()))
+                .catch(() => client.focus());
             }
             return client.focus();
           }

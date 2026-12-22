@@ -140,16 +140,132 @@ export const NotificationIconBadge: React.FC<NotificationIconBadgeProps> = ({ ty
   );
 };
 
-export function formatNotificationTimeAgo(date: Date | string, allowFullDate = false): string {
+const QUOTE_DATE_PREFIX =
+  '(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|\\d{1,2}[\\/.-]\\d{1,2}[\\/.-]\\d{2,4}|\\d{4}[\\/.-]\\d{1,2}[\\/.-]\\d{1,2}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2}|\\d{1,2}\\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?)';
+
+const QUOTE_CUT_PATTERNS: RegExp[] = [
+  new RegExp(`(?:^|[\\s\\n\\r])On\\s+${QUOTE_DATE_PREFIX}[\\s\\S]{0,260}?\\bwrote:\\s*(?:[\\s\\S]*)?$`, 'i'),
+  /(?:^|[\s\n\r])-{2,}\s*(?:Original Message|Forwarded message)\s*-{2,}[\s\S]*$/i,
+  /(?:^|\n)\s*_{6,}[\s\S]*$/,
+  /(?:^|\n)\s*From:\s+[\s\S]{3,180}?(?:Sent|Date):\s+[\s\S]*$/i,
+  /(?:^|[\s\n\r])From:\s+\S+@\S+[\s\S]{0,180}?(?:Sent|Date):\s+[\s\S]*$/i
+];
+
+/**
+ * Cleans notification message text by removing leaked email quote headers
+ * (e.g. "On Tue, Dec 22, 2026 at 3:16 PM Name wrote:") so sender names and
+ * inline timestamps do not appear duplicated in notification previews.
+ */
+export function formatNotificationMessage(message?: string | null): string {
+  if (!message) return '';
+
+  const normalized = String(message)
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .replace(/<div[^>]*class=["'][^"']*(?:gmail_quote|gmail_extra|gmail_attr|yahoo_quoted)[^"']*["'][\s\S]*$/i, ' ')
+    .replace(/<blockquote[^>]*>[\s\S]*?<\/blockquote>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|tr)>/gi, '\n')
+    // Match real HTML tags only so email angle-brackets like <user@domain.com> remain intact for quote stripping
+    .replace(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^>]*)?\/?>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+
+  const lines = normalized.split('\n');
+  const kept: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (
+      /^-{2,}\s*(?:original message|forwarded message)\s*-{2,}$/i.test(trimmed) ||
+      /^_{6,}$/.test(trimmed) ||
+      /^from:\s+.+@.+$/i.test(trimmed) ||
+      /^>/.test(trimmed)
+    ) {
+      break;
+    }
+    kept.push(line);
+  }
+
+  let result = kept.join('\n').trim();
+  for (const pattern of QUOTE_CUT_PATTERNS) {
+    const match = pattern.exec(result);
+    if (match) {
+      result = result.slice(0, match.index).trim();
+    }
+  }
+
+  result = result
+    .replace(new RegExp(`(?:^|[\\s\\n])On\\s+${QUOTE_DATE_PREFIX}[^\\n]{0,200}$`, 'i'), frag =>
+      /\bwrote:\s*$/i.test(frag) ||
+      /<[^>\s]+@[^>\s]+>/.test(frag) ||
+      (/\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/i.test(frag) &&
+        /\b\d{1,2}:\d{2}\s*(?:AM|PM)\b/i.test(frag) &&
+        /(?:\.{3}|…)\s*$/.test(frag))
+        ? ''
+        : frag
+    )
+    .trim();
+
+  return result.replace(/\s+/g, ' ').trim();
+}
+
+export function formatNotificationFullDateTime(date: Date | string): string {
   const parsed = new Date(date);
   if (Number.isNaN(parsed.getTime())) return 'Just now';
 
-  const seconds = Math.floor((Date.now() - parsed.getTime()) / 1000);
-  if (seconds < 60) return 'Just now';
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  if (allowFullDate && seconds >= 604800) {
-    return parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-  }
-  return `${Math.floor(seconds / 86400)}d ago`;
+  return parsed.toLocaleString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  });
 }
+
+/**
+ * Formats notification timestamps according to recency:
+ * - Under 1 min: "Just now"
+ * - Under 1 hour: "Xm ago"
+ * - Earlier today: "Today, 3:16 PM"
+ * - Yesterday: "Yesterday, 4:10 PM"
+ * - Older: full date and time (e.g. "Dec 20, 2026, 3:16 PM")
+ */
+export function formatNotificationTimeAgo(
+  date: Date | string,
+  _allowFullDate = true,
+  nowMs: number = Date.now()
+): string {
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return 'Just now';
+
+  const now = new Date(nowMs);
+  const diffMs = now.getTime() - parsed.getTime();
+  if (diffMs < 60_000) return 'Just now';
+
+  const diffMinutes = Math.floor(diffMs / 60_000);
+  if (diffMinutes < 60) return `${diffMinutes}m ago`;
+
+  const timeStr = parsed.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit'
+  });
+
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfYesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
+  const startOfParsed = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate()).getTime();
+
+  if (startOfParsed === startOfToday) {
+    return `Today, ${timeStr}`;
+  }
+  if (startOfParsed === startOfYesterday) {
+    return `Yesterday, ${timeStr}`;
+  }
+
+  return formatNotificationFullDateTime(parsed);
+}
+
+export const formatNotificationTime = formatNotificationTimeAgo;

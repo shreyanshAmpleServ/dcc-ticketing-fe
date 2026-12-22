@@ -1,6 +1,12 @@
-import { ArrowUpRight, Globe, Mail, User, X } from 'lucide-react';
+import { ArrowUpRight, Clock, Globe, Mail, User, X } from 'lucide-react';
 import React from 'react';
-import { getNotificationMeta, NotificationIconBadge } from './NotificationMeta';
+import {
+  formatNotificationFullDateTime,
+  formatNotificationMessage,
+  formatNotificationTimeAgo,
+  getNotificationMeta,
+  NotificationIconBadge
+} from './NotificationMeta';
 
 export interface NotificationToastProps {
   visible: boolean;
@@ -10,6 +16,7 @@ export interface NotificationToastProps {
   ticketNumber?: string | number | null;
   source?: string | null;
   customer?: string | null;
+  createdAt?: Date | string | null;
   actionLabel?: string;
   durationMs?: number;
   onView?: () => void;
@@ -32,13 +39,16 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
   ticketNumber,
   source,
   customer,
+  createdAt,
   actionLabel = 'View',
   durationMs = 6000,
   onView,
   onDismiss
 }) => {
   const meta = getNotificationMeta(type);
-  const hasFooter = Boolean(source || onView);
+  const cleanedSubtitle = formatNotificationMessage(subtitle);
+  const timeLabel = createdAt ? formatNotificationTimeAgo(createdAt, true) : 'Just now';
+  const fullTimeLabel = createdAt ? formatNotificationFullDateTime(createdAt) : 'Just now';
   const displayTicketNo =
     ticketNumber !== undefined && ticketNumber !== null && String(ticketNumber).trim() !== ''
       ? String(ticketNumber).replace(/^#/, '')
@@ -94,7 +104,6 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
           </div>
 
           <div className="flex items-center gap-1 shrink-0">
-            <span className="text-[11px] font-medium text-slate-400">Just now</span>
             <button
               type="button"
               onClick={e => {
@@ -121,43 +130,49 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
                 <User className="h-3 w-3 text-slate-400 shrink-0" strokeWidth={2} />
                 <span className="truncate font-medium text-slate-600">{customer}</span>
               </div>
-            ) : subtitle ? (
+            ) : cleanedSubtitle ? (
               <p className="mt-0.5 text-[12.5px] text-slate-500 leading-snug line-clamp-2 break-words">
-                {subtitle}
+                {cleanedSubtitle}
               </p>
             ) : null}
           </div>
         </div>
 
         {/* Footer row */}
-        {hasFooter && (
-          <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              {source ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 text-slate-500 border border-slate-200/70 text-[11px] font-medium truncate">
-                  {getSourceIcon(source)}
-                  <span className="truncate">{source}</span>
-                </span>
-              ) : (
-                <span className="text-[11px] text-slate-400">DoubleClick Support</span>
-              )}
-            </div>
-
-            {onView && (
-              <button
-                type="button"
-                onClick={e => {
-                  e.stopPropagation();
-                  onView();
-                }}
-                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-all duration-150 active:scale-[0.97] shrink-0 ${meta.buttonClass}`}
-              >
-                {actionLabel}
-                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.25} />
-              </button>
+        <div className="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {source ? (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 text-slate-500 border border-slate-200/70 text-[11px] font-medium truncate">
+                {getSourceIcon(source)}
+                <span className="truncate">{source}</span>
+              </span>
+            ) : (
+              <span className="text-[10.5px] text-slate-400 truncate">DoubleClick Support</span>
             )}
+            <span className="h-3 w-px bg-slate-200 shrink-0" aria-hidden="true" />
+            <span
+              title={fullTimeLabel}
+              className="inline-flex items-center gap-1 text-[10.5px] font-medium text-slate-400 tabular-nums whitespace-nowrap shrink-0"
+            >
+              <Clock className="h-2.5 w-2.5 shrink-0" strokeWidth={2} />
+              {timeLabel}
+            </span>
           </div>
-        )}
+
+          {onView && (
+            <button
+              type="button"
+              onClick={e => {
+                e.stopPropagation();
+                onView();
+              }}
+              className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-all duration-150 active:scale-[0.97] shrink-0 ${meta.buttonClass}`}
+            >
+              {actionLabel}
+              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.25} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Auto-dismiss progress bar */}

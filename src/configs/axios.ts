@@ -6,7 +6,7 @@ import { clearAuthSession, getAuthToken } from 'utils/authStorage';
  * Base URL for API requests.
  * @type {string}
  */
-const baseURL: string = import.meta.env.VITE_API_BASE_URL || 'https://ticketing_app_api.dcctz.com/api/v1/';
+const baseURL: string = import.meta.env.VITE_API_BASE_URL || 'https://ticketing-app-api.dcctz.com/api/v1/';
 
 /**
  * Creates and configures an Axios instance with baseURL and request/response interceptors.
@@ -80,9 +80,6 @@ const createAxiosInstance = (baseURL: string): AxiosInstance => {
         'An unexpected error occurred';
 
       if (error.response?.status === 400) {
-        console.log('Toast Error:', error, errorMessage);
-
-        // errorMessage ? toast.error(errorMessage) : '';
         return Promise.reject({
           status: 400,
           message: errorMessage

@@ -1,11 +1,18 @@
 import axiosInstance from 'configs/axios';
-import { ArrowLeft, ArrowUpRight, Bell, CheckCheck, ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useNotifications } from 'context/NotificationContext';
+import { ArrowLeft, ArrowUpRight, Bell, Check, CheckCheck, ChevronLeft, ChevronRight, Clock, Inbox } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { getStoredUser } from 'utils/isAdminUser';
 import Loader from './Loader';
-import { formatNotificationTimeAgo, getNotificationMeta, NotificationIconBadge } from './NotificationMeta';
+import {
+  formatNotificationFullDateTime,
+  formatNotificationMessage,
+  formatNotificationTimeAgo,
+  getNotificationMeta,
+  NotificationIconBadge
+} from './NotificationMeta';
 
 interface Notification {
   id: number;
@@ -27,15 +34,20 @@ interface PaginationData {
   hasMore: boolean;
 }
 
-const API_BASE_URL = 'https://ticketing_app_api.dcctz.com/api/v1';
-
 const NotificationsPage = () => {
   const navigate = useNavigate();
   const userId = getStoredUser()?.id ?? 1;
+  const {
+    markAsRead: contextMarkAsRead,
+    markTicketNotificationsRead,
+    markAllAsRead: contextMarkAllAsRead,
+    unreadCount: contextUnreadCount
+  } = useNotifications();
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [unreadCount, setUnreadCount] = useState<number>(contextUnreadCount);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pagination, setPagination] = useState<PaginationData>({
     page: 1,
@@ -47,65 +59,105 @@ const NotificationsPage = () => {
   const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
 
   useEffect(() => {
-    fetchNotifications(currentPage, filter);
-  }, [currentPage, filter]);
+    setUnreadCount(contextUnreadCount);
+  }, [contextUnreadCount]);
 
-  const fetchNotifications = async (page: number, filterType: string) => {
-    setLoading(true);
-    try {
-      const url = `${API_BASE_URL}/notifications/${userId}?page=${page}&pageSize=20&filter=${filterType}`;
-      const response = await axiosInstance.get(url);
-      const data = response.data;
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-      if (data.success) {
-        setNotifications(data.data.notifications);
-        setUnreadCount(data.data.unreadCount);
-        setPagination(data.data.pagination);
+  const fetchNotifications = useCallback(
+    async (page: number, filterType: string, silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        const url = `/notifications/${userId}?page=${page}&pageSize=20&filter=${filterType}`;
+        const response = await axiosInstance.get(url);
+        const data = response.data;
+
+        if (data.success) {
+          setNotifications(data.data.notifications);
+          setUnreadCount(data.data.unreadCount);
+          setPagination(data.data.pagination);
+        }
+      } catch (error) {
+        if (!silent) {
+          console.error('Error fetching notifications:', error);
+          toast.error('Failed to load notifications');
+        }
+      } finally {
+        if (!silent) setLoading(false);
       }
-    } catch (error) {
-      console.error('Error fetching notifications:', error);
-      toast.error('Failed to load notifications');
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [userId]
+  );
+
+  useEffect(() => {
+    void fetchNotifications(currentPage, filter);
+  }, [currentPage, filter, fetchNotifications]);
+
+  // Keep this page synced with real-time socket events and reads from the bell or other tabs
+  useEffect(() => {
+    const handleChanged = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (!detail) return;
+
+      if (detail.type === 'read') {
+        if (detail.scope === 'all') {
+          setNotifications(prev =>
+            filter === 'unread' ? [] : prev.map(n => ({ ...n, read: true }))
+          );
+          setUnreadCount(0);
+        } else if (detail.scope === 'ticket' && detail.ticketId) {
+          const targetTicketId = Number(detail.ticketId);
+          setNotifications(prev =>
+            filter === 'unread'
+              ? prev.filter(n => Number(n.ticket_id) !== targetTicketId)
+              : prev.map(n =>
+                  Number(n.ticket_id) === targetTicketId ? { ...n, read: true } : n
+                )
+          );
+          if (typeof detail.unreadCount === 'number') {
+            setUnreadCount(Math.max(0, detail.unreadCount));
+          }
+        } else if (detail.scope === 'single' && Array.isArray(detail.notificationIds)) {
+          const idSet = new Set(detail.notificationIds.map(Number));
+          setNotifications(prev =>
+            filter === 'unread'
+              ? prev.filter(n => !idSet.has(n.id))
+              : prev.map(n => (idSet.has(n.id) ? { ...n, read: true } : n))
+          );
+          if (typeof detail.unreadCount === 'number') {
+            setUnreadCount(Math.max(0, detail.unreadCount));
+          }
+        }
+      } else if (detail.type === 'new') {
+        void fetchNotifications(currentPage, filter, true);
+      }
+    };
+
+    window.addEventListener('notifications:changed', handleChanged);
+    return () => window.removeEventListener('notifications:changed', handleChanged);
+  }, [currentPage, filter, fetchNotifications]);
 
   const handleNotificationClick = async (notification: Notification) => {
-    if (!notification.read) {
-      await markAsRead(notification.id);
+    if (notification.ticket_id) {
+      void markTicketNotificationsRead(notification.ticket_id);
+      navigate(`/tickets/${notification.ticket_id}`);
+      return;
     }
 
-    if (notification.ticket_id) {
-      navigate(`/tickets/${notification.ticket_id}`);
+    if (!notification.read) {
+      await contextMarkAsRead(notification.id);
     }
   };
 
-  const markAsRead = async (id: number) => {
-    try {
-      const response = await axiosInstance.put(`${API_BASE_URL}/notifications/${id}/read`);
-
-      if (response.data) {
-        setNotifications(prev => prev.map(n => (n.id === id ? { ...n, read: true } : n)));
-        setUnreadCount(prev => Math.max(0, prev - 1));
-      }
-    } catch (error) {
-      console.error('Error marking as read:', error);
-    }
+  const markSingleAsRead = async (id: number) => {
+    await contextMarkAsRead(id);
   };
 
   const markAllAsRead = async () => {
-    try {
-      const response = await axiosInstance.put(`${API_BASE_URL}/notifications/user/${userId}/read-all`);
-
-      if (response.data) {
-        setNotifications(prev => prev.map(n => ({ ...n, read: true })));
-        setUnreadCount(0);
-        toast.success('All notifications marked as read');
-      }
-    } catch (error) {
-      console.error('Error marking all as read:', error);
-      toast.error('Failed to mark all as read');
-    }
+    await contextMarkAllAsRead();
   };
 
   const filters: Array<{ key: 'all' | 'unread' | 'read'; label: string }> = [
@@ -214,6 +266,9 @@ const NotificationsPage = () => {
             {notifications.map((notification, index) => {
               const isFirstRead = notification.read && (index === 0 || !notifications[index - 1].read);
               const meta = getNotificationMeta(notification.type);
+              const cleanedMessage = formatNotificationMessage(notification.message);
+              const fullTime = formatNotificationFullDateTime(notification.created_at);
+              const shortTime = formatNotificationTimeAgo(notification.created_at, true, nowMs);
 
               return (
                 <div key={notification.id}>
@@ -265,10 +320,21 @@ const NotificationsPage = () => {
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-xs font-medium text-slate-400 tabular-nums whitespace-nowrap">
-                              {formatNotificationTimeAgo(notification.created_at, true)}
-                            </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {!notification.read && (
+                              <button
+                                type="button"
+                                onClick={e => {
+                                  e.stopPropagation();
+                                  void markSingleAsRead(notification.id);
+                                }}
+                                title="Mark as read"
+                                aria-label="Mark notification as read"
+                                className="opacity-0 group-hover:opacity-100 p-1 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-100/70 transition-all"
+                              >
+                                <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                              </button>
+                            )}
                             {notification.ticket_id && (
                               <ArrowUpRight
                                 className="h-4 w-4 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
@@ -278,21 +344,31 @@ const NotificationsPage = () => {
                           </div>
                         </div>
 
-                        {notification.message && (
-                          <p className="text-[13px] text-slate-600 mt-1 leading-relaxed">{notification.message}</p>
+                        {cleanedMessage && (
+                          <p className="text-[13px] text-slate-600 mt-1 leading-relaxed">{cleanedMessage}</p>
                         )}
 
-                        <div className="mt-2.5 flex items-center gap-2 flex-wrap">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
-                          >
-                            {meta.label}
-                          </span>
-                          {notification.ticket_id && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 tabular-nums">
-                              Ticket #{notification.ticket_id}
+                        <div className="mt-2.5 pt-2 border-t border-slate-100/90 flex items-center justify-between gap-3 flex-wrap">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
+                            >
+                              {meta.label}
                             </span>
-                          )}
+                            {notification.ticket_id && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 tabular-nums">
+                                Ticket #{notification.ticket_id}
+                              </span>
+                            )}
+                          </div>
+
+                          <span
+                            title={fullTime}
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 tabular-nums whitespace-nowrap"
+                          >
+                            <Clock className="h-3 w-3 shrink-0 text-slate-400/80" strokeWidth={2} />
+                            {shortTime}
+                          </span>
                         </div>
                       </div>
                     </div>

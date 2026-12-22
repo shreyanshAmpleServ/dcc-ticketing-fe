@@ -551,3 +551,42 @@ img {
     transform: scaleX(0);
   }
 }
+
+/* ============================================
+   Ticket Table Row Highlight States
+   ============================================ */
+.ticket-row-new {
+  --TableCell-dataBackground: #eff6ff;
+  --TableCell-headBackground: #eff6ff;
+  background-color: #eff6ff;
+  transition: background-color 0.15s ease;
+}
+
+.ticket-row-new:hover {
+  --TableCell-dataBackground: #dbeafe;
+  --TableCell-headBackground: #dbeafe;
+  background-color: #dbeafe;
+}
+
+.ticket-row-new > td:first-child,
+.ticket-row-new > th:first-child {
+  box-shadow: inset 3.5px 0 0 #2563eb;
+}
+
+.ticket-row-new-comment {
+  --TableCell-dataBackground: #fffbeb;
+  --TableCell-headBackground: #fffbeb;
+  background-color: #fffbeb;
+  transition: background-color 0.15s ease;
+}
+
+.ticket-row-new-comment:hover {
+  --TableCell-dataBackground: #fef3c7;
+  --TableCell-headBackground: #fef3c7;
+  background-color: #fef3c7;
+}
+
+.ticket-row-new-comment > td:first-child,
+.ticket-row-new-comment > th:first-child {
+  box-shadow: inset 3.5px 0 0 #f59e0b;
+}
