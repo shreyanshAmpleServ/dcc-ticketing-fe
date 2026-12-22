@@ -5,40 +5,45 @@ import { AndroidCircularProgress } from 'components/Loader';
 import { useIsPhoneView } from 'utils/mobileView';
 
 interface ToastVisualTheme {
-  background: string;
-  boxShadow: string;
-  border: string;
+  accentColor: string;
+  badgeClass: string;
+  iconClass: string;
+  shadow: string;
 }
 
 const TOAST_THEMES: Record<Exclude<ToastType, 'custom'>, ToastVisualTheme> = {
   success: {
-    background: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
-    boxShadow: '0 12px 28px -6px rgba(5, 150, 105, 0.48), 0 4px 10px -2px rgba(5, 150, 105, 0.22)',
-    border: '1px solid rgba(255, 255, 255, 0.2)'
+    accentColor: '#10b981',
+    badgeClass: 'bg-emerald-50 ring-1 ring-inset ring-emerald-200/80',
+    iconClass: 'text-emerald-600',
+    shadow: '0 14px 32px -10px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)'
   },
   error: {
-    background: 'linear-gradient(135deg, #dc2626 0%, #ef4444 100%)',
-    boxShadow: '0 12px 28px -6px rgba(220, 38, 38, 0.48), 0 4px 10px -2px rgba(220, 38, 38, 0.22)',
-    border: '1px solid rgba(255, 255, 255, 0.2)'
+    accentColor: '#ef4444',
+    badgeClass: 'bg-rose-50 ring-1 ring-inset ring-rose-200/80',
+    iconClass: 'text-rose-600',
+    shadow: '0 14px 32px -10px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)'
   },
   loading: {
-    background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
-    boxShadow: '0 12px 28px -6px rgba(37, 99, 235, 0.46), 0 4px 10px -2px rgba(79, 70, 229, 0.22)',
-    border: '1px solid rgba(255, 255, 255, 0.2)'
+    accentColor: '#2563eb',
+    badgeClass: 'bg-blue-50 ring-1 ring-inset ring-blue-200/80',
+    iconClass: 'text-blue-600',
+    shadow: '0 14px 32px -10px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)'
   },
   blank: {
-    background: 'linear-gradient(135deg, #0284c7 0%, #2563eb 100%)',
-    boxShadow: '0 12px 28px -6px rgba(2, 132, 199, 0.45), 0 4px 10px -2px rgba(37, 99, 235, 0.2)',
-    border: '1px solid rgba(255, 255, 255, 0.2)'
+    accentColor: '#0284c7',
+    badgeClass: 'bg-sky-50 ring-1 ring-inset ring-sky-200/80',
+    iconClass: 'text-sky-600',
+    shadow: '0 14px 32px -10px rgba(15, 23, 42, 0.14), 0 4px 10px -2px rgba(15, 23, 42, 0.06)'
   }
 };
 
-function renderToastBadge(t: Toast, isPhone: boolean): React.ReactNode {
+function renderToastBadge(t: Toast, theme: ToastVisualTheme, isPhone: boolean): React.ReactNode {
   const badgeSize = isPhone ? 'w-7 h-7 rounded-full' : 'w-8 h-8 rounded-xl';
 
   if (t.icon !== undefined) {
     return (
-      <span className={`${badgeSize} bg-white/20 flex items-center justify-center shrink-0 text-sm leading-none`}>
+      <span className={`${badgeSize} ${theme.badgeClass} flex items-center justify-center shrink-0 text-sm leading-none`}>
         {t.icon}
       </span>
     );
@@ -46,19 +51,19 @@ function renderToastBadge(t: Toast, isPhone: boolean): React.ReactNode {
 
   if (t.type === 'loading') {
     return (
-      <span className={`${badgeSize} bg-white/20 flex items-center justify-center shrink-0`}>
+      <span className={`${badgeSize} ${theme.badgeClass} flex items-center justify-center shrink-0`}>
         <AndroidCircularProgress
-          size={17}
-          strokeWidth={3}
-          color="#ffffff"
-          trackColor="rgba(255, 255, 255, 0.28)"
+          size={16}
+          strokeWidth={2.8}
+          color="#2563eb"
+          trackColor="rgba(37, 99, 235, 0.2)"
           ariaLabel="Loading"
         />
       </span>
     );
   }
 
-  const iconProps = { className: 'h-[17px] w-[17px] text-white shrink-0', strokeWidth: 2.3 };
+  const iconProps = { className: `h-[16px] w-[16px] ${theme.iconClass} shrink-0`, strokeWidth: 2.2 };
   const IconEl =
     t.type === 'success' ? (
       <CheckCircle2 {...iconProps} />
@@ -68,7 +73,7 @@ function renderToastBadge(t: Toast, isPhone: boolean): React.ReactNode {
       <Info {...iconProps} />
     );
 
-  return <span className={`${badgeSize} bg-white/20 flex items-center justify-center shrink-0`}>{IconEl}</span>;
+  return <span className={`${badgeSize} ${theme.badgeClass} flex items-center justify-center shrink-0`}>{IconEl}</span>;
 }
 
 const AppToaster: React.FC = () => {
@@ -78,11 +83,11 @@ const AppToaster: React.FC = () => {
   return (
     <Toaster
       position={position}
-      gutter={10}
+      gutter={12}
       containerStyle={
         isPhone
           ? { bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', left: 16, right: 16, top: 16 }
-          : { top: 16, right: 16, left: 16, bottom: 16 }
+          : { top: 76, right: 20, left: 20, bottom: 20 }
       }
       toastOptions={{
         duration: 3500,
@@ -99,23 +104,25 @@ const AppToaster: React.FC = () => {
             toast={t}
             position={position}
             style={{
-              background: theme.background,
-              color: '#ffffff',
-              border: theme.border,
-              boxShadow: theme.boxShadow,
-              borderRadius: isPhone ? '22px' : '14px',
-              padding: isPhone ? '10px 14px' : '11px 14px',
+              background: 'rgba(255, 255, 255, 0.97)',
+              backdropFilter: 'blur(8px)',
+              color: '#0f172a',
+              border: '1px solid #e2e8f0',
+              borderLeft: `3px solid ${theme.accentColor}`,
+              boxShadow: theme.shadow,
+              borderRadius: isPhone ? '18px' : '14px',
+              padding: isPhone ? '10px 12px' : '10px 12px',
               maxWidth: isPhone ? 'min(390px, calc(100vw - 32px))' : '400px',
-              minWidth: isPhone ? '210px' : '270px',
+              minWidth: isPhone ? '210px' : '268px',
               width: isPhone ? 'auto' : undefined
             }}
           >
             {() => (
               <div className="flex items-center gap-2.5 w-full min-w-0">
-                {renderToastBadge(t, isPhone)}
+                {renderToastBadge(t, theme, isPhone)}
                 <div
                   {...t.ariaProps}
-                  className="flex-1 min-w-0 text-[13.5px] font-medium leading-snug text-white text-left break-words"
+                  className="flex-1 min-w-0 text-[13px] font-medium leading-snug text-slate-800 text-left break-words"
                 >
                   {resolveValue(t.message, t)}
                 </div>
@@ -124,11 +131,11 @@ const AppToaster: React.FC = () => {
                     type="button"
                     onClick={() => toast.dismiss(t.id)}
                     aria-label="Dismiss notification"
-                    className={`shrink-0 text-white/80 hover:text-white hover:bg-white/15 active:bg-white/25 transition-colors flex items-center justify-center ${
+                    className={`shrink-0 text-slate-400 hover:text-slate-700 hover:bg-slate-100 active:bg-slate-200/70 transition-colors flex items-center justify-center ${
                       isPhone ? 'rounded-full p-1' : 'rounded-lg p-1'
                     }`}
                   >
-                    <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    <X className="h-3.5 w-3.5" strokeWidth={2.3} />
                   </button>
                 )}
               </div>

@@ -1,11 +1,11 @@
-// pages/NotificationsPage.tsx
 import axiosInstance from 'configs/axios';
-import { ArrowLeft, Bell, CheckCheck, ChevronLeft, ChevronRight, Filter } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Bell, CheckCheck, ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { getStoredUser } from 'utils/isAdminUser';
 import Loader from './Loader';
+import { formatNotificationTimeAgo, getNotificationMeta, NotificationIconBadge } from './NotificationMeta';
 
 interface Notification {
   id: number;
@@ -27,21 +27,11 @@ interface PaginationData {
   hasMore: boolean;
 }
 
-// interface NotificationResponse {
-//   success: boolean;
-//   data: {
-//     notifications: Notification[];
-//     unreadCount: number;
-//     pagination: PaginationData;
-//   };
-// }
-
-// const API_BASE_URL = 'http://localhost:4000/api/v1';
 const API_BASE_URL = 'https://ticketing_app_api.dcctz.com/api/v1';
 
 const NotificationsPage = () => {
   const navigate = useNavigate();
-  const userId = getStoredUser()?.id ?? 1; // Get from auth storage
+  const userId = getStoredUser()?.id ?? 1;
 
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -65,7 +55,6 @@ const NotificationsPage = () => {
     try {
       const url = `${API_BASE_URL}/notifications/${userId}?page=${page}&pageSize=20&filter=${filterType}`;
       const response = await axiosInstance.get(url);
-      // const data: NotificationResponse = await response.json();
       const data = response.data;
 
       if (data.success) {
@@ -107,10 +96,6 @@ const NotificationsPage = () => {
   const markAllAsRead = async () => {
     try {
       const response = await axiosInstance.put(`${API_BASE_URL}/notifications/user/${userId}/read-all`);
-      // const response = await fetch(`${API_BASE_URL}/notifications/user/${userId}/read-all`, {
-      //   method: 'PUT',
-      //   headers: { 'Content-Type': 'application/json' }
-      // });
 
       if (response.data) {
         setNotifications(prev => prev.map(n => ({ ...n, read: true })));
@@ -123,213 +108,191 @@ const NotificationsPage = () => {
     }
   };
 
-  //   const deleteNotification = async (id: number) => {
-  //     if (!confirm('Are you sure you want to delete this notification?')) return;
-
-  //     try {
-  //       const response = await fetch(`${API_BASE_URL}/notifications/${id}`, {
-  //         method: 'DELETE'
-  //       });
-
-  //       if (response.ok) {
-  //         setNotifications(prev => prev.filter(n => n.id !== id));
-  //         toast.success('Notification deleted');
-
-  //         // Refresh if current page is now empty
-  //         if (notifications.length === 1 && currentPage > 1) {
-  //           setCurrentPage(currentPage - 1);
-  //         } else {
-  //           fetchNotifications(currentPage, filter);
-  //         }
-  //       }
-  //     } catch (error) {
-  //       console.error('Error deleting notification:', error);
-  //       toast.error('Failed to delete notification');
-  //     }
-  //   };
-
-  const formatTimeAgo = (date: Date | string): string => {
-    const now = new Date();
-    const notificationDate = new Date(date);
-    const seconds = Math.floor((now.getTime() - notificationDate.getTime()) / 1000);
-
-    if (seconds < 60) return 'Just now';
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-    if (seconds < 604800) return `${Math.floor(seconds / 86400)}d ago`;
-    return notificationDate.toLocaleDateString();
-  };
-
-  const getTypeIcon = (type: string): string => {
-    const icons: Record<string, string> = {
-      new_ticket: '🎫',
-      ticket_assigned: '📋',
-      sla_warning: '⚠️',
-      sla_breach: '🚨',
-      escalation: '⬆️',
-      customer_feedback: '⭐',
-      new_comment: '💬'
-    };
-    return icons[type] || '🔔';
-  };
-
-  const getTypeBadgeColor = (type: string): string => {
-    const colors: Record<string, string> = {
-      new_ticket: 'bg-green-100 text-green-800',
-      ticket_assigned: 'bg-blue-100 text-blue-800',
-      sla_warning: 'bg-orange-100 text-orange-800',
-      sla_breach: 'bg-red-100 text-red-800',
-      escalation: 'bg-purple-100 text-purple-800',
-      customer_feedback: 'bg-yellow-100 text-yellow-800',
-      new_comment: 'bg-gray-100 text-gray-800'
-    };
-    return colors[type] || 'bg-gray-100 text-gray-800';
-  };
+  const filters: Array<{ key: 'all' | 'unread' | 'read'; label: string }> = [
+    { key: 'all', label: 'All' },
+    { key: 'unread', label: 'Unread' },
+    { key: 'read', label: 'Read' }
+  ];
 
   return (
-    <div className="h-full bg-white overflow-scroll !relative ">
-      {/* Header */}
-      <div className="bg-white border-b  border-gray-200 sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <button onClick={() => navigate(-1)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
-                <ArrowLeft size={24} />
+    <div className="h-full bg-slate-50/70 overflow-y-auto relative">
+      {/* Sticky Header */}
+      <div className="bg-white/95 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-10">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate(-1)}
+                aria-label="Go back"
+                className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-xl border border-slate-200/80 transition-colors"
+              >
+                <ArrowLeft className="h-4 w-4" strokeWidth={2.2} />
               </button>
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-                  <Bell size={28} />
-                  Notifications
-                </h1>
-                <p className="text-sm text-gray-600 mt-1">
-                  {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up!'}
-                </p>
+              <div className="flex items-center gap-3">
+                <span className="h-10 w-10 rounded-xl bg-blue-50 ring-1 ring-inset ring-blue-200/70 flex items-center justify-center shrink-0">
+                  <Bell className="h-5 w-5 text-blue-600" strokeWidth={2} />
+                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Notifications</h1>
+                    {unreadCount > 0 && (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/80 tabular-nums">
+                        {unreadCount} unread
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-500">
+                    {unreadCount > 0
+                      ? 'Stay on top of new tickets, replies, and SLA alerts.'
+                      : "You're all caught up!"}
+                  </p>
+                </div>
               </div>
             </div>
 
             {unreadCount > 0 && (
               <button
+                type="button"
                 onClick={markAllAsRead}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 active:scale-[0.98] text-sm font-semibold transition-all shadow-sm shadow-blue-600/20 self-start sm:self-auto"
               >
-                <CheckCheck size={20} />
+                <CheckCheck className="h-4 w-4" strokeWidth={2.2} />
                 Mark all as read
               </button>
             )}
           </div>
 
-          {/* Filters */}
-          <div className="flex items-center gap-2 mt-4">
-            <Filter size={18} className="text-gray-500" />
-            <button
-              onClick={() => {
-                setFilter('all');
-                setCurrentPage(1);
-              }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                filter === 'all' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              All
-            </button>
-            <button
-              onClick={() => {
-                setFilter('unread');
-                setCurrentPage(1);
-              }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                filter === 'unread' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              Unread
-            </button>
-            <button
-              onClick={() => {
-                setFilter('read');
-                setCurrentPage(1);
-              }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                filter === 'read' ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              Read
-            </button>
+          {/* Segmented Filters */}
+          <div className="mt-4 inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200/60">
+            {filters.map(item => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  setFilter(item.key);
+                  setCurrentPage(1);
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
+                  filter === item.key
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {item.label}
+                {item.key === 'unread' && unreadCount > 0 && (
+                  <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold tabular-nums">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
       {/* Content */}
-      <div className="max-w-7xl mx-auto px-4 py-6">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
         {loading ? (
           <Loader variant="orbital" size="md" text="Loading notifications..." minHeight="py-16" />
         ) : notifications.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-sm p-12 text-center">
-            <Bell size={64} className="mx-auto mb-4 text-gray-300" />
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">No notifications</h3>
-            <p className="text-gray-600">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-12 text-center">
+            <div className="h-14 w-14 rounded-2xl bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-4">
+              <Inbox className="h-7 w-7 text-slate-400" strokeWidth={1.7} />
+            </div>
+            <h3 className="text-base font-semibold text-slate-900 mb-1">No notifications</h3>
+            <p className="text-sm text-slate-500">
               {filter === 'unread'
                 ? "You're all caught up! No unread notifications."
                 : filter === 'read'
-                ? 'No read notifications yet.'
-                : "You don't have any notifications yet."}
+                  ? 'No read notifications yet.'
+                  : "You don't have any notifications yet."}
             </p>
           </div>
         ) : (
-          <div className="bg-white rounded-lg shadow-sm divide-y divide-gray-200">
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden divide-y divide-slate-100">
             {notifications.map((notification, index) => {
-              // Check if this is the first read notification
               const isFirstRead = notification.read && (index === 0 || !notifications[index - 1].read);
+              const meta = getNotificationMeta(notification.type);
 
               return (
                 <div key={notification.id}>
-                  {/* Separator */}
                   {isFirstRead && filter === 'all' && (
-                    <div className="bg-gray-50 px-6 py-2 text-xs font-semibold text-gray-600 uppercase">
+                    <div className="bg-slate-50/90 px-5 py-2 border-b border-slate-100 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Earlier Notifications
                     </div>
                   )}
 
-                  {/* Notification Item */}
-                  <div className={`p-6 hover:bg-gray-50 transition-colors ${!notification.read ? 'bg-blue-50' : ''}`}>
-                    <div className="flex items-start gap-4">
-                      {/* Icon */}
-                      <div className="text-3xl flex-shrink-0">{getTypeIcon(notification.type)}</div>
+                  <div
+                    onClick={() => handleNotificationClick(notification)}
+                    className={`group relative px-5 py-4 transition-colors ${
+                      notification.ticket_id ? 'cursor-pointer' : 'cursor-default'
+                    } ${
+                      !notification.read
+                        ? 'bg-blue-50/40 hover:bg-blue-50/70'
+                        : 'bg-white hover:bg-slate-50/80'
+                    }`}
+                  >
+                    {!notification.read && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-0 w-[3.5px]"
+                        style={{ backgroundColor: meta.accentColor }}
+                      />
+                    )}
 
-                      {/* Content */}
+                    <div className="flex items-start gap-3.5">
+                      <NotificationIconBadge type={notification.type} size="lg" />
+
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-4 mb-2">
-                          <div onClick={() => handleNotificationClick(notification)} className="flex-1 cursor-pointer">
-                            <div className="flex items-center gap-2 mb-1">
-                              <h3
-                                className={`text-base font-semibold ${
-                                  !notification.read ? 'text-gray-900' : 'text-gray-700'
-                                }`}
-                              >
-                                {notification.title}
-                              </h3>
-                              {!notification.read && <div className="w-2 h-2 bg-blue-600 rounded-full"></div>}
-                            </div>
-                            <p className="text-sm text-gray-600 mb-2">{notification.message}</p>
-                            <div className="flex items-center gap-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <h3
+                              className={`text-[14px] leading-snug truncate ${
+                                !notification.read
+                                  ? 'font-semibold text-slate-900'
+                                  : 'font-medium text-slate-700'
+                              }`}
+                            >
+                              {notification.title}
+                            </h3>
+                            {!notification.read && (
                               <span
-                                className={`text-xs px-2 py-1 rounded-full font-medium ${getTypeBadgeColor(
-                                  notification.type
-                                )}`}
-                              >
-                                {notification.type.replace(/_/g, ' ')}
-                              </span>
-                              <span className="text-xs text-gray-500">{formatTimeAgo(notification.created_at)}</span>
-                            </div>
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: meta.accentColor }}
+                                aria-label="Unread"
+                              />
+                            )}
                           </div>
 
-                          {/* Actions */}
-                          {/* <button
-                            onClick={() => deleteNotification(notification.id)}
-                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                            title="Delete notification"
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs font-medium text-slate-400 tabular-nums whitespace-nowrap">
+                              {formatNotificationTimeAgo(notification.created_at, true)}
+                            </span>
+                            {notification.ticket_id && (
+                              <ArrowUpRight
+                                className="h-4 w-4 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
+                                strokeWidth={2.1}
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        {notification.message && (
+                          <p className="text-[13px] text-slate-600 mt-1 leading-relaxed">{notification.message}</p>
+                        )}
+
+                        <div className="mt-2.5 flex items-center gap-2 flex-wrap">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badgeClass}`}
                           >
-                            <Trash2 size={18} />
-                          </button> */}
+                            {meta.label}
+                          </span>
+                          {notification.ticket_id && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/80 tabular-nums">
+                              Ticket #{notification.ticket_id}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -342,20 +305,25 @@ const NotificationsPage = () => {
 
         {/* Pagination */}
         {pagination.totalPages > 1 && (
-          <div className="mt-6 flex items-center justify-between bg-white rounded-lg shadow-sm p-4">
-            <div className="text-sm text-gray-600">
-              Showing {(currentPage - 1) * pagination.pageSize + 1} to{' '}
-              {Math.min(currentPage * pagination.pageSize, pagination.totalCount)} of {pagination.totalCount}{' '}
-              notifications
+          <div className="mt-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-2xl border border-slate-200/90 shadow-sm px-4 py-3">
+            <div className="text-xs sm:text-sm text-slate-500">
+              Showing <span className="font-semibold text-slate-700">{(currentPage - 1) * pagination.pageSize + 1}</span>{' '}
+              to{' '}
+              <span className="font-semibold text-slate-700">
+                {Math.min(currentPage * pagination.pageSize, pagination.totalCount)}
+              </span>{' '}
+              of <span className="font-semibold text-slate-700">{pagination.totalCount}</span> notifications
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <button
+                type="button"
                 onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
                 disabled={currentPage === 1}
-                className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                aria-label="Previous page"
+                className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                <ChevronLeft size={20} />
+                <ChevronLeft className="h-4 w-4" />
               </button>
 
               <div className="flex items-center gap-1">
@@ -374,9 +342,12 @@ const NotificationsPage = () => {
                   return (
                     <button
                       key={pageNum}
+                      type="button"
                       onClick={() => setCurrentPage(pageNum)}
-                      className={`w-10 h-10 rounded-lg font-medium transition-colors ${
-                        currentPage === pageNum ? 'bg-blue-600 text-white' : 'text-gray-700 hover:bg-gray-100'
+                      className={`w-9 h-9 rounded-xl text-sm font-semibold transition-all tabular-nums ${
+                        currentPage === pageNum
+                          ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20'
+                          : 'text-slate-600 hover:bg-slate-100'
                       }`}
                     >
                       {pageNum}
@@ -386,11 +357,13 @@ const NotificationsPage = () => {
               </div>
 
               <button
+                type="button"
                 onClick={() => setCurrentPage(prev => Math.min(pagination.totalPages, prev + 1))}
                 disabled={currentPage === pagination.totalPages}
-                className="p-2 rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                aria-label="Next page"
+                className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
-                <ChevronRight size={20} />
+                <ChevronRight className="h-4 w-4" />
               </button>
             </div>
           </div>

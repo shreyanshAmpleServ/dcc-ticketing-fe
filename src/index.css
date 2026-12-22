@@ -476,3 +476,78 @@ img {
 .animate-android-loader-pop {
   animation: android-loader-pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
 }
+
+/* ============================================
+   Notification Toast & Dropdown Animations
+   ============================================ */
+@keyframes toast-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-leave {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes dropdown-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-enter {
+  animation: toast-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toast-leave {
+  animation: toast-leave 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.animate-toast-progress {
+  animation-name: toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.animate-dropdown-enter {
+  animation: dropdown-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-toast-enter,
+  .animate-toast-leave,
+  .animate-dropdown-enter {
+    animation: none;
+  }
+  .animate-toast-progress {
+    animation: none;
+    transform: scaleX(0);
+  }
+}

@@ -6,6 +6,7 @@ import { myPermissionsFn } from 'services/Roles';
 import { User } from 'types/index';
 import { clearAuthSession, getAuthToken, setAuthSession } from 'utils/authStorage';
 import { isAdminUser } from 'utils/isAdminUser';
+import { unregisterWebPushToken } from 'utils/webPush';
 
 const ALL_DEFAULT_SECTIONS = [
   'dashboard',
@@ -84,7 +85,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   });
 
   const logoutMutation = useMutation({
-    mutationFn: logoutFn,
+    mutationFn: async () => {
+      await unregisterWebPushToken();
+      return logoutFn();
+    },
     onSuccess: () => {
       clearAuthSession();
       queryClient.clear();

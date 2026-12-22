@@ -6,6 +6,20 @@ import toast from 'react-hot-toast';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  enableWebPushForUser,
+  getInitialWebPushStatus,
+  subscribeForegroundMessages,
+  WebPushStatus
+} from 'utils/webPush';
+import {
+  initNotificationSound,
+  isNotificationSoundMuted,
+  playNotificationSound,
+  setNotificationSoundMuted
+} from 'utils/notificationSound';
+import { isPhoneView } from 'utils/mobileView';
+import NotificationToast from 'components/NotificationToast';
 
 // Types
 interface Notification {
@@ -24,9 +38,15 @@ interface NotificationContextType {
   notifications: Notification[];
   unreadCount: number;
   markAsRead: (id: number) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
   fetchNotifications: () => Promise<void>;
   isPolling: boolean;
   isLiveConnected: boolean;
+  pushStatus: WebPushStatus;
+  isEnablingPush: boolean;
+  enablePushNotifications: () => Promise<void>;
+  soundEnabled: boolean;
+  toggleNotificationSound: () => void;
   unseenTicketIds: number[];
   isNewTicket: (ticketId?: number | null) => boolean;
   markTicketAsSeen: (ticketId?: number | null) => void;
@@ -76,6 +96,9 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [isPolling, setIsPolling] = useState<boolean>(false);
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
+  const [pushStatus, setPushStatus] = useState<WebPushStatus>(() => getInitialWebPushStatus());
+  const [isEnablingPush, setIsEnablingPush] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => !isNotificationSoundMuted());
   const [unseenTicketIds, setUnseenTicketIds] = useState<number[]>([]);
   const seenTicketIdsRef = useRef<Set<number>>(new Set());
   const baselineTimeRef = useRef<number>(Date.now());
@@ -83,6 +106,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   const pollingIntervalRef = useRef<any>(null);
   const socketRef = useRef<Socket | null>(null);
   const seenCreatedTicketIdsRef = useRef<Set<number>>(new Set());
+  const seenNotificationIdsRef = useRef<Set<number>>(new Set());
   const isMountedRef = useRef<boolean>(true);
   const isLiveConnectedRef = useRef<boolean>(false);
   const isFetchingNotificationsRef = useRef<boolean>(false);
@@ -216,18 +240,48 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
     [persistUnseen]
   );
 
-  const getNotificationIcon = (type: string): string => {
-    const icons: Record<string, string> = {
-      new_ticket: '🎫',
-      ticket_assigned: '📋',
-      sla_warning: '⚠️',
-      sla_breach: '🚨',
-      escalation: '⬆️',
-      customer_feedback: '⭐',
-      new_comment: '💬'
-    };
-    return icons[type] || '🔔';
-  };
+  const showNotificationToast = useCallback(
+    (options: {
+      type?: string | null;
+      title: string;
+      subtitle?: string;
+      ticketNumber?: string | number | null;
+      source?: string | null;
+      customer?: string | null;
+      actionLabel?: string;
+      duration?: number;
+      onView?: () => void;
+    }) => {
+      const duration = options.duration ?? 6000;
+      const position = isPhoneView() ? 'bottom-center' : 'bottom-right';
+      toast.custom(
+        t => (
+          <NotificationToast
+            visible={t.visible}
+            type={options.type}
+            title={options.title}
+            subtitle={options.subtitle}
+            ticketNumber={options.ticketNumber}
+            source={options.source}
+            customer={options.customer}
+            actionLabel={options.actionLabel}
+            durationMs={duration}
+            onView={
+              options.onView
+                ? () => {
+                    toast.dismiss(t.id);
+                    options.onView?.();
+                  }
+                : undefined
+            }
+            onDismiss={() => toast.dismiss(t.id)}
+          />
+        ),
+        { duration, position }
+      );
+    },
+    []
+  );
 
   const refreshTicketCaches = useCallback(
     (ticketId?: number) => {
@@ -279,18 +333,36 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
                     n =>
                       n.id > prevLatest &&
                       !n.read &&
+                      !seenNotificationIdsRef.current.has(n.id) &&
                       !(
                         n.type === 'new_ticket' &&
                         n.ticket_id &&
                         seenCreatedTicketIdsRef.current.has(Number(n.ticket_id))
                       )
                   );
-                  newerNotifications.forEach(notification => {
-                    toast.success(notification.title, {
-                      duration: 4000,
-                      icon: getNotificationIcon(notification.type)
+                  if (newerNotifications.length > 0) {
+                    if (seenNotificationIdsRef.current.size > 300) {
+                      seenNotificationIdsRef.current.clear();
+                    }
+                    newerNotifications.forEach(notification => {
+                      seenNotificationIdsRef.current.add(notification.id);
                     });
-                });
+                    const toShow = newerNotifications.slice(0, 3);
+                    toShow.forEach(notification => {
+                      showNotificationToast({
+                        type: notification.type,
+                        title: notification.title,
+                        subtitle: notification.message,
+                        ticketNumber: notification.ticket_id,
+                        actionLabel: 'View ticket',
+                        duration: 5500,
+                        onView: notification.ticket_id
+                          ? () => navigateRef.current(`/tickets/${notification.ticket_id}`)
+                          : () => navigateRef.current('/notifications')
+                      });
+                    });
+                    playNotificationSound();
+                  }
             }
 
             lastNotificationIdRef.current = latestId;
@@ -303,7 +375,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
           } finally {
             isFetchingNotificationsRef.current = false;
           }
-        }, [userId]);
+        }, [userId, showNotificationToast]);
 
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
@@ -313,6 +385,8 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
   fetchNotificationsRef.current = fetchNotifications;
   const addUnseenTicketIdRef = useRef(addUnseenTicketId);
   addUnseenTicketIdRef.current = addUnseenTicketId;
+  const showNotificationToastRef = useRef(showNotificationToast);
+  showNotificationToastRef.current = showNotificationToast;
 
     // Real-time Socket.IO connection for instant ticket/reply updates without browser refresh
     useEffect(() => {
@@ -360,53 +434,18 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
           seenCreatedTicketIdsRef.current.clear();
         }
         seenCreatedTicketIdsRef.current.add(ticketId);
+        playNotificationSound();
 
-        toast.custom(
-          t => (
-            <div
-              className={`${t.visible ? 'animate-enter' : 'animate-leave'} max-w-md w-full text-white rounded-2xl pointer-events-auto flex items-start gap-3 p-3.5 border border-white/20`}
-              style={{
-                background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
-                boxShadow: '0 12px 28px -6px rgba(37, 99, 235, 0.48), 0 4px 10px -2px rgba(79, 70, 229, 0.22)'
-              }}
-            >
-              <div className="h-9 w-9 rounded-full bg-white/20 text-white flex items-center justify-center shrink-0 text-base">
-                🎫
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-blue-100">
-                  New Ticket #{payload.ticket_number || ticketId}
-                </p>
-                <p className="text-sm font-medium text-white truncate">
-                  {payload.subject || 'New Support Request'}
-                </p>
-                <p className="text-xs text-blue-100/90 truncate">
-                  {payload.customer_name || payload.customer_email || payload.source || 'Inbound Ticket'}
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    toast.dismiss(t.id);
-                    navigateRef.current(`/tickets/${ticketId}`);
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 text-blue-700 text-xs font-semibold transition-colors shadow-sm"
-                >
-                  View
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toast.dismiss(t.id)}
-                  className="px-1.5 py-1 text-white/80 hover:text-white text-xs font-semibold"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          ),
-          { duration: 6000 }
-        );
+        showNotificationToastRef.current({
+          type: 'new_ticket',
+          title: payload.subject || 'New Support Request',
+          ticketNumber: payload.ticket_number || ticketId,
+          customer: payload.customer_name || payload.customer_email || undefined,
+          source: payload.source || 'Inbound Ticket',
+          actionLabel: 'View ticket',
+          duration: 6000,
+          onView: () => navigateRef.current(`/tickets/${ticketId}`)
+        });
       }
 
     refreshTicketCachesRef.current(ticketId || undefined);
@@ -420,14 +459,25 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
 
 socket.on('notification', (notif: Notification) => {
   if (!notif?.id) return;
+  if (seenNotificationIdsRef.current.has(notif.id)) return;
+  if (seenNotificationIdsRef.current.size > 300) {
+    seenNotificationIdsRef.current.clear();
+  }
+  seenNotificationIdsRef.current.add(notif.id);
   setNotifications(prev => (prev.some(n => n.id === notif.id) ? prev : [notif, ...prev]));
   if (!notif.read) {
     setUnreadCount(prev => prev + 1);
   }
   lastNotificationIdRef.current = Math.max(lastNotificationIdRef.current, notif.id);
-  toast.success(notif.title, {
-    duration: 4000,
-    icon: getNotificationIcon(notif.type)
+  playNotificationSound();
+  showNotificationToastRef.current({
+    type: notif.type,
+    title: notif.title,
+    subtitle: notif.message,
+    ticketNumber: notif.ticket_id,
+    actionLabel: notif.ticket_id ? 'View ticket' : 'Open',
+    duration: 5500,
+    onView: () => navigateRef.current(notif.ticket_id ? `/tickets/${notif.ticket_id}` : '/notifications')
   });
 });
 
@@ -438,6 +488,128 @@ return () => {
   setIsLiveConnected(false);
 };
   }, [userId, isLogin]);
+
+  // Unlock browser audio playback after the user's first interaction
+  useEffect(() => {
+    return initNotificationSound();
+  }, []);
+
+  const toggleNotificationSound = useCallback(() => {
+    setSoundEnabled(prev => {
+      const next = !prev;
+      setNotificationSoundMuted(!next);
+      if (next) {
+        playNotificationSound(true);
+      }
+      return next;
+    });
+  }, []);
+
+  // Firebase Cloud Messaging (Web Push) registration & foreground message handling
+  useEffect(() => {
+    const currentStatus = getInitialWebPushStatus();
+    setPushStatus(currentStatus);
+
+    if (!userId || isLogin) {
+      return;
+    }
+
+    if (currentStatus === 'granted') {
+      enableWebPushForUser(userId, false)
+        .then(result => {
+          if (isMountedRef.current) {
+            setPushStatus(result.status);
+          }
+        })
+        .catch(() => {
+          // Ignore silent push refresh failures
+        });
+    }
+
+    const unsubscribe = subscribeForegroundMessages(payload => {
+      const data = payload.data || {};
+      const notifId = data.notificationId ? Number(data.notificationId) : 0;
+      const ticketId = data.ticketId ? Number(data.ticketId) : 0;
+      const type = data.type || 'notification';
+
+      if (notifId && seenNotificationIdsRef.current.has(notifId)) {
+        return;
+      }
+      if (type === 'new_ticket' && ticketId && seenCreatedTicketIdsRef.current.has(ticketId)) {
+        return;
+      }
+      if (notifId) {
+        if (seenNotificationIdsRef.current.size > 300) {
+          seenNotificationIdsRef.current.clear();
+        }
+        seenNotificationIdsRef.current.add(notifId);
+      }
+
+      const title = payload.notification?.title || data.title || 'New Notification';
+      const body = payload.notification?.body || data.body || data.message || '';
+      const rawUrl = data.url || (ticketId ? `/tickets/${ticketId}` : '/notifications');
+      let safePath = '/notifications';
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        if (parsed.origin === window.location.origin) {
+          safePath = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+        }
+      } catch {
+        safePath = ticketId ? `/tickets/${ticketId}` : '/notifications';
+      }
+
+      playNotificationSound();
+
+      showNotificationToastRef.current({
+        type,
+        title,
+        subtitle: body,
+        ticketNumber: ticketId || null,
+        actionLabel: ticketId ? 'View ticket' : 'Open',
+        duration: 6000,
+        onView: () => navigateRef.current(safePath)
+      });
+
+      refreshTicketCachesRef.current(ticketId || undefined);
+      fetchNotificationsRef.current();
+    });
+
+    return unsubscribe;
+  }, [userId, isLogin]);
+
+  const enablePushNotifications = useCallback(async (): Promise<void> => {
+    if (!userId || isEnablingPush) return;
+
+    setIsEnablingPush(true);
+    try {
+      const result = await enableWebPushForUser(userId, true);
+      if (isMountedRef.current) {
+        setPushStatus(result.status);
+      }
+
+      if (result.status === 'granted') {
+        if (result.token) {
+          toast.success(
+            result.synced
+              ? 'Browser push notifications enabled'
+              : 'Push token generated (backend registration endpoint pending)'
+          );
+        } else {
+          toast.error('Could not retrieve Firebase push token');
+        }
+      } else if (result.status === 'denied') {
+        toast.error('Notifications are blocked. Please allow them in your browser settings.');
+      } else if (result.status === 'missing_vapid_key') {
+        toast.error('Missing VITE_FIREBASE_VAPID_KEY in frontend environment config.');
+      } else if (result.status === 'unsupported') {
+        toast.error('Push notifications require HTTPS (or localhost) and a supported browser.');
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setIsEnablingPush(false);
+      }
+    }
+  }, [userId, isEnablingPush]);
 
 const stopPolling = useCallback(() => {
   if (pollingIntervalRef.current) {
@@ -510,13 +682,36 @@ const markAsRead = async (id: number): Promise<void> => {
   }
 };
 
+const markAllAsRead = async (): Promise<void> => {
+  if (!userId || unreadCount === 0) return;
+  try {
+    const res = await axiosInstance.put(`/notifications/user/${userId}/read-all`);
+    if (!res.data) {
+      throw new Error(`HTTP error! status: ${res.status}`);
+    }
+
+    setNotifications(prev => prev.map(n => ({ ...n, read: true })));
+    setUnreadCount(0);
+    toast.success('All notifications marked as read');
+  } catch (error) {
+    console.error('❌ Error marking all as read:', error);
+    toast.error('Failed to mark all notifications as read');
+  }
+};
+
 const value: NotificationContextType = {
   notifications,
   unreadCount,
   markAsRead,
+  markAllAsRead,
   fetchNotifications,
   isPolling,
   isLiveConnected,
+  pushStatus,
+  isEnablingPush,
+  enablePushNotifications,
+  soundEnabled,
+  toggleNotificationSound,
   unseenTicketIds,
   isNewTicket,
   markTicketAsSeen,

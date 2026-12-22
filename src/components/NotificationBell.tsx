@@ -1,8 +1,8 @@
-// NotificationBell.tsx
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, X } from 'lucide-react';
-import { useNotifications } from 'context/NotificationContext'; // replace with your path
+import { ArrowRight, ArrowUpRight, Bell, BellRing, CheckCheck, Inbox, Volume2, VolumeX, X } from 'lucide-react';
+import { useNotifications } from 'context/NotificationContext';
 import { useNavigate } from 'react-router-dom';
+import { formatNotificationTimeAgo, getNotificationMeta, NotificationIconBadge } from './NotificationMeta';
 
 interface Notification {
   id: number;
@@ -18,7 +18,19 @@ interface Notification {
 
 const NotificationBell: React.FC = () => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  const { notifications = [], unreadCount = 0, markAsRead = async () => {} } = useNotifications();
+  const [activeTab, setActiveTab] = useState<'all' | 'unread'>('all');
+  const {
+    notifications = [],
+    unreadCount = 0,
+    markAsRead = async () => {},
+    markAllAsRead = async () => {},
+    isLiveConnected = false,
+    pushStatus,
+    isEnablingPush,
+    enablePushNotifications,
+    soundEnabled,
+    toggleNotificationSound
+  } = useNotifications();
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
 
@@ -29,8 +41,18 @@ const NotificationBell: React.FC = () => {
       }
     };
 
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const handleNotificationClick = async (notification: Notification): Promise<void> => {
@@ -44,41 +66,28 @@ const NotificationBell: React.FC = () => {
     }
   };
 
-  const formatTimeAgo = (date: Date | string): string => {
-    const now = new Date();
-    const notificationDate = new Date(date);
-    const seconds = Math.floor((now.getTime() - notificationDate.getTime()) / 1000);
+  const visibleNotifications =
+    activeTab === 'unread' ? notifications.filter(notification => !notification.read) : notifications;
 
-    if (seconds < 60) return 'Just now';
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-    return `${Math.floor(seconds / 86400)}d ago`;
-  };
-
-  const getTypeIcon = (type: string): string => {
-    const icons: Record<string, string> = {
-      new_ticket: '🎫',
-      ticket_assigned: '📋',
-      sla_warning: '⚠️',
-      sla_breach: '🚨',
-      escalation: '⬆️',
-      customer_feedback: '⭐',
-      new_comment: '💬'
-    };
-    return icons[type] || '🔔';
-  };
+  const badgeLabel = unreadCount > 99 ? '99+' : String(unreadCount);
 
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 text-gray-600 hover:bg-gray-100 rounded-full transition-colors duration-200"
-        aria-label="Notifications"
+        type="button"
+        onClick={() => setIsOpen(prev => !prev)}
+        className={`relative p-2 rounded-xl transition-all duration-150 ${
+          isOpen
+            ? 'bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-200/80'
+            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+        }`}
+        aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+        aria-expanded={isOpen}
       >
-        <Bell size={20} />
+        <Bell className="h-[19px] w-[19px]" strokeWidth={2} />
         {unreadCount > 0 && (
-          <span className="absolute top-0 right-0 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center font-semibold">
-            {unreadCount > 9 ? '9+' : unreadCount}
+          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] leading-none rounded-full flex items-center justify-center font-bold tabular-nums ring-2 ring-white shadow-sm">
+            {badgeLabel}
           </span>
         )}
       </button>
@@ -86,70 +95,272 @@ const NotificationBell: React.FC = () => {
       {isOpen && (
         <>
           <div
-            className="fixed inset-0 bg-slate-900/20 z-[55] sm:hidden"
+            className="fixed inset-0 bg-slate-900/20 backdrop-blur-[1px] z-[55] sm:hidden"
             onClick={() => setIsOpen(false)}
           />
-          <div className="fixed left-3 right-3 top-[68px] sm:left-auto sm:right-0 sm:top-auto sm:absolute sm:mt-2 sm:w-96 bg-white rounded-2xl sm:rounded-xl shadow-2xl border border-slate-200 z-[60] max-h-[calc(100vh-5.5rem)] sm:max-h-[500px] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 sm:p-4 border-b border-gray-200">
-              <h3 className="font-semibold text-gray-900 text-sm sm:text-base">
-                Notifications
-                {unreadCount > 0 && <span className="ml-2 text-xs sm:text-sm text-gray-500">({unreadCount} unread)</span>}
-              </h3>
-              <button onClick={() => setIsOpen(false)} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100">
-                <X size={18} />
-              </button>
-            </div>
+          <div
+            className="fixed left-3 right-3 top-[70px] sm:left-auto sm:right-0 sm:top-auto sm:absolute sm:mt-2.5 sm:w-[408px] bg-white rounded-2xl border border-slate-200/90 z-[60] max-h-[calc(100vh-5.5rem)] sm:max-h-[540px] flex flex-col overflow-hidden animate-dropdown-enter"
+            style={{
+              boxShadow:
+                '0 24px 48px -12px rgba(15, 23, 42, 0.18), 0 8px 20px -6px rgba(15, 23, 42, 0.08)'
+            }}
+          >
+            {/* Header */}
+            <div className="px-4 pt-3.5 pb-3 border-b border-slate-100 bg-white">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <h3 className="font-semibold text-slate-900 text-[15px] tracking-tight">Notifications</h3>
+                  {unreadCount > 0 && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/70 tabular-nums">
+                      {unreadCount} new
+                    </span>
+                  )}
+                  <span
+                    title={isLiveConnected ? 'Real-time updates connected' : 'Auto-sync polling active'}
+                    className={`h-2 w-2 rounded-full shrink-0 ${
+                      isLiveConnected ? 'bg-emerald-500' : 'bg-slate-300'
+                    }`}
+                  />
+                </div>
 
-          <div className="overflow-y-auto flex-1">
-            {notifications.length === 0 ? (
-              <div className="p-8 text-center">
-                <Bell size={48} className="mx-auto mb-4 text-gray-300" />
-                <p className="text-gray-500">No notifications yet</p>
+                <div className="flex items-center gap-1 shrink-0">
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void markAllAsRead()}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11.5px] font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-700 transition-colors"
+                      title="Mark all as read"
+                    >
+                      <CheckCheck className="h-3.5 w-3.5" strokeWidth={2.2} />
+                      <span className="hidden sm:inline">Read all</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={toggleNotificationSound}
+                    className={`p-1.5 rounded-lg transition-colors ${
+                      soundEnabled
+                        ? 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+                        : 'text-rose-500 bg-rose-50 hover:bg-rose-100'
+                    }`}
+                    title={soundEnabled ? 'Mute notification sound' : 'Unmute notification sound'}
+                    aria-label={soundEnabled ? 'Mute notification sound' : 'Unmute notification sound'}
+                  >
+                    {soundEnabled ? (
+                      <Volume2 className="h-4 w-4" strokeWidth={2} />
+                    ) : (
+                      <VolumeX className="h-4 w-4" strokeWidth={2} />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsOpen(false)}
+                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
+                    aria-label="Close notifications"
+                  >
+                    <X className="h-4 w-4" strokeWidth={2.2} />
+                  </button>
+                </div>
               </div>
-            ) : (
-              <div className="divide-y divide-gray-100">
-                {notifications.map(notification => (
-                  <div
-                    key={notification.id}
-                    onClick={() => handleNotificationClick(notification)}
-                    className={`p-4 cursor-pointer transition-colors ${
-                      !notification.read ? 'bg-blue-50 hover:bg-blue-100' : 'hover:bg-gray-50'
+
+              {/* Quick filter pills */}
+              {notifications.length > 0 && (
+                <div className="mt-3 flex items-center gap-1 p-0.5 rounded-xl bg-slate-100 w-fit">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('all')}
+                    className={`px-3 py-1 rounded-[10px] text-xs font-semibold transition-all ${
+                      activeTab === 'all'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-500 hover:text-slate-700'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
-                      <div className="text-2xl flex-shrink-0">{getTypeIcon(notification.type)}</div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <h4
-                            className={`text-sm font-medium ${!notification.read ? 'text-gray-900' : 'text-gray-700'}`}
-                          >
-                            {notification.title}
-                          </h4>
-                          {!notification.read && <div className="w-2 h-2 bg-blue-600 rounded-full mt-1" />}
-                        </div>
-                        <p className="text-sm text-gray-600 mt-1 line-clamp-2">{notification.message}</p>
-                        <p className="text-xs text-gray-400 mt-2">{formatTimeAgo(notification.created_at)}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                    All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('unread')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[10px] text-xs font-semibold transition-all ${
+                      activeTab === 'unread'
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-500 hover:text-slate-700'
+                    }`}
+                  >
+                    Unread
+                    {unreadCount > 0 && (
+                      <span
+                        className={`inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold tabular-nums ${
+                          activeTab === 'unread'
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Push notification banner */}
+            {(pushStatus === 'default' || pushStatus === 'missing_vapid_key' || pushStatus === 'denied') && (
+              <div
+                className={`px-4 py-2.5 border-b flex items-center justify-between gap-3 ${
+                  pushStatus === 'denied'
+                    ? 'bg-amber-50/70 border-amber-100'
+                    : 'bg-blue-50/60 border-blue-100'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${
+                      pushStatus === 'denied'
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-blue-100 text-blue-600'
+                    }`}
+                  >
+                    <BellRing className="h-3.5 w-3.5" strokeWidth={2.2} />
+                  </span>
+                  <p className="text-[11.5px] text-slate-700 leading-snug">
+                    {pushStatus === 'denied'
+                      ? 'Browser alerts are blocked. Allow notifications in site settings.'
+                      : pushStatus === 'missing_vapid_key'
+                        ? 'Add VITE_FIREBASE_VAPID_KEY to enable web push alerts.'
+                        : 'Enable desktop alerts for new tickets and replies.'}
+                  </p>
+                </div>
+                {pushStatus === 'default' && (
+                  <button
+                    type="button"
+                    onClick={enablePushNotifications}
+                    disabled={isEnablingPush}
+                    className="shrink-0 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-[11.5px] font-semibold transition-colors shadow-sm"
+                  >
+                    {isEnablingPush ? 'Enabling...' : 'Enable'}
+                  </button>
+                )}
               </div>
             )}
-          </div>
 
-          {notifications.length > 0 && (
-            <div className="p-3 border-t border-gray-200">
-              <button
-                onClick={() => {
-                  navigate('/notifications');
-                  setIsOpen(false);
-                }}
-                className="w-full text-sm text-blue-600 hover:text-blue-700 font-medium"
-              >
-                View all notifications
-              </button>
+            {/* List */}
+            <div className="overflow-y-auto flex-1 mention-scroll">
+              {visibleNotifications.length === 0 ? (
+                <div className="py-12 px-6 text-center">
+                  <div className="h-12 w-12 rounded-2xl bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-3">
+                    <Inbox className="h-6 w-6 text-slate-400" strokeWidth={1.8} />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-800">
+                    {activeTab === 'unread' ? "You're all caught up" : 'No notifications yet'}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {activeTab === 'unread'
+                      ? 'Every notification has been read.'
+                      : 'New tickets, assignments, and SLA alerts will appear here.'}
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {visibleNotifications.map(notification => {
+                    const meta = getNotificationMeta(notification.type);
+                    return (
+                      <div
+                        key={notification.id}
+                        onClick={() => handleNotificationClick(notification)}
+                        className={`group relative px-4 py-3.5 transition-colors ${
+                          notification.ticket_id ? 'cursor-pointer' : 'cursor-default'
+                        } ${
+                          !notification.read
+                            ? 'bg-blue-50/45 hover:bg-blue-50/75'
+                            : 'bg-white hover:bg-slate-50/90'
+                        }`}
+                      >
+                        {!notification.read && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute inset-y-0 left-0 w-[3px]"
+                            style={{ backgroundColor: meta.accentColor }}
+                          />
+                        )}
+                        <div className="flex items-start gap-3">
+                          <NotificationIconBadge type={notification.type} size="sm" />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4
+                                className={`text-[13px] leading-snug line-clamp-1 ${
+                                  !notification.read
+                                    ? 'font-semibold text-slate-900'
+                                    : 'font-medium text-slate-700'
+                                }`}
+                              >
+                                {notification.title}
+                              </h4>
+                              <div className="flex items-center gap-1.5 shrink-0 mt-0.5">
+                                <span className="text-[11px] font-medium text-slate-400 tabular-nums whitespace-nowrap">
+                                  {formatNotificationTimeAgo(notification.created_at)}
+                                </span>
+                                {!notification.read && (
+                                  <span
+                                    className="w-2 h-2 rounded-full shrink-0"
+                                    style={{ backgroundColor: meta.accentColor }}
+                                    aria-label="Unread"
+                                  />
+                                )}
+                              </div>
+                            </div>
+
+                            {notification.message && (
+                              <p className="text-[12px] text-slate-500 mt-1 leading-snug line-clamp-2">
+                                {notification.message}
+                              </p>
+                            )}
+
+                            <div className="mt-2 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span
+                                  className={`inline-flex items-center px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold border ${meta.badgeClass}`}
+                                >
+                                  {meta.label}
+                                </span>
+                                {notification.ticket_id && (
+                                  <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10.5px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/70 tabular-nums">
+                                    #{notification.ticket_id}
+                                  </span>
+                                )}
+                              </div>
+
+                              {notification.ticket_id && (
+                                <ArrowUpRight
+                                  className="h-3.5 w-3.5 text-slate-300 group-hover:text-blue-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0"
+                                  strokeWidth={2.2}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-          )}
+
+            {/* Footer */}
+            {notifications.length > 0 && (
+              <div className="px-3 py-2.5 border-t border-slate-100 bg-slate-50/70">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('/notifications');
+                    setIsOpen(false);
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12.5px] font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50/80 transition-colors"
+                >
+                  View all notifications
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+                </button>
+              </div>
+            )}
           </div>
         </>
       )}
