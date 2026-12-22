@@ -753,11 +753,18 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       }
       seenNotificationIdsRef.current.add(notif.id);
 
-      // Avoid double popup when ticket:created already alerted this ticket
+      // Avoid double popup when ticket:created already alerted this ticket (and vice versa)
       const isDuplicateNewTicket =
         notif.type === 'new_ticket' &&
         Boolean(notif.ticket_id) &&
         seenCreatedTicketIdsRef.current.has(Number(notif.ticket_id));
+
+      if (notif.type === 'new_ticket' && notif.ticket_id) {
+        if (seenCreatedTicketIdsRef.current.size > 200) {
+          seenCreatedTicketIdsRef.current.clear();
+        }
+        seenCreatedTicketIdsRef.current.add(Number(notif.ticket_id));
+      }
 
       const ticketId = Number(notif.ticket_id || 0);
       const isActivelyViewingTicket = Boolean(
