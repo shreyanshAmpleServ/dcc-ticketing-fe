@@ -433,7 +433,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       onView?: () => void;
     }) => {
       const duration = options.duration ?? 6000;
-      const position = isPhoneView() ? 'bottom-center' : 'bottom-right';
+      const position = isPhoneView() ? 'top-center' : 'bottom-right';
       const cleanedSubtitle = formatNotificationMessage(options.subtitle);
       const trackedTicketId = Number(options.ticketId || 0);
 

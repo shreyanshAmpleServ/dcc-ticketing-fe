@@ -522,12 +522,63 @@ img {
   }
 }
 
+@keyframes android-notif-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes android-notif-leave {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.96);
+  }
+}
+
+@keyframes android-shade-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .animate-toast-enter {
   animation: toast-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-toast-leave {
   animation: toast-leave 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.animate-android-notif-enter {
+  animation: android-notif-enter 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-android-notif-leave {
+  animation: android-notif-leave 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.animate-android-shade-enter {
+  animation: android-shade-enter 0.26s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+@media (min-width: 640px) {
+  .animate-android-shade-enter {
+    animation: dropdown-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
 }
 
 .animate-toast-progress {
@@ -543,6 +594,9 @@ img {
 @media (prefers-reduced-motion: reduce) {
   .animate-toast-enter,
   .animate-toast-leave,
+  .animate-android-notif-enter,
+  .animate-android-notif-leave,
+  .animate-android-shade-enter,
   .animate-dropdown-enter {
     animation: none;
   }

@@ -244,12 +244,12 @@ const NotificationsPage = () => {
       </div>
 
       {/* Content */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6">
+      <div className="max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:py-6">
         {loading ? (
           <Loader variant="orbital" size="md" text="Loading notifications..." minHeight="py-16" />
         ) : notifications.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-12 text-center">
-            <div className="h-14 w-14 rounded-2xl bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-4">
+          <div className="bg-white rounded-[22px] sm:rounded-2xl border border-slate-200/90 shadow-sm p-10 sm:p-12 text-center">
+            <div className="h-14 w-14 rounded-full sm:rounded-2xl bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-4">
               <Inbox className="h-7 w-7 text-slate-400" strokeWidth={1.7} />
             </div>
             <h3 className="text-base font-semibold text-slate-900 mb-1">No notifications</h3>
@@ -262,41 +262,116 @@ const NotificationsPage = () => {
             </p>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden divide-y divide-slate-100">
+          <div className="space-y-2 sm:space-y-0 sm:bg-white sm:rounded-2xl sm:border sm:border-slate-200/90 sm:shadow-sm sm:overflow-hidden sm:divide-y sm:divide-slate-100">
             {notifications.map((notification, index) => {
               const isFirstRead = notification.read && (index === 0 || !notifications[index - 1].read);
               const meta = getNotificationMeta(notification.type);
               const cleanedMessage = formatNotificationMessage(notification.message);
               const fullTime = formatNotificationFullDateTime(notification.created_at);
               const shortTime = formatNotificationTimeAgo(notification.created_at, true, nowMs);
+              const { Icon } = meta;
 
               return (
                 <div key={notification.id}>
                   {isFirstRead && filter === 'all' && (
-                    <div className="bg-slate-50/90 px-5 py-2 border-b border-slate-100 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
+                    <div className="px-2 pt-2 pb-1 sm:bg-slate-50/90 sm:px-5 sm:py-2 sm:border-b sm:border-slate-100 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
                       Earlier Notifications
                     </div>
                   )}
 
                   <div
                     onClick={() => handleNotificationClick(notification)}
-                    className={`group relative px-5 py-4 transition-colors ${
+                    className={`group relative px-3.5 py-3 sm:px-5 sm:py-4 rounded-[20px] sm:rounded-none border sm:border-0 transition-colors active:scale-[0.99] sm:active:scale-100 ${
                       notification.ticket_id ? 'cursor-pointer' : 'cursor-default'
                     } ${
                       !notification.read
-                        ? 'bg-blue-50/40 hover:bg-blue-50/70'
-                        : 'bg-white hover:bg-slate-50/80'
+                        ? 'bg-white border-slate-200/80 shadow-sm sm:shadow-none sm:bg-blue-50/40 hover:bg-blue-50/70'
+                        : 'bg-white/75 border-slate-200/60 sm:bg-white hover:bg-slate-50/80'
                     }`}
                   >
                     {!notification.read && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-y-0 left-0 w-[3.5px]"
+                        className="hidden sm:block absolute inset-y-0 left-0 w-[3.5px]"
                         style={{ backgroundColor: meta.accentColor }}
                       />
                     )}
 
-                    <div className="flex items-start gap-3.5">
+                    {/* Mobile Android Material You notification card */}
+                    <div className="flex sm:hidden items-start gap-3">
+                      <span
+                        className="relative h-10 w-10 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                        style={{ backgroundColor: `${meta.accentColor}16` }}
+                      >
+                        <Icon className="h-[18px] w-[18px]" style={{ color: meta.accentColor }} strokeWidth={2.1} />
+                        {!notification.read && (
+                          <span
+                            className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                            style={{ backgroundColor: meta.accentColor }}
+                            aria-label="Unread"
+                          />
+                        )}
+                      </span>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0 text-[11px] leading-none">
+                            <span className="font-semibold truncate" style={{ color: meta.accentColor }}>
+                              {meta.label}
+                            </span>
+                            {notification.ticket_id && (
+                              <>
+                                <span className="text-slate-300" aria-hidden="true">•</span>
+                                <span className="font-medium text-slate-500 tabular-nums shrink-0">
+                                  #{notification.ticket_id}
+                                </span>
+                              </>
+                            )}
+                            <span className="text-slate-300" aria-hidden="true">•</span>
+                            <span
+                              title={fullTime}
+                              className="text-slate-400 tabular-nums whitespace-nowrap shrink-0"
+                            >
+                              {shortTime}
+                            </span>
+                          </div>
+
+                          {!notification.read && (
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                void markSingleAsRead(notification.id);
+                              }}
+                              title="Mark as read"
+                              aria-label="Mark notification as read"
+                              className="p-1 -m-1 rounded-full text-slate-400 active:bg-blue-50 active:text-blue-600 shrink-0"
+                            >
+                              <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                            </button>
+                          )}
+                        </div>
+
+                        <h3
+                          className={`mt-1 text-[13.5px] leading-snug line-clamp-1 ${
+                            !notification.read
+                              ? 'font-semibold text-slate-900'
+                              : 'font-medium text-slate-700'
+                          }`}
+                        >
+                          {notification.title}
+                        </h3>
+
+                        {cleanedMessage && (
+                          <p className="text-[12.5px] text-slate-500 mt-0.5 leading-snug line-clamp-2">
+                            {cleanedMessage}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Desktop list row */}
+                    <div className="hidden sm:flex items-start gap-3.5">
                       <NotificationIconBadge type={notification.type} size="lg" />
 
                       <div className="flex-1 min-w-0">

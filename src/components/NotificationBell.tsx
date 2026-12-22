@@ -52,7 +52,22 @@ const NotificationBell: React.FC = () => {
     toggleNotificationSound
   } = useNotifications();
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const shadeHandleTouchStartY = useRef<number | null>(null);
   const navigate = useNavigate();
+
+  const handleShadeTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const touch = e.touches[0];
+    if (touch) shadeHandleTouchStartY.current = touch.clientY;
+  };
+
+  const handleShadeTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (shadeHandleTouchStartY.current === null) return;
+    const endY = e.changedTouches[0]?.clientY ?? shadeHandleTouchStartY.current;
+    if (shadeHandleTouchStartY.current - endY > 36) {
+      setIsOpen(false);
+    }
+    shadeHandleTouchStartY.current = null;
+  };
 
   useEffect(() => {
     if (!isOpen) return;
@@ -124,18 +139,18 @@ const NotificationBell: React.FC = () => {
       {isOpen && (
         <>
           <div
-            className="fixed inset-0 bg-slate-900/20 backdrop-blur-[1px] z-[55] sm:hidden"
+            className="fixed inset-0 bg-slate-900/35 backdrop-blur-[2px] z-[55] sm:hidden"
             onClick={() => setIsOpen(false)}
           />
           <div
-            className="fixed left-3 right-3 top-[70px] sm:left-auto sm:right-0 sm:top-auto sm:absolute sm:mt-2.5 sm:w-[408px] bg-white rounded-2xl border border-slate-200/90 z-[60] max-h-[calc(100vh-5.5rem)] sm:max-h-[540px] flex flex-col overflow-hidden animate-dropdown-enter"
+            className="fixed inset-x-0 top-0 pt-[env(safe-area-inset-top,0px)] max-h-[88dvh] rounded-b-[28px] bg-slate-100/95 backdrop-blur-xl z-[60] flex flex-col overflow-hidden animate-android-shade-enter sm:pt-0 sm:inset-x-auto sm:left-auto sm:right-0 sm:top-auto sm:absolute sm:mt-2.5 sm:w-[408px] sm:bg-white sm:rounded-2xl sm:border sm:border-slate-200/90 sm:max-h-[540px]"
             style={{
               boxShadow:
-                '0 24px 48px -12px rgba(15, 23, 42, 0.18), 0 8px 20px -6px rgba(15, 23, 42, 0.08)'
+                '0 24px 48px -12px rgba(15, 23, 42, 0.24), 0 8px 20px -6px rgba(15, 23, 42, 0.1)'
             }}
           >
             {/* Header */}
-            <div className="px-4 pt-3.5 pb-3 border-b border-slate-100 bg-white">
+            <div className="px-4 pt-3.5 pb-3 border-b border-slate-200/70 sm:border-slate-100 bg-white/95 sm:bg-white">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <h3 className="font-semibold text-slate-900 text-[15px] tracking-tight">Notifications</h3>
@@ -271,10 +286,10 @@ const NotificationBell: React.FC = () => {
             )}
 
             {/* List */}
-            <div className="overflow-y-auto flex-1 mention-scroll">
+            <div className="overflow-y-auto flex-1 overscroll-contain mention-scroll p-2.5 sm:p-0">
               {visibleNotifications.length === 0 ? (
-                <div className="py-12 px-6 text-center">
-                  <div className="h-12 w-12 rounded-2xl bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-3">
+                <div className="py-10 px-6 text-center bg-white rounded-[22px] sm:rounded-none sm:py-12">
+                  <div className="h-12 w-12 rounded-full sm:rounded-2xl bg-slate-100 border border-slate-200/70 flex items-center justify-center mx-auto mb-3">
                     <Inbox className="h-6 w-6 text-slate-400" strokeWidth={1.8} />
                   </div>
                   <p className="text-sm font-semibold text-slate-800">
@@ -287,33 +302,109 @@ const NotificationBell: React.FC = () => {
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="space-y-2 sm:space-y-0 sm:divide-y sm:divide-slate-100">
                   {visibleNotifications.map(notification => {
                     const meta = getNotificationMeta(notification.type);
                     const cleanedMessage = formatNotificationMessage(notification.message);
                     const fullTime = formatNotificationFullDateTime(notification.created_at);
                     const shortTime = formatNotificationTimeAgo(notification.created_at, true, nowMs);
+                    const { Icon } = meta;
 
                     return (
                       <div
                         key={notification.id}
                         onClick={() => handleNotificationClick(notification)}
-                        className={`group relative px-4 py-3.5 transition-colors ${
+                        className={`group relative px-3.5 py-3 sm:px-4 sm:py-3.5 rounded-[20px] sm:rounded-none overflow-hidden transition-colors active:scale-[0.99] sm:active:scale-100 border sm:border-0 ${
                           notification.ticket_id ? 'cursor-pointer' : 'cursor-default'
                         } ${
                           !notification.read
-                            ? 'bg-blue-50/45 hover:bg-blue-50/75'
-                            : 'bg-white hover:bg-slate-50/90'
+                            ? 'bg-white border-slate-200/80 shadow-sm sm:shadow-none sm:bg-blue-50/45 hover:bg-blue-50/75'
+                            : 'bg-white/75 border-slate-200/60 sm:bg-white hover:bg-slate-50/90'
                         }`}
                       >
                         {!notification.read && (
                           <span
                             aria-hidden="true"
-                            className="absolute inset-y-0 left-0 w-[3px]"
+                            className="hidden sm:block absolute inset-y-0 left-0 w-[3px]"
                             style={{ backgroundColor: meta.accentColor }}
                           />
                         )}
-                        <div className="flex items-start gap-3">
+
+                        {/* Mobile Android notification card layout */}
+                        <div className="flex sm:hidden items-start gap-3">
+                          <span
+                            className="relative h-9 w-9 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+                            style={{ backgroundColor: `${meta.accentColor}16` }}
+                          >
+                            <Icon className="h-[17px] w-[17px]" style={{ color: meta.accentColor }} strokeWidth={2.1} />
+                            {!notification.read && (
+                              <span
+                                className="absolute top-0 right-0 h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                                style={{ backgroundColor: meta.accentColor }}
+                                aria-label="Unread"
+                              />
+                            )}
+                          </span>
+
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0 text-[10.5px] leading-none">
+                                <span className="font-semibold truncate" style={{ color: meta.accentColor }}>
+                                  {meta.label}
+                                </span>
+                                {notification.ticket_id && (
+                                  <>
+                                    <span className="text-slate-300" aria-hidden="true">•</span>
+                                    <span className="font-medium text-slate-500 tabular-nums shrink-0">
+                                      #{notification.ticket_id}
+                                    </span>
+                                  </>
+                                )}
+                                <span className="text-slate-300" aria-hidden="true">•</span>
+                                <span
+                                  title={fullTime}
+                                  className="text-slate-400 tabular-nums whitespace-nowrap shrink-0"
+                                >
+                                  {shortTime}
+                                </span>
+                              </div>
+
+                              {!notification.read && (
+                                <button
+                                  type="button"
+                                  onClick={e => {
+                                    e.stopPropagation();
+                                    void markAsRead(notification.id);
+                                  }}
+                                  title="Mark as read"
+                                  aria-label="Mark notification as read"
+                                  className="p-1 -m-1 rounded-full text-slate-400 active:bg-blue-50 active:text-blue-600 shrink-0"
+                                >
+                                  <Check className="h-3.5 w-3.5" strokeWidth={2.4} />
+                                </button>
+                              )}
+                            </div>
+
+                            <h4
+                              className={`mt-1 text-[13px] leading-snug line-clamp-1 ${
+                                !notification.read
+                                  ? 'font-semibold text-slate-900'
+                                  : 'font-medium text-slate-700'
+                              }`}
+                            >
+                              {notification.title}
+                            </h4>
+
+                            {cleanedMessage && (
+                              <p className="text-[12px] text-slate-500 mt-0.5 leading-snug line-clamp-2">
+                                {cleanedMessage}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Desktop popover layout */}
+                        <div className="hidden sm:flex items-start gap-3">
                           <NotificationIconBadge type={notification.type} size="sm" />
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2">
@@ -398,20 +489,33 @@ const NotificationBell: React.FC = () => {
 
             {/* Footer */}
             {notifications.length > 0 && (
-              <div className="px-3 py-2.5 border-t border-slate-100 bg-slate-50/70">
+              <div className="px-3 pt-2 pb-1.5 sm:py-2.5 border-t border-slate-200/70 sm:border-slate-100 bg-white/95 sm:bg-slate-50/70">
                 <button
                   type="button"
                   onClick={() => {
                     navigate('/notifications');
                     setIsOpen(false);
                   }}
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12.5px] font-semibold text-blue-600 hover:text-blue-700 hover:bg-blue-50/80 transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 sm:py-2 rounded-full sm:rounded-xl text-[12.5px] font-semibold text-blue-600 bg-blue-50/70 sm:bg-transparent hover:text-blue-700 hover:bg-blue-50/80 active:scale-[0.99] transition-all"
                 >
                   View all notifications
                   <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </button>
               </div>
             )}
+
+            {/* Android shade drag handle (swipe up or tap to close) */}
+            <div
+              onTouchStart={handleShadeTouchStart}
+              onTouchEnd={handleShadeTouchEnd}
+              onClick={() => setIsOpen(false)}
+              role="button"
+              tabIndex={-1}
+              aria-label="Close notification shade"
+              className="sm:hidden flex items-center justify-center py-2.5 bg-white/95 cursor-pointer touch-none"
+            >
+              <span className="h-1 w-10 rounded-full bg-slate-300" />
+            </div>
           </div>
         </>
       )}

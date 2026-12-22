@@ -86,7 +86,12 @@ const AppToaster: React.FC = () => {
       gutter={12}
       containerStyle={
         isPhone
-          ? { bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', left: 16, right: 16, top: 16 }
+          ? {
+              top: 'calc(10px + env(safe-area-inset-top, 0px))',
+              bottom: 'calc(20px + env(safe-area-inset-bottom, 0px))',
+              left: 12,
+              right: 12
+            }
           : { top: 76, right: 20, left: 20, bottom: 20 }
       }
       toastOptions={{
