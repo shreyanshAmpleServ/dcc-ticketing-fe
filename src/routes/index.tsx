@@ -2,6 +2,7 @@ import EscalationManager from 'components/EscalationManager';
 import { PageLoader } from 'components/Loader';
 import ProtectedRoute from 'components/ProtectedRoute';
 import PublicRoute from 'components/PublicRoute';
+import ScrollToTop from 'components/ScrollToTop';
 // import SharedTicketViews from 'components/SharedTicketViews';
 import { AuthProvider, useAuth } from 'context/AuthContext';
 import { getAuthToken } from 'utils/authStorage';
@@ -308,6 +309,7 @@ const RootRedirect = () => {
 const Routers = () => {
   return (
     <AuthProvider>
+      <ScrollToTop />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
 
