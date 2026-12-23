@@ -1,72 +1,66 @@
-import ProfileMenu from 'components/ProfileMenu';
 import AivaAssistant from 'components/AivaAssistant';
-// import { Search } from 'lucide-react';
 import NotificationBell from 'components/NotificationBell';
+import ProfileMenu from 'components/ProfileMenu';
+import { Menu, Moon, Sun } from 'lucide-react';
 import React from 'react';
 import TicketSearchDropdown from './HeaderSearch';
-import { ArrowLeftToLine, ArrowRightToLine } from 'lucide-react';
-import ticketingLogo from '../assets/ticketing_logo.jpg';
+
 interface HeaderProps {
   onToggleSidebar?: () => void;
-  onToggleCollapse?: () => void; // desktop collapse
-  isCollapsed?: boolean;
+  darkMode?: boolean;
+  onToggleDarkMode?: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onToggleCollapse, isCollapsed }) => {
+const Header: React.FC<HeaderProps> = ({
+  onToggleSidebar,
+  darkMode = false,
+  onToggleDarkMode
+}) => {
   return (
-    <header className="bg-white shadow-sm border-b border-gray-200 h-16 fixed inset-x-0 top-0 z-50">
-      <div className="mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
-        {/* Left: brand + sidebar toggle */}
-        <div className="flex items-center gap-3">
-          <div
-            className="flex items-center cursor-pointer md:cursor-default"
-            onClick={() => {
-              if (window.innerWidth < 768) {
-                onToggleSidebar?.();
-              }
-            }}
-          >
-            <img
-              src={ticketingLogo}
-              alt="DoubleClick IT Support"
-              className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg object-contain shrink-0"
-            />
-            <div className="ml-2 hidden sm:block">
-              <h1 className="text-base md:text-lg font-semibold text-gray-900">DoubleClick IT Support</h1>
-              <p className="text-xs md:text-sm text-gray-500">Ticketing System</p>
-            </div>
-          </div>
-
-          {/* Mobile Sidebar Toggle Button */}
+    <header className="dash-header-bar sticky top-0 z-30 h-[70px] bg-white/95 dark:bg-[#0f1630]/95 backdrop-blur-md border-b border-slate-200/90 dark:border-indigo-200/15 shadow-[0_1px_0_rgba(15,23,42,0.04),0_4px_18px_-6px_rgba(30,41,82,0.09)] dark:shadow-[0_1px_0_rgba(148,163,214,0.08),0_8px_24px_-8px_rgba(2,6,23,0.65)] transition-colors duration-200">
+      <div className="h-full px-3 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-4">
+        {/* Left: Mobile Sidebar Toggle + Search */}
+        <div className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
           <button
+            type="button"
             onClick={onToggleSidebar}
             aria-label="Toggle menu"
-            className="p-2 rounded-md text-gray-600 hover:bg-gray-100 md:hidden"
+            className="dash-header-surface md:hidden h-10 w-10 rounded-xl bg-slate-50 border border-slate-200/90 hover:bg-slate-100 flex items-center justify-center text-slate-700 shrink-0 transition-colors"
           >
-            <ArrowLeftToLine size={20} className="!font-bold" />
+            <Menu size={20} strokeWidth={2.2} />
           </button>
-          {/* Desktop Collapse Button */}
-          <button className="hidden md:block p-2 rounded-md hover:bg-gray-100 text-gray-600" onClick={onToggleCollapse}>
-            {isCollapsed ? (
-              <ArrowRightToLine size={20} className="!font-bold" />
-            ) : (
-              <ArrowLeftToLine size={20} className="!font-bold" />
-            )}
-          </button>
-        </div>
 
-        {/* Middle: search - show only on sm+; mobile can use a separate search UX */}
-        <div className="flex-1 mx-4 min-w-0">
-          <div className="hidden sm:block">
+          <div className="flex-1 min-w-0">
             <TicketSearchDropdown />
           </div>
         </div>
 
-        {/* Right: Aiva assistant + notifications + profile */}
-        <div className="flex items-center space-x-2 sm:space-x-3">
+        {/* Right: Aiva + Theme toggle + Notifications + Separator + Profile */}
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <AivaAssistant />
+
+          <button
+            type="button"
+            onClick={onToggleDarkMode}
+            title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="dash-header-surface flex h-10 w-10 sm:h-[42px] sm:w-[42px] rounded-full bg-slate-50/90 border border-slate-200/90 hover:bg-slate-100 dark:hover:bg-[#1f294d] items-center justify-center text-slate-700 dark:text-amber-300 transition-colors"
+          >
+            {darkMode ? (
+              <Sun className="h-[18px] w-[18px]" strokeWidth={2.1} />
+            ) : (
+              <Moon className="h-[18px] w-[18px]" strokeWidth={2.1} />
+            )}
+          </button>
+
           <NotificationBell />
-          <div className="hidden md:block">
+
+          <div
+            aria-hidden="true"
+            className="hidden sm:block h-7 w-px bg-slate-200/90 dark:bg-indigo-200/15 mx-0.5 shrink-0"
+          />
+
+          <div className="hidden sm:block">
             <ProfileMenu />
           </div>
         </div>

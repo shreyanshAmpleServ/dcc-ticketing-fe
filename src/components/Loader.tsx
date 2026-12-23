@@ -1,6 +1,7 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
 import ticketingLogo from '../assets/ticketing_logo.jpg';
+import { useTheme } from '../context/ThemeContext';
 import { useMobileLoading } from '../utils/mobileLoader';
 import { useIsPhoneView } from '../utils/mobileView';
 
@@ -212,6 +213,7 @@ const Loader: React.FC<LoaderProps> = ({
   className = ''
 }) => {
   const isPhone = useIsPhoneView();
+  const { darkMode } = useTheme();
   const resolvedSize = resolveSize(size);
   const resolvedTone = resolveTone(color);
   const dims = SIZE_MAP[resolvedSize];
@@ -275,7 +277,7 @@ const Loader: React.FC<LoaderProps> = ({
           role="status"
           aria-label={text || 'Loading'}
         >
-          <circle cx="20" cy="20" r="16" stroke="#e2e8f0" strokeWidth={dims.stroke} />
+          <circle cx="20" cy="20" r="16" stroke={darkMode ? '#293561' : '#e2e8f0'} strokeWidth={dims.stroke} />
           <path
             d="M20 4a16 16 0 0 1 16 16"
             stroke={palette.primary}
@@ -301,7 +303,7 @@ const Loader: React.FC<LoaderProps> = ({
           fill="none"
           className="animate-loader-spin"
         >
-          <circle cx="24" cy="24" r="20" stroke="#e2e8f0" strokeWidth="3.5" />
+          <circle cx="24" cy="24" r="20" stroke={darkMode ? '#293561' : '#e2e8f0'} strokeWidth="3.5" />
           <path
             d="M24 4a20 20 0 0 1 19.3 14.8"
             stroke={palette.primary}
@@ -496,55 +498,78 @@ export const PageLoader: React.FC<PageLoaderProps> = ({
  * Dashboard Shimmer Skeleton
  */
 export const DashboardSkeleton: React.FC = () => (
-  <div className="space-y-6">
-    {/* Header */}
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-      <div className="space-y-2">
-        <div className="h-7 w-48 rounded-lg skeleton-shimmer" />
-        <div className="h-4 w-72 rounded-md skeleton-shimmer-soft" />
+  <div className="space-y-4">
+    {/* Hero Banner Skeleton */}
+    <div className="dash-card rounded-[20px] p-5 sm:px-7 sm:py-6 min-h-[138px] flex flex-col justify-center space-y-2.5">
+      <div className="h-7 w-56 rounded-lg skeleton-shimmer" />
+      <div className="h-4 w-80 max-w-full rounded skeleton-shimmer-soft" />
+      <div className="pt-1">
+        <div className="h-8 w-40 rounded-[10px] skeleton-shimmer" />
       </div>
-      <div className="h-9 w-36 rounded-lg skeleton-shimmer" />
     </div>
 
-    {/* KPI Stat Cards */}
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      {Array.from({ length: 4 }).map((_, idx) => (
+    {/* 6 KPI Stat Cards */}
+    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
+      {Array.from({ length: 6 }).map((_, idx) => (
         <div
           key={idx}
-          className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-3"
+          className="dash-card rounded-[16px] p-3.5 space-y-3 min-h-[106px]"
         >
-          <div className="flex items-center justify-between">
-            <div className="h-4 w-24 rounded skeleton-shimmer-soft" />
-            <div className="h-9 w-9 rounded-lg skeleton-shimmer" />
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-[12px] skeleton-shimmer shrink-0" />
+            <div className="space-y-1.5 flex-1">
+              <div className="h-3 w-16 rounded skeleton-shimmer-soft" />
+              <div className="h-6 w-12 rounded skeleton-shimmer" />
+            </div>
           </div>
-          <div className="h-8 w-16 rounded-md skeleton-shimmer" />
-          <div className="h-3 w-32 rounded skeleton-shimmer-soft" />
+          <div className="h-5 w-full rounded-md skeleton-shimmer-soft" />
         </div>
       ))}
     </div>
 
-    {/* Main Content Panels */}
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+    {/* Middle Row */}
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.95fr)_minmax(0,1.08fr)_minmax(0,0.88fr)] gap-4">
+      <div className="dash-card rounded-[18px] p-5 space-y-4 min-h-[280px]">
         <div className="flex items-center justify-between">
-          <div className="h-5 w-40 rounded skeleton-shimmer" />
-          <div className="h-8 w-28 rounded-lg skeleton-shimmer-soft" />
+          <div className="h-5 w-36 rounded skeleton-shimmer" />
+          <div className="h-8 w-40 rounded-xl skeleton-shimmer-soft" />
         </div>
-        <div className="space-y-3 pt-2">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-14 w-full rounded-lg skeleton-shimmer-soft" />
-          ))}
+        <div className="h-[195px] w-full rounded-xl skeleton-shimmer-soft" />
+      </div>
+
+      <div className="dash-card rounded-[18px] p-5 space-y-4 min-h-[280px]">
+        <div className="h-5 w-44 rounded skeleton-shimmer" />
+        <div className="flex items-center gap-4 pt-3">
+          <div className="h-36 w-36 rounded-full skeleton-shimmer shrink-0" />
+          <div className="flex-1 space-y-2.5">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <div key={i} className="h-3.5 w-full rounded skeleton-shimmer-soft" />
+            ))}
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200/80 p-5 shadow-sm space-y-4">
-        <div className="h-5 w-36 rounded skeleton-shimmer" />
-        <div className="space-y-3 pt-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-20 w-full rounded-xl skeleton-shimmer-soft" />
+      <div className="dash-urgent-card rounded-[18px] p-4 space-y-3 min-h-[280px]">
+        <div className="h-5 w-32 rounded skeleton-shimmer" />
+        <div className="h-24 w-full rounded-xl skeleton-shimmer-soft" />
+        <div className="h-24 w-full rounded-xl skeleton-shimmer-soft" />
+      </div>
+    </div>
+
+    {/* Bottom Row */}
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,2.85fr)_minmax(0,1.02fr)] gap-4">
+      <div className="dash-card rounded-[18px] p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="h-5 w-32 rounded skeleton-shimmer" />
+          <div className="h-4 w-16 rounded skeleton-shimmer-soft" />
+        </div>
+        <div className="space-y-2.5 pt-1">
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="h-10 w-full rounded-lg skeleton-shimmer-soft" />
           ))}
         </div>
       </div>
+      <div className="rounded-[18px] min-h-[246px] skeleton-shimmer" />
     </div>
   </div>
 );

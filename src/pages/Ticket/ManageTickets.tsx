@@ -206,10 +206,10 @@ const ManageTickets: React.FC<ManageTicketsProps> = ({ open, setOpen, selected, 
         className="w-full h-full sm:!w-[95%] sm:!mx-auto sm:!my-4 lg:!w-[60%] !bg-white"
       >
         {/* header */}
-        <div className="flex items-center justify-between gap-4 px-4 py-3 border-b" style={{ background: '#fff' }}>
+        <div className="flex items-center justify-between gap-4 px-4 py-3 border-b border-slate-200 bg-white">
           <div>
-            <div style={{ fontSize: 18, fontWeight: 600 }}>{isEdit ? 'Edit Ticket' : 'Create Ticket'}</div>
-            <div style={{ fontSize: 13, color: '#6b7280' }}>Fill in the information of the ticket.</div>
+            <div className="text-[18px] font-semibold text-slate-900">{isEdit ? 'Edit Ticket' : 'Create Ticket'}</div>
+            <div className="text-[13px] text-slate-500">Fill in the information of the ticket.</div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <ModalClose onClick={handleModalClose} />

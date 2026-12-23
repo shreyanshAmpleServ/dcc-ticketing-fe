@@ -22,9 +22,21 @@ const TicketSearchDropdown: React.FC = () => {
   const [search, setSearch] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
 
   const debouncedSearch = useDebounce(search, 500);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, []);
 
   const { data: ticketsData, isLoading } = useQuery({
     queryKey: ['ticket-search', debouncedSearch],
@@ -68,13 +80,17 @@ const TicketSearchDropdown: React.FC = () => {
   };
 
   return (
-    <div className="relative max-w-[420px]" ref={dropdownRef}>
+    <div className="relative w-full max-w-[720px]" ref={dropdownRef}>
       <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+        <Search
+          className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-slate-800 dash-text-primary pointer-events-none"
+          strokeWidth={2.2}
+        />
         <input
+          ref={inputRef}
           type="text"
-          className="w-full pl-12 pr-12 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all text-gray-900 placeholder:text-gray-400"
-          placeholder="Search tickets..."
+          className="dash-header-surface w-full h-[44px] pl-11 pr-20 bg-slate-50/90 border border-slate-200/90 rounded-[13px] focus:outline-none focus:ring-2 focus:ring-indigo-400/40 focus:border-indigo-300 dark:focus:border-indigo-400/50 transition-all text-[13.5px] font-medium text-slate-900 placeholder:text-slate-500/85"
+          placeholder="Search tickets, customers or subjects..."
           value={search}
           onChange={e => {
             setSearch(e.target.value);
@@ -82,22 +98,27 @@ const TicketSearchDropdown: React.FC = () => {
           }}
           onFocus={() => search && setIsOpen(true)}
         />
-        {search && (
+        {search ? (
           <button
             onClick={() => {
               setSearch('');
               setIsOpen(false);
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 hover:bg-gray-200 rounded-full transition-colors"
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 hover:bg-slate-200/70 dark:hover:bg-white/10 rounded-full transition-colors"
             type="button"
+            aria-label="Clear search"
           >
-            <X className="w-4 h-4 text-gray-500" />
+            <X className="w-4 h-4 text-slate-500" />
           </button>
+        ) : (
+          <kbd className="hidden sm:inline-flex items-center absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-[8px] bg-white border border-slate-200/90 dark:bg-[#222d56] dark:border-indigo-300/20 text-[11px] font-semibold text-slate-600 dark:text-slate-300 tracking-tight pointer-events-none select-none font-sans">
+            Ctrl + K
+          </kbd>
         )}
       </div>
 
       {isOpen && search && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg max-h-96 overflow-y-auto z-[60]">
+        <div className="dash-card absolute top-full left-0 right-0 mt-2 bg-white border border-slate-200/80 rounded-2xl shadow-xl max-h-96 overflow-y-auto z-[60]">
           {isLoading ? (
             <div className="flex items-center justify-center py-8 px-4">
               <InlineLoader size="md" className="text-indigo-600 mr-2" />

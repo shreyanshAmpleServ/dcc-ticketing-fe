@@ -20,27 +20,25 @@ export const EditTicketButton: React.FC<EditModalProps> = ({ ticket, size = 20 }
         variant="outlined"
         color="primary"
         sx={{
-          //   minWidth: '32px',
-          //   height: '32px',
           padding: '8px !important',
           borderRadius: '6px',
           backgroundColor: 'transparent',
-          border: '1px solid #e1e5e9',
-          color: '#007bff',
-          borderColor: '#007bff',
+          border: '1px solid',
+          color: 'var(--joy-palette-primary-outlinedColor, #007bff)',
+          borderColor: 'var(--joy-palette-primary-outlinedBorder, #007bff)',
           transition: 'all 0.2s ease-in-out',
           '&:hover': {
-            backgroundColor: '#f8f9fa',
-            borderColor: '#007bff',
-            color: '#007bff',
-            boxShadow: '0 2px 4px rgba(0, 123, 255, 0.1)'
+            backgroundColor: 'var(--joy-palette-primary-plainHoverBg, #f8f9fa)',
+            borderColor: 'var(--joy-palette-primary-outlinedColor, #007bff)',
+            color: 'var(--joy-palette-primary-outlinedColor, #007bff)',
+            boxShadow: '0 2px 4px rgba(59, 130, 246, 0.16)'
           },
           '&:active': {
             transform: 'scale(0.95)'
           },
           '&:focus': {
             outline: 'none',
-            boxShadow: '0 0 0 2px rgba(0, 123, 255, 0.25)'
+            boxShadow: '0 0 0 2px rgba(59, 130, 246, 0.25)'
           }
         }}
         onClick={e => {

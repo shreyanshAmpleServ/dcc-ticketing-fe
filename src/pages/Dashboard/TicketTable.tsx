@@ -1,62 +1,87 @@
-import { Input, Option, Select } from '@mui/joy';
-import { useInfiniteQuery } from '@tanstack/react-query';
-import React, { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Copy, ExternalLink, MoreVertical } from 'lucide-react';
+import moment from 'moment';
+import { useEffect, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import { Ticket as TicketType } from 'types';
-import Loader, { InlineLoader } from '../../components/Loader';
+import Loader from '../../components/Loader';
 import { ticketsListFn } from '../../services/Ticket';
 import { useNotifications } from 'context/NotificationContext';
 import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
 import { useAuth } from 'context/AuthContext';
-import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
+import { formatTableTicketStatus } from 'utils/formatTicketStatus';
 
 interface TicketTableProps {
   tickets?: TicketType[];
   loading?: boolean;
   fetchTickets?: boolean;
+  limit?: number;
 }
 
-const statuses = ['New', 'Open', 'In Progress', 'Closed', 'Merged', 'Resolved', 'SLA Breached'];
+const getDashboardStatusPill = (status?: string | null) => {
+  const normalized = (status || '').trim().toLowerCase();
+  if (normalized === 'open' || normalized === 'reopen' || normalized === 'reopened') {
+    return 'bg-[#ffe4e8] text-[#e11d48]';
+  }
+  if (normalized === 'new') {
+    return 'bg-[#dbeafe] text-[#2563eb]';
+  }
+  if (normalized === 'in progress' || normalized === 'in-progress') {
+    return 'bg-[#ede9fe] text-[#7c3aed]';
+  }
+  if (normalized === 'resolved' || normalized === 'solved') {
+    return 'bg-[#dcfce7] text-[#15803d]';
+  }
+  if (normalized === 'closed') {
+    return 'bg-slate-100 text-slate-600';
+  }
+  if (normalized === 'merged') {
+    return 'bg-indigo-100 text-indigo-700';
+  }
+  if (normalized.startsWith('waiting') || normalized === 'pending') {
+    return 'bg-amber-100 text-amber-700';
+  }
+  return 'bg-slate-100 text-slate-700';
+};
 
-const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps) => {
+const getDashboardSlaPill = (status?: string | null) => {
+  const normalized = (status || '').trim().toLowerCase();
+  if (normalized === 'within' || normalized === 'met') {
+    return 'bg-[#d1fae5] text-[#059669]';
+  }
+  if (normalized === 'breached') {
+    return 'bg-[#ffe4e6] text-[#e11d48]';
+  }
+  if (normalized === 'closed') {
+    return 'bg-slate-100 text-slate-600';
+  }
+  return 'bg-slate-100 text-slate-600';
+};
+
+const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: TicketTableProps) => {
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
-  const { isNewTicket, markTicketAsSeen, syncKnownTickets } = useNotifications();
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const { isNewTicket, hasNewComment, markTicketAsSeen, syncKnownTickets } = useNotifications();
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const activeUser = authUser || getStoredUser();
   const isAdmin = isAdminUser(activeUser);
   const scopedAgentId = !isAdmin ? activeUser?.id : undefined;
 
-  const limit = 30;
-
-  // --------------------------------------------------------------------
-  // ✅ INFINITE SCROLL QUERY
-  // --------------------------------------------------------------------
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery({
-    queryKey: ['dashboard-recent-tickets', activeUser?.id, isAdmin, search, statusFilter],
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) =>
+  const { data, isLoading } = useQuery({
+    queryKey: ['dashboard-recent-tickets', activeUser?.id, isAdmin, limit],
+    queryFn: () =>
       ticketsListFn({
-        page: pageParam as number,
+        page: 1,
         limit,
-        search: search || undefined,
-        assigned_agent_id: scopedAgentId,
-        status: statusFilter !== 'all' ? statusFilter : undefined
+        assigned_agent_id: scopedAgentId
       }),
-    getNextPageParam: (lastPage: any, pages) => {
-      const total = lastPage?.pagination?.total_count ?? 0;
-      const loaded = pages.length * limit;
-
-      return loaded < total ? pages.length + 1 : undefined;
-    },
     enabled: fetchTickets && (isAdmin || Boolean(scopedAgentId))
   });
 
-  // Merge all page results
-  const displayedTickets: TicketType[] = tickets || data?.pages.flatMap(page => page.data) || [];
+  const displayedTickets: TicketType[] = (tickets || data?.data || []).slice(0, limit);
 
   useEffect(() => {
     if (displayedTickets.length > 0) {
@@ -64,210 +89,252 @@ const TicketTable = ({ tickets, loading, fetchTickets = true }: TicketTableProps
     }
   }, [displayedTickets, syncKnownTickets]);
 
-  const loadingState = loading ?? isLoading;
-
-  // --------------------------------------------------------------------
-  // ✅ Infinite Scroll Handler
-  // --------------------------------------------------------------------
   useEffect(() => {
-    const container = scrollRef.current;
-    if (!container) return;
-
-    const handleScroll = () => {
-      if (!hasNextPage || isFetchingNextPage) return;
-
-      const bottomOffset = 40;
-
-      if (container.scrollTop + container.clientHeight >= container.scrollHeight - bottomOffset) {
-        fetchNextPage();
+    if (openMenuId === null) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setOpenMenuId(null);
       }
     };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [openMenuId]);
 
-    container.addEventListener('scroll', handleScroll);
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const loadingState = loading ?? isLoading;
 
-  // Status badge colors
-  const getStatusColor = (status: string) => getZendeskStatusBadgeClass(status, { isTable: true });
+  if (loadingState) {
+    return (
+      <div className="flex justify-center items-center h-[210px]">
+        <Loader text="Loading recent tickets..." color="indigo" size="sm" minHeight="py-4" />
+      </div>
+    );
+  }
 
-  const getSLAStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'within':
-        return 'bg-blue-100 text-blue-700';
-      case 'breached':
-        return 'bg-red-600 text-white';
-      case 'closed':
-        return 'bg-slate-200 text-slate-800';
-      case 'met':
-        return 'bg-green-700 text-white';
-      default:
-        return 'bg-gray-100 text-gray-700';
-    }
-  };
+  if (displayedTickets.length === 0) {
+    return (
+      <div className="flex justify-center items-center h-[180px] text-slate-500 text-sm">
+        No recent tickets found.
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-3">
-      {/* Filters */}
-      <div className="bg-white rounded-lg grid grid-cols-2 sm:flex gap-2 sm:gap-3">
-        <Input
-          placeholder="Search Tickets..."
-          value={search}
-          size="sm"
-          className="!text-xs sm:!text-sm"
-          onChange={e => setSearch(e.target.value)}
-          sx={{ width: { xs: '100%', sm: '200px' } }}
-        />
+    <div ref={menuContainerRef} className="w-full">
+      {/* Desktop Clean Table */}
+      <div className="hidden md:block overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="dash-table-head border-b border-slate-100 dash-divider">
+              <th className="py-2.5 pl-2 pr-3 text-[11.5px] font-bold text-[#1e293b] dash-text-secondary w-9">
+                #
+              </th>
+              <th className="py-2.5 px-2 text-[11.5px] font-bold text-[#1e293b] dash-text-secondary w-[96px]">
+                Status
+              </th>
+              <th className="py-2.5 px-2 text-[11.5px] font-bold text-[#1e293b] dash-text-secondary w-[108px]">
+                Ticket No
+              </th>
+              <th className="py-2.5 px-2 text-[11.5px] font-bold text-[#1e293b] dash-text-secondary">
+                Subject
+              </th>
+              <th className="py-2.5 px-2 text-[11.5px] font-bold text-[#1e293b] dash-text-secondary">
+                Customer
+              </th>
+              <th className="py-2.5 px-2 text-[11.5px] font-bold text-[#1e293b] dash-text-secondary text-center w-[102px]">
+                SLA Status
+              </th>
+              <th className="py-2.5 px-2 text-[11.5px] font-bold text-[#1e293b] dash-text-secondary w-[132px]">
+                Created At
+              </th>
+              <th className="py-2.5 pl-1 pr-2 w-8" aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100/90 dash-divider">
+            {displayedTickets.map((row: any, idx: number) => {
+              const isUnseen = isNewTicket(row.id);
+              const isNewReply = hasNewComment(row.id);
+              const customerName = row.customers
+                ? [row.customers.first_name, row.customers.last_name].filter(Boolean).join(' ')
+                : row.customer_name || '—';
+              const createdLabel = row.created_at
+                ? moment(row.created_at).format('DD MMM, hh:mm A')
+                : '—';
 
-        <Select
-          value={statusFilter}
-          size="sm"
-          className="!text-xs sm:!text-sm"
-          onChange={(_, v) => setStatusFilter(v || 'all')}
-          sx={{ width: { xs: '100%', sm: '200px' } }}
-        >
-          <Option className="!text-sm" value="all">
-            All Status
-          </Option>
+              return (
+                <tr
+                  key={row.id}
+                  onClick={() => {
+                    markTicketAsSeen(row.id);
+                    navigate(`/tickets/${row.id}`);
+                  }}
+                  className={`dash-row-hover group cursor-pointer transition-colors ${
+                    isNewReply
+                      ? 'bg-amber-50/90 hover:bg-amber-100/80'
+                      : isUnseen
+                        ? 'bg-indigo-50/50 hover:bg-indigo-50/90'
+                        : 'hover:bg-[#f6f8ff]'
+                  }`}
+                >
+                  <td className="py-[10px] pl-2 pr-3 text-[12.5px] font-medium text-slate-600 dash-text-secondary tabular-nums">
+                    {idx + 1}
+                  </td>
+                  <td className="py-[10px] px-2">
+                    <span
+                      className={`inline-flex items-center px-2.5 py-[3px] rounded-full text-[11px] font-semibold whitespace-nowrap ${getDashboardStatusPill(
+                        row.status
+                      )}`}
+                    >
+                      {formatTableTicketStatus(row.status)}
+                    </span>
+                  </td>
+                  <td className="py-[10px] px-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="dash-text-primary text-[12.5px] font-semibold text-slate-900 tabular-nums truncate">
+                        {row.ticket_number}
+                      </span>
+                      {isUnseen && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-indigo-600 shrink-0" title="New ticket" />
+                      )}
+                      {isNewReply && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" title="New comment" />
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-[10px] px-2 max-w-[190px]">
+                    <span className="dash-text-primary block text-[12.5px] font-medium text-slate-800 truncate">
+                      {row.subject || '—'}
+                    </span>
+                  </td>
+                  <td className="py-[10px] px-2 max-w-[165px]">
+                    <span className="dash-text-secondary block text-[12.5px] font-medium text-slate-700 truncate">
+                      {customerName}
+                    </span>
+                  </td>
+                  <td className="py-[10px] px-2 text-center">
+                    {row.sla_status ? (
+                      <span
+                        className={`inline-flex items-center px-2.5 py-[3px] rounded-full text-[11px] font-semibold whitespace-nowrap ${getDashboardSlaPill(
+                          row.sla_status
+                        )}`}
+                      >
+                        {row.sla_status}
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-400">—</span>
+                    )}
+                  </td>
+                  <td className="py-[10px] px-2 text-[12px] font-medium text-slate-600 dash-text-secondary whitespace-nowrap tabular-nums">
+                    {createdLabel}
+                  </td>
+                  <td
+                    className="py-[10px] pl-1 pr-2 relative text-right"
+                    onClick={e => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setOpenMenuId(prev => (prev === row.id ? null : row.id))}
+                      aria-label={`Actions for ticket ${row.ticket_number}`}
+                      className="p-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors"
+                    >
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
 
-          {statuses.map(s => (
-            <Option className="!text-sm" key={s} value={s}>
-              {s}
-            </Option>
-          ))}
-        </Select>
+                    {openMenuId === row.id && (
+                      <div className="dash-card absolute right-2 top-9 w-40 bg-white rounded-xl shadow-xl border border-slate-200/80 py-1 z-30 text-left">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            markTicketAsSeen(row.id);
+                            setOpenMenuId(null);
+                            navigate(`/tickets/${row.id}`);
+                          }}
+                          className="w-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          View Ticket
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(String(row.ticket_number || ''));
+                            toast.success('Ticket number copied');
+                            setOpenMenuId(null);
+                          }}
+                          className="w-full px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 flex items-center gap-2"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy Ticket No
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
-      {/* Ticket Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        {/* Table Header (Desktop) */}
-        <div className="hidden md:flex items-center gap-2 sticky top-0 bg-slate-200 rounded-t-lg z-10 border-b border-gray-200 px-3 py-2 font-medium text-xs">
-          <div className="flex-[0.9]">STATUS</div>
-          <div className="flex-[1.1]">TICKET NO</div>
-          <div className="flex-[2]">SUBJECT</div>
-          <div className="flex-[1.5]">CUSTOMER</div>
-          <div className="flex-[0.9] text-center whitespace-nowrap">SLA STATUS</div>
-        </div>
+      {/* Mobile Card List */}
+      <div className="md:hidden divide-y divide-slate-100 dash-divider">
+        {displayedTickets.map((row: any) => {
+          const isUnseen = isNewTicket(row.id);
+          const isNewReply = hasNewComment(row.id);
+          const customerName = row.customers
+            ? [row.customers.first_name, row.customers.last_name].filter(Boolean).join(' ')
+            : row.customer_name || '—';
+          const createdLabel = row.created_at
+            ? moment(row.created_at).format('DD MMM, hh:mm A')
+            : '—';
 
-        {/* Table Body */}
-        <div ref={scrollRef} style={{ maxHeight: '360px', overflowY: 'auto' }}>
-          {loadingState ? (
-            <div className="flex justify-center items-center h-32">
-              <Loader text="Loading tickets..." color="bg-blue-500" />
-            </div>
-          ) : displayedTickets.length > 0 ? (
-            <>
-              {displayedTickets.map((row: TicketType) => {
-                const isUnseen = isNewTicket(row.id);
-                const customerName = row.customers
-                  ? `${row.customers.first_name} ${row.customers.last_name}`
-                  : row.customer_name;
-                return (
-                  <React.Fragment key={row.id}>
-                    {/* Desktop Row */}
-                    <div
-                      onClick={() => {
-                        markTicketAsSeen(row.id);
-                        navigate(`/tickets/${row?.id}`);
-                      }}
-                      className={`hidden md:flex items-center border-b hover:cursor-pointer gap-2 border-gray-100 px-3 py-2 text-xs transition-colors ${
-                        isUnseen ? 'bg-blue-50 hover:bg-blue-100/70' : 'hover:bg-green-50'
-                      }`}
-                    >
-                      <div className="flex-[0.9]">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap ${getStatusColor(row.status || '')}`}
-                        >
-                          {formatTableTicketStatus(row.status)}
-                        </span>
-                      </div>
-
-                      <div className="flex-[1.1] flex items-center gap-1.5 min-w-0">
-                        <span className={`underline hover:text-red-600 truncate ${isUnseen ? 'font-semibold text-blue-800' : ''}`}>
-                          {row.ticket_number}
-                        </span>
-                        {isUnseen && (
-                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-700 border border-blue-200 shrink-0">
-                            NEW
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex-[2] break-words overflow-hidden">{row.subject}</div>
-
-                      <div className="flex-[1.5] truncate">{customerName}</div>
-
-                      <div className="flex-[0.9] text-center">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${getSLAStatusColor(
-                            row.sla_status || ''
-                          )}`}
-                        >
-                          {row.sla_status}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Mobile Card */}
-                    <div
-                      onClick={() => {
-                        markTicketAsSeen(row.id);
-                        navigate(`/tickets/${row?.id}`);
-                      }}
-                      className={`md:hidden border-b border-gray-100 p-3 space-y-1.5 cursor-pointer transition-colors ${
-                        isUnseen ? 'bg-blue-50/80' : 'hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getStatusColor(row.status || '')}`}
-                          >
-                            {formatTableTicketStatus(row.status)}
-                          </span>
-                          <span className="text-xs font-semibold text-blue-700 underline">#{row.ticket_number}</span>
-                          {isUnseen && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-600 text-white">
-                              NEW
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          {row.sla_status && (
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${getSLAStatusColor(
-                                row.sla_status
-                              )}`}
-                            >
-                              {row.sla_status}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <p className="text-xs font-semibold text-slate-900 line-clamp-2 break-words">{row.subject}</p>
-                      <p className="text-[11px] text-slate-500 truncate">{customerName || '—'}</p>
-                    </div>
-                  </React.Fragment>
-                );
-              })}
-
-              {/* Bottom Loader */}
-              <div className="flex justify-center items-center py-3 text-xs text-gray-500">
-                {isFetchingNextPage ? (
-                  <div className="flex justify-center gap-2 items-center py-3 text-xs text-slate-500">
-                    <InlineLoader size="sm" className="text-blue-600" />
-                    <span>Loading more...</span>
-                  </div>
-                ) : hasNextPage ? (
-                  <span className="opacity-0">Loading more...</span> // maintain height
-                ) : (
-                  <span className="text-gray-400">No more tickets</span>
+          return (
+            <div
+              key={row.id}
+              onClick={() => {
+                markTicketAsSeen(row.id);
+                navigate(`/tickets/${row.id}`);
+              }}
+              className={`py-3 space-y-1.5 cursor-pointer transition-colors ${
+                isNewReply
+                  ? 'bg-amber-50/80 px-2 rounded-xl'
+                  : isUnseen
+                    ? 'bg-indigo-50/40 px-2 rounded-xl'
+                    : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getDashboardStatusPill(
+                      row.status
+                    )}`}
+                  >
+                    {formatTableTicketStatus(row.status)}
+                  </span>
+                  <span className="dash-text-primary text-xs font-bold text-slate-900 tabular-nums">
+                    {row.ticket_number}
+                  </span>
+                </div>
+                {row.sla_status && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${getDashboardSlaPill(
+                      row.sla_status
+                    )}`}
+                  >
+                    {row.sla_status}
+                  </span>
                 )}
               </div>
-            </>
-          ) : (
-            <div className="flex justify-center items-center h-32 text-gray-500 text-xs">No tickets found.</div>
-          )}
-        </div>
+              <p className="dash-text-primary text-xs font-semibold text-slate-900 truncate">
+                {row.subject}
+              </p>
+              <div className="flex items-center justify-between text-[11px] text-slate-500 dash-text-secondary">
+                <span className="truncate">{customerName}</span>
+                <span className="shrink-0 tabular-nums">{createdLabel}</span>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

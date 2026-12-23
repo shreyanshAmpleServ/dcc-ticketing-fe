@@ -4,6 +4,7 @@ import { AuthProvider } from './AuthContext';
 import { TicketProvider } from './TicketContext';
 import { BrowserRouter } from 'react-router-dom';
 import { NotificationProvider } from './NotificationContext';
+import { ThemeProvider } from './ThemeContext';
 
 const ContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [queryClient] = React.useState(
@@ -22,15 +23,17 @@ const ContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) 
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
-          <NotificationProvider>
-            <TicketProvider>{children}</TicketProvider>
-          </NotificationProvider>
-        </AuthProvider>
-      </BrowserRouter>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <BrowserRouter>
+          <AuthProvider>
+            <NotificationProvider>
+              <TicketProvider>{children}</TicketProvider>
+            </NotificationProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 };
 

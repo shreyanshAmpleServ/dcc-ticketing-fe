@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTheme } from 'context/ThemeContext';
 import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 import {
   Bar,
@@ -129,6 +130,18 @@ const TicketReportPanel: React.FC<TicketReportPanelProps> = ({
   extraCard
 }) => {
   const navigate = useNavigate();
+  const { darkMode } = useTheme();
+  const chartGridColor = darkMode ? 'rgba(148,163,214,0.14)' : '#e2e8f0';
+  const chartTickColor = darkMode ? '#94a3b8' : '#64748b';
+  const chartTooltipStyle: React.CSSProperties = darkMode
+    ? {
+        backgroundColor: '#182142',
+        border: '1px solid rgba(148,163,214,0.24)',
+        borderRadius: '10px',
+        color: '#f1f5f9',
+        fontSize: '12px'
+      }
+    : { borderRadius: '10px', fontSize: '12px' };
   const [tableStatusFilter, setTableStatusFilter] = useState('All');
   const [tableSearch, setTableSearch] = useState('');
 
@@ -334,10 +347,10 @@ const TicketReportPanel: React.FC<TicketReportPanelProps> = ({
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyChartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: chartTickColor }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: chartTickColor }} />
+                <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: darkMode ? '#e2e8f0' : '#0f172a' }} />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
                 <Bar dataKey="open" name="Open" stackId="a" fill="#10b981" radius={[0, 0, 0, 0]} />
                 <Bar dataKey="in_progress" name="In Progress" stackId="a" fill="#3b82f6" />
@@ -356,10 +369,10 @@ const TicketReportPanel: React.FC<TicketReportPanelProps> = ({
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={yearlyChartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="year" tick={{ fontSize: 11, fill: '#64748b' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                <Tooltip />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                <XAxis dataKey="year" tick={{ fontSize: 11, fill: chartTickColor }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: chartTickColor }} />
+                <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: darkMode ? '#e2e8f0' : '#0f172a' }} />
                 <Legend wrapperStyle={{ fontSize: '12px' }} />
                 <Bar dataKey="total" name="Total" fill="#2563eb" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="sla_breached" name="Breached" fill="#ef4444" radius={[4, 4, 0, 0]} />
@@ -393,7 +406,7 @@ const TicketReportPanel: React.FC<TicketReportPanelProps> = ({
                       <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: darkMode ? '#e2e8f0' : '#0f172a' }} />
                   <Legend wrapperStyle={{ fontSize: '11px' }} />
                 </PieChart>
               </ResponsiveContainer>
@@ -409,10 +422,10 @@ const TicketReportPanel: React.FC<TicketReportPanelProps> = ({
             <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={report.priority_breakdown} layout="vertical" margin={{ top: 4, right: 16, left: 10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                  <YAxis type="category" dataKey="name" width={75} tick={{ fontSize: 11, fill: '#475569' }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: chartTickColor }} />
+                  <YAxis type="category" dataKey="name" width={75} tick={{ fontSize: 11, fill: chartTickColor }} />
+                  <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: darkMode ? '#e2e8f0' : '#0f172a' }} />
                   <Bar dataKey="count" name="Tickets" fill="#6366f1" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>

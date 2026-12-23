@@ -7,6 +7,18 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DoubleClick IT Support - Ticketing System</title>
+    <script>
+      (function () {
+        try {
+          if (window.localStorage.getItem('dashboard_dark_mode') === 'true') {
+            var root = document.documentElement;
+            root.classList.add('app-dark', 'dark');
+            root.setAttribute('data-joy-color-scheme', 'dark');
+            root.style.colorScheme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

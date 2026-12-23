@@ -37,14 +37,18 @@ export const ticketsFn = async (params: {
   page?: number;
   limit?: number;
   search?: string;
-  status?: string; // <-- optional banaya
+  status?: string; // supports single or comma-separated statuses
   reopen_count?: string;
-  priority?: string; // <-- optional banaya
-  assigned_agent_id?: number; // <-- optional banaya
-  customer_id?: number; // <-- optional banaya
+  priority?: string; // supports single or comma-separated priorities
+  sla_status?: string; // supports single or comma-separated SLA statuses
+  assigned_agent_id?: number;
+  assigned_to?: string; // e.g., 'unassigned' | 'assigned'
+  customer_id?: number;
   support_level_id?: string;
   start_date?: any;
   end_date?: any;
+  sort_by?: string;
+  sort_order?: 'asc' | 'desc' | '';
 }) => {
   try {
     const response = await axiosInstance.get('/ticket', { params });

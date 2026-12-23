@@ -1,7 +1,14 @@
 import * as React from 'react';
 import { Box, Checkbox, Sheet, Table } from '@mui/joy';
 import { CustomTableColumn, CustomTableProps, SortOrder, TableRowSelection } from './types';
-import { getRowKey, getFilteredColumns, calculatePaginationInfo, createSelectionHandlers } from './utils';
+import {
+  SELECTION_COL_WIDTH,
+  calculatePaginationInfo,
+  createSelectionHandlers,
+  getFilteredColumns,
+  getRowKey,
+  getStickyLeftMeta
+} from './utils';
 import { EnhancedTableHead } from './TableHead';
 import { EnhancedTableToolbar } from './TableToolbar';
 import { TablePaginationComponent } from './TablePagination';
@@ -20,6 +27,8 @@ const CustomTable = <T extends Record<string, any> = any>({
   },
   rowSelection,
   toolbar,
+  renderToolbar,
+  density = 'default',
   size = 'md',
   bordered = true,
   onRow,
@@ -32,7 +41,7 @@ const CustomTable = <T extends Record<string, any> = any>({
   const [orderBy, setOrderBy] = React.useState<string>('');
   const [selected, setSelected] = React.useState<React.Key[]>([]);
   const [visibleColumns, setVisibleColumns] = React.useState<string[]>(() =>
-    columns.filter(col => !col.hidden).map(col => col.key)
+    columns.filter(col => col.alwaysVisible || !col.hidden).map(col => col.key)
   );
 
   const getRowKeyFn = React.useCallback((record: T, index: number) => getRowKey(record, index, rowKey), [rowKey]);
@@ -43,7 +52,9 @@ const CustomTable = <T extends Record<string, any> = any>({
     return filtered.map((column, index) => ({
       ...column,
       // Auto-set width for actions column if not specified
-      width: column.key === 'actions' && !column.width ? 140 : column.width,
+      width: column.key === 'actions' && !column.width ? 104 : column.width,
+      // Auto-pin actions column to the right
+      fixed: column.key === 'actions' && !column.fixed ? 'right' : column.fixed,
       // Auto-center align actions column if not specified
       align: column.key === 'actions' && !column.align ? 'center' : column.align,
       // Auto-enable ellipsis for long text columns if not specified
@@ -53,6 +64,22 @@ const CustomTable = <T extends Record<string, any> = any>({
     }));
   }, [columns, visibleColumns]);
 
+  const stickyLeftMeta = React.useMemo(
+    () => getStickyLeftMeta(filteredColumns, Boolean(rowSelection), SELECTION_COL_WIDTH),
+    [filteredColumns, rowSelection]
+  );
+
+  const hasFlexColumn = React.useMemo(
+    () => filteredColumns.some(col => col.width === undefined && col.minWidth !== undefined),
+    [filteredColumns]
+  );
+
+  const totalMinTableWidth = React.useMemo(() => {
+    if (!hasFlexColumn) return undefined;
+    const colsWidth = filteredColumns.reduce((sum, col) => sum + (col.width ?? col.minWidth ?? 120), 0);
+    return (rowSelection ? SELECTION_COL_WIDTH : 0) + colsWidth;
+  }, [hasFlexColumn, filteredColumns, rowSelection]);
+
   const { handleSelectAllClick, handleClick } = React.useMemo(
     () => createSelectionHandlers(selected, setSelected, dataSource, rowSelection, getRowKeyFn),
     [selected, dataSource, rowSelection, getRowKeyFn]
@@ -61,10 +88,14 @@ const CustomTable = <T extends Record<string, any> = any>({
   const handleVisibilityChange = React.useCallback(
     (columnKey: string, visible: boolean) => {
       if (!loading) {
-        setVisibleColumns(prev => (visible ? [...prev, columnKey] : prev.filter(key => key !== columnKey)));
+        const targetCol = columns.find(col => col.key === columnKey);
+        if (!visible && targetCol?.alwaysVisible) return;
+        setVisibleColumns(prev =>
+          visible ? (prev.includes(columnKey) ? prev : [...prev, columnKey]) : prev.filter(key => key !== columnKey)
+        );
       }
     },
-    [loading]
+    [loading, columns]
   );
 
   const handleRequestSort = React.useCallback(
@@ -162,9 +193,25 @@ const CustomTable = <T extends Record<string, any> = any>({
           }}
         >
           {rowSelection && (
-            <td style={{ width: '40px', textAlign: 'center', padding: '12px 16px' }}>
+            <td
+              style={{
+                width: `${SELECTION_COL_WIDTH}px`,
+                minWidth: `${SELECTION_COL_WIDTH}px`,
+                maxWidth: `${SELECTION_COL_WIDTH}px`,
+                textAlign: 'center',
+                padding: '0 4px',
+                verticalAlign: 'middle',
+                ...(stickyLeftMeta.hasStickyLeft && {
+                  position: 'sticky',
+                  left: 0,
+                  zIndex: 2,
+                  backgroundColor: 'var(--TableCell-dataBackground, var(--joy-palette-background-surface, #ffffff))'
+                })
+              }}
+            >
               <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                 <Checkbox
+                  size="sm"
                   checked={isItemSelected}
                   disabled={checkboxProps.disabled}
                   slotProps={{
@@ -186,17 +233,28 @@ const CustomTable = <T extends Record<string, any> = any>({
             const value = (row as any)[column.dataIndex];
             const cellContent = column.render ? column.render(value, row, index) : value ?? '-';
             const CellComponent = colIndex === 0 && !rowSelection ? 'th' : 'td';
+            const isStickyRight = column.fixed === 'right' || column.key === 'actions';
+            const isStickyLeft = !isStickyRight && column.fixed === 'left';
+            const isLastStickyLeft = isStickyLeft && stickyLeftMeta.lastStickyLeftKey === column.key;
+            const resolvedAlign = column.align || (column.key === 'actions' ? 'center' : 'left');
+            const hasFlexWidth = column.width === undefined && column.minWidth !== undefined;
 
-            // Auto-wrap actions in proper container
+            // Auto-wrap actions in proper container matching column width cleanly
             const finalContent =
               column.key === 'actions' && column.render ? (
                 <Box
                   sx={{
                     display: 'flex',
-                    justifyContent: 'center',
+                    justifyContent:
+                      resolvedAlign === 'right'
+                        ? 'flex-end'
+                        : resolvedAlign === 'left'
+                          ? 'flex-start'
+                          : 'center',
                     alignItems: 'center',
-                    minWidth: '120px',
-                    flexWrap: 'nowrap'
+                    width: '100%',
+                    flexWrap: 'nowrap',
+                    gap: 0.25
                   }}
                 >
                   {column.render(value, row, index)}
@@ -208,22 +266,36 @@ const CustomTable = <T extends Record<string, any> = any>({
             return (
               <CellComponent
                 key={column.key}
+                className={isStickyRight ? 'sticky-col-right' : isLastStickyLeft ? 'sticky-col-left' : undefined}
                 {...(colIndex === 0 &&
                   !rowSelection && {
                     id: labelId,
                     scope: 'row'
                   })}
                 style={{
-                  textAlign: column.align || 'left',
-                  width: column.width,
-                  minWidth: column.width ? Math.min(column.width, 120) : undefined,
-                  maxWidth: column.width,
+                  textAlign: resolvedAlign,
+                  verticalAlign: 'middle',
+                  width: hasFlexWidth ? 'auto' : column.width,
+                  minWidth: hasFlexWidth ? column.minWidth : column.width,
+                  maxWidth: hasFlexWidth ? undefined : column.width,
                   ...(column.ellipsis && {
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
                   }),
-                  ...(column.key === 'actions' && {
+                  ...(isStickyLeft && {
+                    position: 'sticky',
+                    left: stickyLeftMeta.offsets[column.key],
+                    zIndex: 2,
+                    backgroundColor: 'var(--TableCell-dataBackground, var(--joy-palette-background-surface, #ffffff))'
+                  }),
+                  ...(isStickyRight && {
+                    position: 'sticky',
+                    right: 0,
+                    zIndex: 2,
+                    paddingLeft: '6px',
+                    paddingRight: '6px',
+                    backgroundColor: 'var(--TableCell-dataBackground, var(--joy-palette-background-surface, #ffffff))',
                     whiteSpace: 'nowrap',
                     overflow: 'visible'
                   })
@@ -236,7 +308,7 @@ const CustomTable = <T extends Record<string, any> = any>({
         </tr>
       );
     });
-  }, [loading, skeletonRows, dataSource, getRowKeyFn, selected, rowSelection, onRow, handleRowClick, filteredColumns]);
+  }, [loading, skeletonRows, dataSource, getRowKeyFn, selected, rowSelection, onRow, handleRowClick, filteredColumns, stickyLeftMeta]);
 
   const primaryColumn = React.useMemo(
     () => filteredColumns.find(col => col.key !== 'actions') || filteredColumns[0],
@@ -272,20 +344,31 @@ const CustomTable = <T extends Record<string, any> = any>({
       }}
       className={className}
     >
-      {toolbar && (
-        <EnhancedTableToolbar
-          numSelected={selected.length}
-          title={toolbar.title}
-          actions={toolbar.actions}
-          showFilter={toolbar.showFilter}
-          showColumnFilter={toolbar.showColumnFilter}
-          onDelete={selected.length > 0 ? handleDelete : undefined}
-          columns={columns as CustomTableColumn[]}
-          visibleColumns={visibleColumns}
-          onVisibilityChange={handleVisibilityChange}
-          loading={loading}
-        />
-      )}
+      {renderToolbar
+        ? renderToolbar({
+            columns: columns as CustomTableColumn<T>[],
+            visibleColumns,
+            onVisibilityChange: handleVisibilityChange,
+            setVisibleColumns,
+            numSelected: selected.length,
+            selectedKeys: selected,
+            onDelete: selected.length > 0 ? handleDelete : undefined,
+            loading
+          })
+        : toolbar && (
+            <EnhancedTableToolbar
+              numSelected={selected.length}
+              title={toolbar.title}
+              actions={toolbar.actions}
+              showFilter={toolbar.showFilter}
+              showColumnFilter={toolbar.showColumnFilter}
+              onDelete={selected.length > 0 ? handleDelete : undefined}
+              columns={columns as CustomTableColumn[]}
+              visibleColumns={visibleColumns}
+              onVisibilityChange={handleVisibilityChange}
+              loading={loading}
+            />
+          )}
 
       {/* Mobile Card List (Phone / WebView) */}
       <Box sx={{ display: { xs: 'block', md: 'none' } }}>
@@ -404,41 +487,54 @@ const CustomTable = <T extends Record<string, any> = any>({
           hoverRow={!loading}
           size={size}
           sx={{
-            '--TableCell-headBackground': 'transparent',
+            '--TableCell-headBackground': '#f8fafc',
+            '--TableCell-dataBackground': '#ffffff',
             '--TableCell-selectedBackground': theme => theme.vars.palette.success.softBg,
-            '--TableCell-paddingX': '8px',
-            '--TableCell-paddingY': '6px',
+            '--TableCell-paddingX':
+              density === 'compact' ? '6px' : density === 'comfortable' ? '14px' : '8px',
+            '--TableCell-paddingY':
+              density === 'compact' ? '4px' : density === 'comfortable' ? '11px' : '6px',
+            '--TableHeader-paddingY':
+              density === 'compact' ? '6px' : density === 'comfortable' ? '11px' : '8px',
             width: '100%',
-            minWidth: 'max-content',
-            tableLayout: 'auto',
-            // Responsive adjustments
-            '@media (max-width: 1200px)': {
-              '--TableCell-paddingX': '6px',
-              '--TableCell-paddingY': '5'
-            },
-            '@media (max-width: 768px)': {
-              '--TableCell-paddingX': '5px',
-              '--TableCell-paddingY': '3px',
-              fontSize: '0.875rem'
-            },
+            minWidth: totalMinTableWidth ? `${totalMinTableWidth}px` : 'max-content',
+            tableLayout: 'fixed',
+            borderCollapse: 'separate',
+            borderSpacing: 0,
             '& thead': {
               position: 'sticky',
               top: 0,
-              zIndex: 1,
-              backgroundColor: 'var(--joy-palette-background-surface)'
+              zIndex: 3,
+              backgroundColor: 'var(--TableCell-headBackground)'
             },
-            '& th, & td': {
+            '& thead th': {
+              padding: 'var(--TableHeader-paddingY) var(--TableCell-paddingX)',
+              whiteSpace: 'nowrap',
+              verticalAlign: 'middle',
+              borderBottom: '1px solid #e2e8f0',
+              backgroundColor: 'var(--TableCell-headBackground)'
+            },
+            '& tbody td, & tbody th': {
               padding: 'var(--TableCell-paddingY) var(--TableCell-paddingX)',
-              whiteSpace: 'nowrap'
+              whiteSpace: 'nowrap',
+              verticalAlign: 'middle',
+              borderBottom: '1px solid #f1f5f9',
+              backgroundColor: 'var(--TableCell-dataBackground)'
             },
             '& tbody tr': {
+              '--TableCell-dataBackground': '#ffffff',
+              backgroundColor: 'var(--TableCell-dataBackground)',
+              transition: 'background-color 0.15s ease',
               '&:hover': {
-                backgroundColor: 'var(--joy-palette-background-level1)'
+                '--TableCell-dataBackground': '#f8fafc',
+                backgroundColor: '#f8fafc'
               }
             },
             ...(rowSelection && {
-              '& thead th:nth-child(1)': {
-                width: '40px'
+              '& thead th:nth-of-type(1)': {
+                width: `${SELECTION_COL_WIDTH}px`,
+                minWidth: `${SELECTION_COL_WIDTH}px`,
+                maxWidth: `${SELECTION_COL_WIDTH}px`
               }
             })
           }}

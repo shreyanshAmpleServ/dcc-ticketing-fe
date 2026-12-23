@@ -26,6 +26,32 @@ export const labelDisplayedRows = ({ from, to, count }: { from: number; to: numb
   return `${from}–${to} of ${count !== -1 ? count : `more than ${to}`}`;
 };
 
+export const SELECTION_COL_WIDTH = 38;
+
+export const getStickyLeftMeta = <T>(
+  columns: CustomTableColumn<T>[],
+  hasRowSelection: boolean,
+  selectionWidth = SELECTION_COL_WIDTH
+) => {
+  const offsets: Record<string, number> = {};
+  let currentLeft = hasRowSelection ? selectionWidth : 0;
+  let lastStickyLeftKey: string | null = null;
+
+  for (const col of columns) {
+    if (col.fixed === 'left') {
+      offsets[col.key] = currentLeft;
+      currentLeft += typeof col.width === 'number' ? col.width : col.minWidth || 120;
+      lastStickyLeftKey = col.key;
+    }
+  }
+
+  return {
+    hasStickyLeft: lastStickyLeftKey !== null,
+    lastStickyLeftKey,
+    offsets
+  };
+};
+
 export const getFilteredColumns = <T>(
   columns: CustomTableColumn<T>[],
   visibleColumns: string[]

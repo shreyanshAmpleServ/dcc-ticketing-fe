@@ -122,17 +122,17 @@ const NotificationBell: React.FC = () => {
       <button
         type="button"
         onClick={() => setIsOpen(prev => !prev)}
-        className={`relative p-2 rounded-xl transition-all duration-150 ${
+        className={`dash-header-surface relative h-10 w-10 sm:h-[42px] sm:w-[42px] rounded-full flex items-center justify-center transition-all duration-150 border ${
           isOpen
-            ? 'bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-200/80'
-            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+            ? 'bg-indigo-50 text-indigo-600 border-indigo-200 ring-2 ring-indigo-200/70 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-400/40 dark:ring-indigo-500/30'
+            : 'bg-slate-50/90 text-slate-700 border-slate-200/90 hover:bg-slate-100 dark:hover:bg-[#1f294d]'
         }`}
         aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
         aria-expanded={isOpen}
       >
-        <Bell className="h-[19px] w-[19px]" strokeWidth={2} />
+        <Bell className="h-[19px] w-[19px]" strokeWidth={2.2} />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-rose-500 text-white text-[10px] leading-none rounded-full flex items-center justify-center font-bold tabular-nums ring-2 ring-white shadow-sm">
+          <span className="absolute -top-0.5 -right-0.5 min-w-[19px] h-[19px] px-1 bg-[#e11d48] text-white text-[10px] leading-none rounded-full flex items-center justify-center font-bold tabular-nums ring-2 ring-white dark:ring-[#0f1630] shadow-sm">
             {badgeLabel}
           </span>
         )}

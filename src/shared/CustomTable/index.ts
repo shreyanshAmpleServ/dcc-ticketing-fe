@@ -3,6 +3,8 @@ import CustomTable from './CustomTable';
 export type {
   CustomTableColumn,
   CustomTableProps,
+  CustomTableToolbarContext,
+  TableDensity,
   TablePagination,
   TableRowSelection,
   TableToolbar,

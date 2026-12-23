@@ -2,9 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import aivaLogo from '../assets/aiva.png';
 import Loader from './Loader';
 import {
+  ArrowLeft,
   ArrowUpRight,
   Clock,
   History,
+  Maximize2,
   MessageSquarePlus,
   Mic,
   MicOff,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import moment from 'moment';
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -52,7 +55,7 @@ function renderInlineParts(text: string) {
   return parts.map((part, pIdx) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return (
-        <strong key={pIdx} className="font-semibold text-slate-900">
+        <strong key={pIdx} className="font-semibold text-slate-900 dark:text-white">
           {part.slice(2, -2)}
         </strong>
       );
@@ -61,7 +64,7 @@ function renderInlineParts(text: string) {
       return (
         <code
           key={pIdx}
-          className="px-1 py-0.5 rounded bg-slate-100 text-slate-800 font-mono text-[11px]"
+          className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#222d59] text-slate-800 dark:text-indigo-100 font-mono text-[11px]"
         >
           {part.slice(1, -1)}
         </code>
@@ -82,7 +85,7 @@ function renderFormattedMessage(text: string, isUser = false) {
     if (bulletMatch && !isUser) {
       return (
         <div key={lineIdx} className="flex items-start gap-1.5 pl-0.5 py-0.5">
-          <span className="text-indigo-500 font-bold leading-5 shrink-0">•</span>
+          <span className="text-indigo-500 dark:text-indigo-400 font-bold leading-5 shrink-0">•</span>
           <span className="flex-1 min-w-0">{renderInlineParts(bulletMatch[1])}</span>
         </div>
       );
@@ -290,18 +293,31 @@ export function AivaChatPanel({
   const isPage = variant === 'page';
 
   const historyListContent = (
-    <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2">
-      <div className="flex items-center justify-between gap-2 px-1.5">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          24h History ({sessions.length})
-        </span>
+    <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="flex items-center gap-2">
+          {!isPage && (
+            <button
+              type="button"
+              onClick={() => setShowHistoryPanel(false)}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
+              title="Back to chat"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Chat</span>
+            </button>
+          )}
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            24h History ({sessions.length})
+          </span>
+        </div>
         <div className="flex items-center gap-2">
           {sessions.length > 0 && (
             <button
               type="button"
               disabled={isClearing}
               onClick={() => clearHistory(null)}
-              className="text-[11px] font-medium text-slate-400 hover:text-red-600 transition-colors"
+              className="text-[11px] font-medium text-slate-400 hover:text-red-600 dark:hover:text-rose-400 transition-colors"
               title="Clear all 24h chats"
             >
               Clear all
@@ -311,7 +327,7 @@ export function AivaChatPanel({
             <button
               type="button"
               onClick={() => setShowHistoryPanel(false)}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+              className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors"
               title="Close history"
             >
               <X className="h-3.5 w-3.5" />
@@ -321,24 +337,26 @@ export function AivaChatPanel({
       </div>
 
       {sessions.length === 0 ? (
-        <div className="px-3 py-8 text-center space-y-1.5">
-          <History className="h-5 w-5 text-slate-300 mx-auto" />
-          <p className="text-xs font-medium text-slate-500">No recent chats</p>
-          <p className="text-[11px] text-slate-400">
-            Chats from the last 24h appear here.
+        <div className="px-3 py-10 text-center space-y-2">
+          <div className="h-10 w-10 rounded-full bg-slate-100 dark:bg-[#1a2347] flex items-center justify-center mx-auto">
+            <History className="h-5 w-5 text-slate-400 dark:text-slate-500" />
+          </div>
+          <p className="text-xs font-medium text-slate-600 dark:text-slate-300">No recent chats</p>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            Conversations from the last 24 hours appear here.
           </p>
         </div>
       ) : (
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           {sessions.map(session => {
             const isActive = session.id === activeSessionId;
             return (
               <div
                 key={session.id}
-                className={`group flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg transition-colors cursor-pointer ${
+                className={`group flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl transition-all cursor-pointer border ${
                   isActive
-                    ? 'bg-primary-50 text-primary-800 border border-primary-200 font-medium'
-                    : 'text-slate-700 hover:bg-white border border-transparent'
+                    ? 'bg-indigo-50/90 dark:bg-indigo-500/15 text-indigo-900 dark:text-indigo-100 border-indigo-200 dark:border-indigo-400/35 font-medium shadow-sm'
+                    : 'text-slate-700 dark:text-slate-200 bg-white/70 dark:bg-[#151e3e]/70 hover:bg-white dark:hover:bg-[#1a244a] border-slate-200/70 dark:border-indigo-200/10'
                 }`}
                 onClick={() => {
                   setSelectedSessionId(session.id);
@@ -347,7 +365,7 @@ export function AivaChatPanel({
               >
                 <div className="min-w-0 flex-1">
                   <div className="text-xs truncate">{session.title}</div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">
+                  <div className="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5">
                     {moment(session.updatedAt).format('hh:mm A')} · {session.messageCount}{' '}
                     {session.messageCount === 1 ? 'msg' : 'msgs'}
                   </div>
@@ -359,7 +377,7 @@ export function AivaChatPanel({
                     e.stopPropagation();
                     clearHistory(session.id);
                   }}
-                  className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-rose-400 hover:bg-red-50 dark:hover:bg-rose-500/15 transition-colors shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100"
                   title="Delete this chat"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -376,45 +394,46 @@ export function AivaChatPanel({
     <div
       className={
         isPage
-          ? 'w-full h-full bg-white rounded-xl shadow-sm border border-gray-200 flex overflow-hidden relative'
-          : 'w-full sm:w-[460px] max-w-full h-full bg-white shadow-2xl border-l border-gray-200 flex flex-col pointer-events-auto'
+          ? 'w-full h-full bg-white dark:bg-[#0f1630] rounded-2xl shadow-sm border border-slate-200/90 dark:border-indigo-200/15 flex overflow-hidden relative'
+          : 'w-full sm:w-[440px] md:w-[460px] max-w-full h-full bg-white dark:bg-[#0f1630] shadow-[-16px_0_44px_-10px_rgba(15,23,42,0.22)] dark:shadow-[-16px_0_48px_-10px_rgba(2,6,23,0.8)] border-l border-slate-200/90 dark:border-indigo-300/15 flex flex-col pointer-events-auto'
       }
     >
       {/* Main Column */}
-      <div className="flex-1 min-w-0 flex flex-col h-full bg-slate-50/40">
-        {/* Minimal Standard Header */}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full bg-slate-50/50 dark:bg-[#0c1229]">
+        {/* Header */}
         <div
-          className={`px-4 sm:px-5 py-2.5 border-b border-gray-200 bg-white ${
-            isPage
-              ? 'flex flex-wrap items-center justify-between gap-2'
-              : 'space-y-2'
+          className={`px-4 sm:px-5 py-3 border-b border-slate-200/80 dark:border-indigo-200/15 bg-gradient-to-r from-indigo-50/70 via-white to-violet-50/50 dark:from-[#161f42] dark:via-[#121938] dark:to-[#1a1f47] ${
+            isPage ? 'flex flex-wrap items-center justify-between gap-3' : 'space-y-2.5'
           }`}
         >
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src={aivaLogo}
-                alt="Aiva"
-                className="h-8 w-8 rounded-full object-cover border border-primary-200 bg-white shrink-0"
-              />
+              <div className="relative shrink-0">
+                <img
+                  src={aivaLogo}
+                  alt="Aiva"
+                  className="h-9 w-9 rounded-full object-cover ring-2 ring-indigo-500/20 dark:ring-indigo-400/30 bg-white"
+                />
+                <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#141c3d]" />
+              </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-semibold text-gray-900 whitespace-nowrap">
+                <div className="flex items-center gap-1.5">
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight whitespace-nowrap">
                     Aiva
                   </h2>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary-50 text-primary-700 border border-primary-200/80 whitespace-nowrap shrink-0">
-                    <Clock className="h-2.5 w-2.5 text-primary-600" />
-                    24h History
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100/80 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-200 border border-indigo-200/70 dark:border-indigo-400/30 whitespace-nowrap shrink-0">
+                    <Sparkles className="h-2.5 w-2.5" />
+                    AI
                   </span>
                 </div>
-                <p className="text-[11px] text-gray-500 truncate">
-                  AI assistant for tickets, SLAs, users, and customers
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  Ticketing &amp; SLA assistant
                 </p>
               </div>
             </div>
 
             {!isPage && (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -426,19 +445,31 @@ export function AivaChatPanel({
                   }}
                   className={`p-1.5 rounded-lg border text-xs transition-colors ${
                     voiceReplyEnabled
-                      ? 'bg-primary-50 border-primary-200 text-primary-700'
-                      : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'
+                      ? 'bg-indigo-50 dark:bg-indigo-500/20 border-indigo-200 dark:border-indigo-400/40 text-indigo-700 dark:text-indigo-200'
+                      : 'border-slate-200/80 dark:border-indigo-200/15 bg-white/80 dark:bg-[#1a2347] text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#232e59]'
                   }`}
                   title={voiceReplyEnabled ? 'Mute voice replies' : 'Speak replies aloud'}
                 >
                   {voiceReplyEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                 </button>
 
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('/ai-assistant');
+                    onClose?.();
+                  }}
+                  className="p-1.5 rounded-lg border border-slate-200/80 dark:border-indigo-200/15 bg-white/80 dark:bg-[#1a2347] text-slate-500 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-200 hover:bg-slate-100 dark:hover:bg-[#232e59] transition-colors"
+                  title="Open full page"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                </button>
+
                 {onClose && (
                   <button
                     type="button"
                     onClick={onClose}
-                    className="p-1.5 rounded-lg border border-gray-200 bg-white text-gray-500 hover:text-gray-900 hover:bg-gray-50 transition-colors"
+                    className="p-1.5 rounded-lg border border-slate-200/80 dark:border-indigo-200/15 bg-white/80 dark:bg-[#1a2347] text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#232e59] transition-colors"
                     title="Close Aiva"
                   >
                     <X className="h-4 w-4" />
@@ -454,20 +485,20 @@ export function AivaChatPanel({
                 type="button"
                 disabled={isCreatingSession || isAsking}
                 onClick={() => createNewChat()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-primary-50 hover:border-primary-200 text-gray-700 hover:text-primary-700 text-xs font-medium transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200/90 dark:border-indigo-200/20 bg-white dark:bg-[#1a2347] hover:bg-indigo-50 dark:hover:bg-indigo-500/20 hover:border-indigo-200 dark:hover:border-indigo-400/40 text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-100 text-xs font-medium transition-colors whitespace-nowrap shadow-sm"
                 title="Start a new chat"
               >
-                <MessageSquarePlus className="h-3.5 w-3.5 text-primary-600" />
+                <MessageSquarePlus className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
                 <span>New Chat</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setShowHistoryPanel(prev => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors whitespace-nowrap shadow-sm ${
                   showHistoryPanel
-                    ? 'bg-primary-600 border-primary-600 text-white'
-                    : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+                    ? 'bg-indigo-600 border-indigo-600 text-white'
+                    : 'border-slate-200/90 dark:border-indigo-200/20 bg-white dark:bg-[#1a2347] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#232e59]'
                 }`}
                 title="View 24-hour chat history"
               >
@@ -476,7 +507,9 @@ export function AivaChatPanel({
                 {sessions.length > 0 && (
                   <span
                     className={`px-1.5 rounded-full text-[10px] ${
-                      showHistoryPanel ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'
+                      showHistoryPanel
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     {sessions.length}
@@ -485,7 +518,12 @@ export function AivaChatPanel({
               </button>
             </div>
 
-            {isPage && (
+            {!isPage ? (
+              <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-slate-400 dark:text-slate-400 whitespace-nowrap">
+                <Clock className="h-3 w-3" />
+                24h saved
+              </span>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
@@ -497,8 +535,8 @@ export function AivaChatPanel({
                 }}
                 className={`p-1.5 rounded-lg border text-xs transition-colors ${
                   voiceReplyEnabled
-                    ? 'bg-primary-50 border-primary-200 text-primary-700'
-                    : 'border-gray-200 bg-white text-gray-500 hover:bg-gray-50'
+                    ? 'bg-indigo-50 dark:bg-indigo-500/20 border-indigo-200 dark:border-indigo-400/40 text-indigo-700 dark:text-indigo-200'
+                    : 'border-slate-200/90 dark:border-indigo-200/20 bg-white dark:bg-[#1a2347] text-slate-500 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#232e59]'
                 }`}
                 title={voiceReplyEnabled ? 'Mute voice replies' : 'Speak replies aloud'}
               >
@@ -510,13 +548,13 @@ export function AivaChatPanel({
 
         {/* History View (drawer only) OR Active Chat View */}
         {!isPage && showHistoryPanel ? (
-          <div className="flex-1 overflow-y-auto bg-slate-50/70 flex flex-col">
+          <div className="flex-1 overflow-y-auto bg-slate-50/80 dark:bg-[#0c1229] flex flex-col">
             {historyListContent}
           </div>
         ) : (
           <>
             {/* Chat Messages */}
-            <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
+            <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4">
               <div className={isPage ? 'max-w-3xl mx-auto space-y-5' : 'space-y-4'}>
                 {historyLoading ? (
                   <Loader
@@ -527,19 +565,21 @@ export function AivaChatPanel({
                     minHeight="py-12"
                   />
                 ) : history.length === 0 ? (
-                  <div className="py-8 sm:py-12 px-2 flex flex-col items-center text-center space-y-5">
-                    <div className="space-y-2">
-                      <img
-                        src={aivaLogo}
-                        alt="Aiva"
-                        className="h-14 w-14 rounded-full mx-auto object-cover border border-primary-200 shadow-sm bg-white"
-                      />
-                      <h3 className="text-lg font-semibold text-gray-900">
+                  <div className="py-5 sm:py-8 px-1 flex flex-col items-center text-center space-y-5">
+                    <div className="space-y-2.5">
+                      <div className="relative mx-auto w-fit">
+                        <img
+                          src={aivaLogo}
+                          alt="Aiva"
+                          className="h-14 w-14 rounded-full object-cover ring-4 ring-indigo-500/15 dark:ring-indigo-400/25 shadow-md bg-white"
+                        />
+                      </div>
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                         How can I help with your tickets?
                       </h3>
-                      <p className="text-xs sm:text-sm text-gray-500 max-w-md mx-auto">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
                         Ask or speak naturally about ticket statuses, SLA breaches, agents, or
-                        customers. History is kept for 24 hours.
+                        customers.
                       </p>
                     </div>
 
@@ -554,15 +594,15 @@ export function AivaChatPanel({
                           type="button"
                           disabled={isAsking}
                           onClick={() => handleSend(item.prompt)}
-                          className="p-3 rounded-xl border border-gray-200 bg-white hover:bg-primary-50/60 hover:border-primary-300 text-left transition-all group shadow-xs"
+                          className="p-3 rounded-xl border border-slate-200/90 dark:border-indigo-200/15 bg-white dark:bg-[#151e3e] hover:bg-indigo-50/60 dark:hover:bg-indigo-500/15 hover:border-indigo-300 dark:hover:border-indigo-400/40 text-left transition-all group shadow-sm"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold text-gray-800 group-hover:text-primary-700">
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 group-hover:text-indigo-700 dark:group-hover:text-indigo-200">
                               {item.title}
                             </span>
-                            <Sparkles className="h-3.5 w-3.5 text-gray-400 group-hover:text-primary-600 shrink-0" />
+                            <Sparkles className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-300 shrink-0 transition-colors" />
                           </div>
-                          <p className="text-[11px] text-gray-500 mt-0.5 truncate">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                             {item.prompt}
                           </p>
                         </button>
@@ -575,9 +615,9 @@ export function AivaChatPanel({
                     if (isUser) {
                       return (
                         <div key={msg.id} className="flex justify-end">
-                          <div className="max-w-[82%] rounded-2xl rounded-br-sm px-4 py-2.5 bg-primary-600 text-white text-xs sm:text-sm leading-relaxed shadow-xs">
+                          <div className="max-w-[84%] rounded-2xl rounded-br-sm px-3.5 py-2.5 bg-gradient-to-br from-indigo-600 to-violet-600 text-white text-xs sm:text-[13px] leading-relaxed shadow-sm">
                             <div className="break-words">{msg.content}</div>
-                            <div className="mt-1 text-[10px] text-primary-100 text-right">
+                            <div className="mt-1 text-[10px] text-indigo-100/85 text-right">
                               {moment(msg.timestamp).format('hh:mm A')}
                             </div>
                           </div>
@@ -586,26 +626,26 @@ export function AivaChatPanel({
                     }
 
                     return (
-                      <div key={msg.id} className="flex items-start gap-3">
+                      <div key={msg.id} className="flex items-start gap-2.5">
                         <img
                           src={aivaLogo}
                           alt="Aiva"
-                          className="h-7 w-7 rounded-full object-cover border border-primary-200 bg-white shrink-0 mt-0.5"
+                          className="h-7 w-7 rounded-full object-cover ring-1 ring-indigo-200 dark:ring-indigo-400/30 bg-white shrink-0 mt-0.5"
                         />
-                        <div className="flex-1 min-w-0 space-y-1.5">
-                          <div className="rounded-2xl rounded-tl-sm px-4 py-3 bg-white border border-gray-200 text-slate-800 text-xs sm:text-[13px] leading-relaxed shadow-xs">
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <div className="rounded-2xl rounded-tl-sm px-3.5 py-3 bg-white dark:bg-[#161f40] border border-slate-200/90 dark:border-indigo-200/15 text-slate-800 dark:text-slate-100 text-xs sm:text-[13px] leading-relaxed shadow-sm">
                             <div className="space-y-0.5 break-words">
                               {renderFormattedMessage(msg.content, false)}
                             </div>
 
                             {msg.reason && (
-                              <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
+                              <div className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-400/30 text-amber-800 dark:text-amber-200 text-[11px]">
                                 <strong className="font-semibold">Note:</strong> {msg.reason}
                               </div>
                             )}
 
                             {msg.links && msg.links.length > 0 && (
-                              <div className="mt-2.5 pt-2 border-t border-gray-100 flex flex-wrap gap-1.5">
+                              <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-indigo-200/10 flex flex-wrap gap-1.5">
                                 {msg.links.map(link => (
                                   <button
                                     key={link.path}
@@ -614,7 +654,7 @@ export function AivaChatPanel({
                                       navigate(link.path);
                                       if (variant === 'drawer' && onClose) onClose();
                                     }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary-50 border border-primary-200 hover:bg-primary-100 text-primary-700 text-[11px] font-medium transition-colors"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200 dark:border-indigo-400/30 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-200 text-[11px] font-medium transition-colors"
                                   >
                                     <span>{link.label}</span>
                                     <ArrowUpRight className="h-3 w-3" />
@@ -623,7 +663,7 @@ export function AivaChatPanel({
                               </div>
                             )}
                           </div>
-                          <div className="text-[10px] text-slate-400 pl-1">
+                          <div className="text-[10px] text-slate-400 dark:text-slate-500 pl-1">
                             Aiva · {moment(msg.timestamp).format('hh:mm A')}
                           </div>
                         </div>
@@ -633,20 +673,20 @@ export function AivaChatPanel({
                 )}
 
                 {isAsking && (
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-2.5">
                     <img
                       src={aivaLogo}
                       alt="Aiva"
-                      className="h-7 w-7 rounded-full object-cover border border-primary-200 bg-white shrink-0 mt-0.5 animate-pulse"
+                      className="h-7 w-7 rounded-full object-cover ring-1 ring-indigo-200 dark:ring-indigo-400/30 bg-white shrink-0 mt-0.5 animate-pulse"
                     />
-                    <div className="rounded-2xl rounded-tl-sm px-4 py-2.5 bg-white border border-gray-200 text-xs text-slate-500">
+                    <div className="rounded-2xl rounded-tl-sm px-4 py-2.5 bg-white dark:bg-[#161f40] border border-slate-200/90 dark:border-indigo-200/15 text-xs text-slate-500 dark:text-slate-300 shadow-sm">
                       Thinking...
                     </div>
                   </div>
                 )}
 
                 {lastErrorReason && (
-                  <div className="rounded-xl px-3.5 py-2.5 text-xs bg-red-50 border border-red-200 text-red-700">
+                  <div className="rounded-xl px-3.5 py-2.5 text-xs bg-red-50 dark:bg-rose-500/10 border border-red-200 dark:border-rose-400/30 text-red-700 dark:text-rose-200">
                     <strong className="font-semibold">Question could not proceed:</strong>{' '}
                     {lastErrorReason}
                   </div>
@@ -656,11 +696,11 @@ export function AivaChatPanel({
               </div>
             </div>
 
-            {/* Floating Standard Composer */}
-            <div className="px-4 sm:px-6 pb-3 pt-2 bg-white border-t border-gray-100">
+            {/* Composer */}
+            <div className="px-4 sm:px-5 pb-3 pt-2.5 bg-white dark:bg-[#0f1630] border-t border-slate-200/80 dark:border-indigo-200/15">
               <div className={isPage ? 'max-w-3xl mx-auto' : ''}>
                 {isListening && (
-                  <div className="mb-2 px-3 py-1.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center justify-between">
+                  <div className="mb-2 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-rose-500/15 border border-red-200 dark:border-rose-400/30 text-red-700 dark:text-rose-200 text-xs font-medium flex items-center justify-between">
                     <span className="inline-flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full bg-red-600 animate-ping" />
                       Listening... Speak your ticketing question
@@ -675,7 +715,7 @@ export function AivaChatPanel({
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 px-3 py-2 rounded-2xl border border-gray-200 bg-slate-50/70 focus-within:bg-white focus-within:border-primary-500 focus-within:ring-2 focus-within:ring-primary-100 transition-all shadow-xs">
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border border-slate-200 dark:border-indigo-200/20 bg-slate-50/80 dark:bg-[#161f40] focus-within:bg-white dark:focus-within:bg-[#1a244a] focus-within:border-indigo-500 dark:focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/15 transition-all shadow-sm">
                   <input
                     type="text"
                     value={input}
@@ -686,8 +726,8 @@ export function AivaChatPanel({
                         handleSend();
                       }
                     }}
-                    placeholder="Ask Aiva about tickets, SLA, users, or customers..."
-                    className="flex-1 min-w-0 bg-transparent px-1 py-1 text-xs sm:text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                    placeholder="Ask Aiva about tickets, SLA, users..."
+                    className="flex-1 min-w-0 bg-transparent px-1 py-1.5 text-xs sm:text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
                   />
 
                   <button
@@ -697,7 +737,7 @@ export function AivaChatPanel({
                     className={`p-2 rounded-xl transition-all shrink-0 ${
                       isListening
                         ? 'bg-red-600 text-white animate-pulse'
-                        : 'text-gray-500 hover:bg-gray-200/70 hover:text-primary-700'
+                        : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/10 hover:text-indigo-600 dark:hover:text-indigo-300'
                     }`}
                     title={isListening ? 'Stop listening' : 'Speak to ask Aiva'}
                   >
@@ -708,15 +748,15 @@ export function AivaChatPanel({
                     type="button"
                     disabled={!input.trim() || isAsking}
                     onClick={() => handleSend()}
-                    className="p-2 rounded-xl bg-primary-600 hover:bg-primary-700 disabled:bg-gray-200 disabled:text-gray-400 text-white transition-colors shrink-0"
+                    className="p-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 dark:disabled:bg-slate-700/60 disabled:text-slate-400 dark:disabled:text-slate-500 text-white transition-colors shrink-0 shadow-sm"
                     title="Send question"
                   >
                     <Send className="h-4 w-4" />
                   </button>
                 </div>
 
-                <p className="text-[10px] text-center text-gray-400 mt-1.5">
-                  Aiva answers using live ticketing data · Chat history is retained for 24 hours
+                <p className="text-[10px] text-center text-slate-400 dark:text-slate-500 mt-1.5">
+                  Aiva answers using live ticketing data · 24h chat history
                 </p>
               </div>
             </div>
@@ -724,14 +764,14 @@ export function AivaChatPanel({
         )}
       </div>
 
-      {/* Right-side Collapsible History Panel in Full-Screen Mode (overlay drawer on mobile, side panel on desktop) */}
+      {/* Right-side Collapsible History Panel in Full-Screen Mode */}
       {isPage && showHistoryPanel && (
         <>
           <div
-            className="md:hidden absolute inset-0 z-20 bg-slate-900/30 backdrop-blur-[1px]"
+            className="md:hidden absolute inset-0 z-20 bg-slate-900/40 backdrop-blur-[1px]"
             onClick={() => setShowHistoryPanel(false)}
           />
-          <aside className="absolute md:static inset-y-0 right-0 z-30 md:z-auto w-[85%] max-w-[320px] md:w-80 md:max-w-none md:shrink-0 border-l border-gray-200 bg-white md:bg-slate-50/80 shadow-xl md:shadow-none flex flex-col">
+          <aside className="absolute md:static inset-y-0 right-0 z-30 md:z-auto w-[85%] max-w-[320px] md:w-80 md:max-w-none md:shrink-0 border-l border-slate-200 dark:border-indigo-200/15 bg-white dark:bg-[#111834] md:bg-slate-50/80 md:dark:bg-[#101733] shadow-xl md:shadow-none flex flex-col">
             {historyListContent}
           </aside>
         </>
@@ -743,6 +783,15 @@ export function AivaChatPanel({
 export default function AivaAssistant() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open]);
 
   return (
     <>
@@ -756,26 +805,29 @@ export default function AivaAssistant() {
           }
           setOpen(prev => !prev);
         }}
-        className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full border border-primary-200 bg-primary-50/80 hover:bg-primary-100 text-primary-800 transition-all shadow-sm"
+        className="dash-aiva-btn inline-flex items-center gap-2 h-10 sm:h-[42px] px-2.5 sm:px-3.5 rounded-full border border-indigo-200/90 bg-indigo-50/90 hover:bg-indigo-100/90 dark:bg-indigo-500/15 dark:border-indigo-400/30 dark:hover:bg-indigo-500/25 text-indigo-900 dark:text-indigo-100 transition-all shadow-sm shrink-0"
         title="Ask Aiva AI Assistant"
       >
         <span className="relative flex h-6 w-6 shrink-0">
           <img
             src={aivaLogo}
             alt="Aiva"
-            className="h-6 w-6 rounded-full object-cover border border-primary-200 bg-white"
+            className="h-6 w-6 rounded-full object-cover border border-indigo-200 dark:border-indigo-400/40 bg-white"
           />
-          <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white" />
+          <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0f1630]" />
         </span>
-        <span className="hidden sm:inline text-xs font-semibold tracking-tight">Aiva</span>
+        <span className="hidden sm:inline text-[12.5px] font-semibold tracking-tight">Aiva</span>
       </button>
 
-      {/* Non-blocking Slide-Over Aiva Drawer (keeps page behind scrollable) */}
-      {open && (
-        <div className="fixed inset-y-0 right-0 z-[70] flex justify-end pointer-events-none max-w-full">
-          <AivaChatPanel variant="drawer" isOpen={open} onClose={() => setOpen(false)} />
-        </div>
-      )}
+      {/* Non-blocking Slide-Over Aiva Drawer rendered via Portal to escape Header backdrop-blur containing block */}
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div className="fixed inset-y-0 right-0 z-[70] flex justify-end pointer-events-none max-w-full">
+            <AivaChatPanel variant="drawer" isOpen={open} onClose={() => setOpen(false)} />
+          </div>,
+          document.body
+        )}
     </>
   );
 }

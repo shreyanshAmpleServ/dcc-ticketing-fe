@@ -7,8 +7,20 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>DoubleClick IT Support - Ticketing System</title>
-    <script type="module" crossorigin src="/assets/index-5bc5bb1c.js"></script>
-    <link rel="stylesheet" href="/assets/index-cc7d0545.css">
+    <script>
+      (function () {
+        try {
+          if (window.localStorage.getItem('dashboard_dark_mode') === 'true') {
+            var root = document.documentElement;
+            root.classList.add('app-dark', 'dark');
+            root.setAttribute('data-joy-color-scheme', 'dark');
+            root.style.colorScheme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-2c624017.js"></script>
+    <link rel="stylesheet" href="/assets/index-9b93605b.css">
   </head>
   <body>
     <div id="root"></div>

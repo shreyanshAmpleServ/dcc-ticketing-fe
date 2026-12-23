@@ -9,7 +9,7 @@ import 'quill-mention';
 function App() {
   return (
     <ContextProvider>
-      <div className="min-h-screen bg-gray-50">
+      <div className="min-h-screen bg-[#f3f5fc] dark:bg-[#0b1024] text-slate-900 dark:text-slate-100 transition-colors duration-200">
         <Routers />
         <DesktopNotificationPrompt />
         <AppToaster />

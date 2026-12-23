@@ -1,6 +1,6 @@
 // ProfileMenu.tsx
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Eye, EyeOff, Lock, LogOut, Settings, UserCircle } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, Lock, LogOut, Settings, Sparkles, UserCircle } from 'lucide-react';
 import {
   Button,
   DialogContent,
@@ -31,11 +31,16 @@ export default function ProfileMenu() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [error, setError] = useState('');
+  const [avatarError, setAvatarError] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const { user, logout, isLoading } = useAuth();
 
   const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ').trim() || 'User';
-  const roleName = user?.user_role?.name || '';
+  const roleName = user?.user_role?.name || (user as { role_name?: string } | null)?.role_name || '';
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [user?.avatar]);
   const initials =
     fullName
       .split(/\s+/)
@@ -126,26 +131,34 @@ export default function ProfileMenu() {
         onClick={() => setIsOpen(prev => !prev)}
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 rounded-xl hover:bg-slate-100 transition-colors text-left"
+        className="flex items-center gap-2.5 cursor-pointer py-1 px-1.5 rounded-full hover:bg-slate-100/90 dark:hover:bg-white/[0.07] transition-colors text-left"
       >
-        {user?.avatar ? (
+        {user?.avatar && !avatarError ? (
           <img
-            className="h-8 w-8 rounded-full object-cover border border-slate-200 shrink-0"
+            className="h-10 w-10 rounded-full object-cover border-2 border-white dark:border-indigo-200/25 shadow-[0_3px_12px_rgba(30,41,82,0.12)] shrink-0"
             src={user.avatar}
             alt={fullName}
+            onError={() => setAvatarError(true)}
           />
         ) : (
-          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
+          <div className="h-10 w-10 rounded-full bg-gradient-to-br from-[#e11d48] to-[#be123c] border-2 border-white dark:border-indigo-200/25 shadow-[0_3px_12px_rgba(225,29,72,0.22)] text-white flex items-center justify-center text-xs font-bold shrink-0">
             {initials}
           </div>
         )}
         <div className="hidden md:block leading-tight">
-          <p className="text-sm font-semibold capitalize text-slate-900 max-w-[140px] truncate">{fullName}</p>
-          {roleName && <p className="text-[11px] text-slate-500 capitalize">{roleName}</p>}
+          <p className="dash-text-primary text-[13px] font-bold capitalize text-slate-900 max-w-[155px] truncate">
+            {fullName}
+          </p>
+          {roleName && (
+            <p className="dash-text-secondary text-[11px] font-medium text-slate-500 capitalize mt-0.5">
+              {roleName}
+            </p>
+          )}
         </div>
         <ChevronDown
-          size={15}
-          className={`hidden sm:block text-slate-400 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
+          size={16}
+          strokeWidth={2.2}
+          className={`hidden sm:block text-slate-600 dash-text-secondary ml-0.5 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
         />
       </button>
 
@@ -172,6 +185,16 @@ export default function ProfileMenu() {
               >
                 <UserCircle size={17} />
                 Profile
+              </ListItemButton>
+              <ListItemButton
+                sx={{ gap: 1.5, fontSize: '0.875rem' } as any}
+                onClick={() => {
+                  navigate('/ai-assistant');
+                  setIsOpen(false);
+                }}
+              >
+                <Sparkles size={17} />
+                Aiva Assistant
               </ListItemButton>
               <ListItemButton
                 sx={{ gap: 1.5, fontSize: '0.875rem' } as any}
@@ -210,12 +233,12 @@ export default function ProfileMenu() {
       {/* Change Password Modal */}
       <Modal open={showPasswordModal} onClose={() => setShowPasswordModal(false)}>
         <ModalDialog sx={{ maxWidth: 600, minWidth: 450, borderRadius: 'xl', p: 0, overflow: 'hidden' }}>
-          <div className="bg-gradient-to-br from-blue-400 via-blue-200 to-purple-300 p-6 text-black">
-            <DialogTitle sx={{ color: 'black', fontSize: '1.25rem', fontWeight: 600 } as any}>
+          <div className="bg-gradient-to-br from-blue-400 via-blue-200 to-purple-300 p-6 text-slate-900 dark:text-white">
+            <DialogTitle sx={{ color: 'inherit', fontSize: '1.25rem', fontWeight: 600 } as any}>
               <Lock className="inline !font-bold mr-2 mb-1" size={24} />
               Change Password
             </DialogTitle>
-            <p className="text-sm text-black mt-1">Enter your new password below</p>
+            <p className="text-sm text-slate-800 dark:text-indigo-100 mt-1">Enter your new password below</p>
           </div>
 
           <DialogContent sx={{ p: 3 } as any}>

@@ -2,6 +2,7 @@ import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import React from 'react';
 import toast, { resolveValue, Toast, ToastBar, Toaster, ToastPosition, ToastType } from 'react-hot-toast';
 import { AndroidCircularProgress } from 'components/Loader';
+import { useTheme } from 'context/ThemeContext';
 import { useIsPhoneView } from 'utils/mobileView';
 
 interface ToastVisualTheme {
@@ -78,6 +79,7 @@ function renderToastBadge(t: Toast, theme: ToastVisualTheme, isPhone: boolean): 
 
 const AppToaster: React.FC = () => {
   const isPhone = useIsPhoneView();
+  const { darkMode } = useTheme();
   const position: ToastPosition = isPhone ? 'bottom-center' : 'top-right';
 
   return (
@@ -109,12 +111,14 @@ const AppToaster: React.FC = () => {
             toast={t}
             position={position}
             style={{
-              background: 'rgba(255, 255, 255, 0.97)',
+              background: darkMode ? 'rgba(22, 31, 64, 0.97)' : 'rgba(255, 255, 255, 0.97)',
               backdropFilter: 'blur(8px)',
-              color: '#0f172a',
-              border: '1px solid #e2e8f0',
+              color: darkMode ? '#f1f5f9' : '#0f172a',
+              border: darkMode ? '1px solid rgba(148, 163, 214, 0.22)' : '1px solid #e2e8f0',
               borderLeft: `3px solid ${theme.accentColor}`,
-              boxShadow: theme.shadow,
+              boxShadow: darkMode
+                ? '0 16px 36px -10px rgba(2, 6, 23, 0.65), 0 4px 12px -2px rgba(2, 6, 23, 0.45)'
+                : theme.shadow,
               borderRadius: isPhone ? '18px' : '14px',
               padding: isPhone ? '10px 12px' : '10px 12px',
               maxWidth: isPhone ? 'min(390px, calc(100vw - 32px))' : '400px',

@@ -88,7 +88,7 @@ const ImportDrawer: React.FC<ImportDrawerProps> = ({
           sx: {
             width: { xs: '100%', sm: 480 },
             maxWidth: '100vw',
-            bgcolor: '#ffffff',
+            bgcolor: 'background.surface',
             p: 0,
             display: 'flex',
             flexDirection: 'column'

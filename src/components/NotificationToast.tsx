@@ -146,7 +146,7 @@ const NotificationToast: React.FC<NotificationToastProps> = ({
             <Icon className="h-[19px] w-[19px]" style={{ color: meta.accentColor }} strokeWidth={2.1} />
             {meta.pulse && (
               <span
-                className="absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white"
+                className="absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-white dark:ring-[#141b36]"
                 style={{ backgroundColor: meta.accentColor }}
               />
             )}

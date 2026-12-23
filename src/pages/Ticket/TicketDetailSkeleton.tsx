@@ -1,8 +1,13 @@
+import { useLayout } from 'context/LayoutSideBarContext';
+
 const TicketDetailSkeleton = () => {
+  const { sidebarCollapsed } = useLayout();
   return (
     <div className="space-y-5 pt-16">
       {/* Sticky Top Command Bar Skeleton */}
-      <div className="fixed top-16 left-0 right-0 md:left-64 z-30 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
+      <div
+        className={`fixed top-[70px] left-0 right-0 ${sidebarCollapsed ? 'md:left-[76px]' : 'md:left-[228px]'} z-20 bg-white border-b border-slate-200 px-4 sm:px-6 py-3 transition-all duration-300`}
+      >
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-8 h-8 skeleton-shimmer rounded-lg shrink-0" />

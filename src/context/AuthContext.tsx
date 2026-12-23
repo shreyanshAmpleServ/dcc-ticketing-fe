@@ -4,7 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUserFn, loginFn, logoutFn, type LoginCredentials } from 'services/authentication';
 import { myPermissionsFn } from 'services/Roles';
 import { User } from 'types/index';
-import { clearAuthSession, getAuthToken, setAuthSession } from 'utils/authStorage';
+import { clearAuthSession, getAuthToken, setAuthSession, updateStoredUser } from 'utils/authStorage';
 import { isAdminUser } from 'utils/isAdminUser';
 import { unregisterWebPushToken } from 'utils/webPush';
 
@@ -76,6 +76,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     onSuccess: (data, variables) => {
       setAuthSession(data.token, data.user, variables.rememberMe);
       queryClient.setQueryData(authKeys.user(), { user: data.user });
+      queryClient.invalidateQueries({ queryKey: authKeys.user() });
       navigate('/dashboard', { replace: true });
     },
     onError: error => {
@@ -111,6 +112,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const currentUser = user?.user || null;
+
+  useEffect(() => {
+    if (hasToken && currentUser) {
+      updateStoredUser(currentUser);
+    }
+  }, [hasToken, currentUser]);
 
   const { data: myPermsData, isLoading: permissionsLoading } = useQuery({
     queryKey: ['my-permissions', currentUser?.id],

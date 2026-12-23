@@ -1,12 +1,16 @@
 import * as React from 'react';
 import { Box, Skeleton } from '@mui/joy';
 import { SkeletonRowProps } from './types';
-import { getSkeletonHeight, getSkeletonWidth } from './utils';
+import { SELECTION_COL_WIDTH, getSkeletonHeight, getSkeletonWidth, getStickyLeftMeta } from './utils';
 
 export const SkeletonRow = React.memo<SkeletonRowProps>(({ columns, visibleColumns, rowSelection, size = 'md' }) => {
   const filteredColumns = React.useMemo(
     () => columns.filter(column => visibleColumns.includes(column.key)),
     [columns, visibleColumns]
+  );
+  const stickyLeftMeta = React.useMemo(
+    () => getStickyLeftMeta(filteredColumns, Boolean(rowSelection), SELECTION_COL_WIDTH),
+    [filteredColumns, rowSelection]
   );
 
   const skeletonHeight = React.useMemo(() => getSkeletonHeight(size), [size]);
@@ -14,14 +18,67 @@ export const SkeletonRow = React.memo<SkeletonRowProps>(({ columns, visibleColum
   return (
     <tr>
       {rowSelection && (
-        <td>
-          <Skeleton variant="rectangular" width={16} height={16} sx={{ borderRadius: '2px' }} />
+        <td
+          style={{
+            width: `${SELECTION_COL_WIDTH}px`,
+            minWidth: `${SELECTION_COL_WIDTH}px`,
+            maxWidth: `${SELECTION_COL_WIDTH}px`,
+            textAlign: 'center',
+            padding: '0 4px',
+            ...(stickyLeftMeta.hasStickyLeft && {
+              position: 'sticky',
+              left: 0,
+              zIndex: 2,
+              backgroundColor: 'var(--TableCell-dataBackground, var(--joy-palette-background-surface, #ffffff))'
+            })
+          }}
+        >
+          <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <Skeleton variant="rectangular" width={16} height={16} sx={{ borderRadius: '4px' }} />
+          </Box>
         </td>
       )}
-      {filteredColumns.map(column => (
-        <td key={column.key} style={{ textAlign: column.align || 'left' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Box sx={{ flex: 1 }}>
+      {filteredColumns.map(column => {
+        const isStickyRight = column.fixed === 'right' || column.key === 'actions';
+        const isStickyLeft = !isStickyRight && column.fixed === 'left';
+        const isLastStickyLeft = isStickyLeft && stickyLeftMeta.lastStickyLeftKey === column.key;
+        const resolvedAlign = column.align || (column.key === 'actions' ? 'center' : 'left');
+        const resolvedWidth = column.key === 'actions' && !column.width ? 104 : column.width;
+        const hasFlexWidth = resolvedWidth === undefined && column.minWidth !== undefined;
+        return (
+          <td
+            key={column.key}
+            className={isStickyRight ? 'sticky-col-right' : isLastStickyLeft ? 'sticky-col-left' : undefined}
+            style={{
+              textAlign: resolvedAlign,
+              width: hasFlexWidth ? 'auto' : resolvedWidth,
+              minWidth: hasFlexWidth ? column.minWidth : resolvedWidth,
+              maxWidth: hasFlexWidth ? undefined : resolvedWidth,
+              verticalAlign: 'middle',
+              ...(isStickyRight && {
+                position: 'sticky',
+                right: 0,
+                zIndex: 2,
+                paddingLeft: '6px',
+                paddingRight: '6px',
+                backgroundColor: 'var(--TableCell-dataBackground, var(--joy-palette-background-surface, #ffffff))'
+              }),
+              ...(isStickyLeft && {
+                position: 'sticky',
+                left: stickyLeftMeta.offsets[column.key],
+                zIndex: 2,
+                backgroundColor: 'var(--TableCell-dataBackground, var(--joy-palette-background-surface, #ffffff))'
+              })
+            }}
+          >
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: resolvedAlign === 'center' ? 'center' : resolvedAlign === 'right' ? 'flex-end' : 'flex-start',
+                gap: 1
+              }}
+            >
               <Skeleton
                 variant="rectangular"
                 height={skeletonHeight}
@@ -29,9 +86,9 @@ export const SkeletonRow = React.memo<SkeletonRowProps>(({ columns, visibleColum
                 sx={{ borderRadius: '4px' }}
               />
             </Box>
-          </Box>
-        </td>
-      ))}
+          </td>
+        );
+      })}
     </tr>
   );
 });

@@ -10,6 +10,7 @@ export interface CustomTableColumn<T = any> {
   dataIndex: keyof T;
   title: string;
   width?: number;
+  minWidth?: number;
   align?: TableAlign;
   sortable?: boolean;
   render?: (value: any, record: T, index: number) => React.ReactNode;
@@ -19,6 +20,7 @@ export interface CustomTableColumn<T = any> {
   fixed?: 'left' | 'right';
   ellipsis?: boolean;
   hidden?: boolean;
+  alwaysVisible?: boolean;
   priority?: 'high' | 'medium' | 'low';
 }
 
@@ -67,6 +69,19 @@ export interface TableScroll {
   y?: number | string;
 }
 
+export type TableDensity = 'compact' | 'default' | 'comfortable';
+
+export interface CustomTableToolbarContext<T = any> {
+  columns: CustomTableColumn<T>[];
+  visibleColumns: string[];
+  onVisibilityChange: (columnKey: string, visible: boolean) => void;
+  setVisibleColumns: React.Dispatch<React.SetStateAction<string[]>>;
+  numSelected: number;
+  selectedKeys: React.Key[];
+  onDelete?: () => void;
+  loading: boolean;
+}
+
 export interface CustomTableProps<T = any> {
   columns: CustomTableColumn<T>[];
   dataSource: T[];
@@ -76,6 +91,8 @@ export interface CustomTableProps<T = any> {
   rowSelection?: TableRowSelection<T>;
   title?: string;
   toolbar?: TableToolbar;
+  renderToolbar?: (ctx: CustomTableToolbarContext<T>) => React.ReactNode;
+  density?: TableDensity;
   size?: TableSize;
   bordered?: boolean;
   onRow?: (record: T, index: number) => TableRowProps;

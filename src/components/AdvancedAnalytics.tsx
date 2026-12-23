@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from 'context/AuthContext';
+import { useTheme } from 'context/ThemeContext';
 import { format } from 'date-fns';
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
@@ -216,6 +217,18 @@ const TableSkeleton: React.FC = () => (
 const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
+  const { darkMode } = useTheme();
+  const chartGridColor = darkMode ? 'rgba(148,163,214,0.14)' : '#e2e8f0';
+  const chartTickColor = darkMode ? '#94a3b8' : '#64748b';
+  const chartTooltipStyle: React.CSSProperties = darkMode
+    ? {
+        backgroundColor: '#182142',
+        border: '1px solid rgba(148,163,214,0.24)',
+        borderRadius: '10px',
+        color: '#f1f5f9',
+        fontSize: '12px'
+      }
+    : { borderRadius: '10px', fontSize: '12px' };
   const isAdmin = isAdminUser(authUser);
 
   const [timeRange, setTimeRange] = useState<TimeRange>('30d');
@@ -838,14 +851,14 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={trendData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} minTickGap={18} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: chartTickColor }} minTickGap={18} />
                     <YAxis
                       allowDecimals={selectedMetric !== 'tickets'}
-                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      tick={{ fontSize: 11, fill: chartTickColor }}
                       tickFormatter={v => (selectedMetric === 'sla' ? `${v}%` : selectedMetric === 'art' ? `${v}h` : String(v))}
                     />
-                    <Tooltip formatter={v => tooltipFormatter(v)} />
+                    <Tooltip formatter={v => tooltipFormatter(v)} contentStyle={chartTooltipStyle} itemStyle={{ color: darkMode ? '#e2e8f0' : '#0f172a' }} />
                     <Area
                       type="monotone"
                       dataKey="value"
@@ -897,7 +910,7 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
                           <Cell key={`cell-${i}`} fill={entry.color} />
                         ))}
                       </Pie>
-                      <Tooltip formatter={(val: any, name: any) => [`${val} tickets`, name]} />
+                      <Tooltip formatter={(val: any, name: any) => [`${val} tickets`, name]} contentStyle={chartTooltipStyle} itemStyle={{ color: darkMode ? '#e2e8f0' : '#0f172a' }} />
                       <Legend
                         verticalAlign="bottom"
                         wrapperStyle={{ fontSize: '12px' }}
@@ -1001,10 +1014,10 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={hourlySeries} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="hour" tick={{ fontSize: 11, fill: '#64748b' }} interval={2} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                    <XAxis dataKey="hour" tick={{ fontSize: 11, fill: chartTickColor }} interval={2} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: chartTickColor }} />
+                    <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: darkMode ? '#e2e8f0' : '#0f172a' }} />
                     <Bar dataKey="tickets" name="Tickets Created" fill="#f59e0b" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -1031,10 +1044,10 @@ const AdvancedAnalytics: React.FC<{ tickets?: any[] }> = () => {
                 <div className="h-64">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={agentsList} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} />
-                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} />
-                      <Tooltip />
+                      <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: chartTickColor }} />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: chartTickColor }} />
+                      <Tooltip contentStyle={chartTooltipStyle} itemStyle={{ color: darkMode ? '#e2e8f0' : '#0f172a' }} />
                       <Legend wrapperStyle={{ fontSize: '11px' }} />
                       <Bar dataKey="totalTickets" fill="#94a3b8" name="Assigned" radius={[3, 3, 0, 0]} />
                       <Bar dataKey="resolvedTickets" fill="#2563eb" name="Resolved/Closed" radius={[3, 3, 0, 0]} />

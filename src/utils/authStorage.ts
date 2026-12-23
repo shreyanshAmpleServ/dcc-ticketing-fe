@@ -12,6 +12,15 @@ export const setAuthSession = (token: string, user: unknown, rememberMe: boolean
   storage.setItem(AUTH_USER_KEY, JSON.stringify(user));
 };
 
+export const updateStoredUser = (user: unknown): void => {
+  if (!user) return;
+  if (localStorage.getItem(AUTH_TOKEN_KEY)) {
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+  } else if (sessionStorage.getItem(AUTH_TOKEN_KEY)) {
+    sessionStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+  }
+};
+
 export const clearAuthSession = (): void => {
   localStorage.removeItem(AUTH_TOKEN_KEY);
   localStorage.removeItem(AUTH_USER_KEY);

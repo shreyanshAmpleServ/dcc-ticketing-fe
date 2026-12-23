@@ -1180,8 +1180,8 @@ export default function TicketDetail() {
       {/* PINNED TOP WORKSPACE COMMAND BAR */}
       <div
         ref={headerBarRef}
-        className={`fixed top-16 right-0 left-0 ${sidebarCollapsed ? 'md:left-16' : 'md:left-64'
-          } z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-xs transition-all duration-300`}
+        className={`fixed top-[70px] right-0 left-0 ${sidebarCollapsed ? 'md:left-[76px]' : 'md:left-[228px]'
+          } z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-xs transition-all duration-300`}
       >
         <div
           className={`px-3 sm:px-5 py-2 flex flex-col gap-2 ${sidebarCollapsed
@@ -1419,10 +1419,9 @@ export default function TicketDetail() {
         </div>
       </div>
 
-      {/* Dynamic Spacer matching exact fixed header height */}
+      {/* Dynamic Spacer matching exact fixed header height (accounts for main pt-4) */}
       <div
-        className="-mt-0.5 sm:-mt-1"
-        style={{ height: Math.max(headerHeight, 48) }}
+        style={{ height: Math.max(headerHeight - 8, 36) }}
         aria-hidden="true"
       />
 
@@ -1991,12 +1990,12 @@ export default function TicketDetail() {
 
           {/* 3. PINNED BOTTOM REPLY COMPOSER (ALWAYS VISIBLE AT BOTTOM) */}
           <section
-            className={`fixed bottom-2 z-30 bg-white rounded-xl shadow-xl border border-slate-200 transition-all duration-300 left-3 right-3 ${sidebarCollapsed ? 'md:left-20' : 'md:left-[17rem]'
+            className={`fixed bottom-2 z-20 bg-white rounded-xl shadow-xl border border-slate-200 transition-all duration-300 left-3 right-3 ${sidebarCollapsed ? 'md:left-[100px]' : 'md:left-[252px]'
               } ${showRightSidebar
                 ? sidebarCollapsed
-                  ? 'md:right-4 lg:right-[22rem]'
-                  : 'md:right-4 xl:right-[22rem]'
-                : 'md:right-4'
+                  ? 'md:right-6 lg:right-[22.5rem]'
+                  : 'md:right-6 xl:right-[22.5rem]'
+                : 'md:right-6'
               }`}
           >
             <div ref={composerRef}>
@@ -2667,16 +2666,22 @@ export default function TicketDetail() {
         )}
         {(showRightSidebar || mobileDrawerOpen) && (
           <aside
+            style={
+              {
+                '--td-sticky-top': `${70 + headerHeight + 12}px`,
+                '--td-sticky-max-h': `calc(100vh - ${70 + headerHeight + 24}px)`
+              } as React.CSSProperties
+            }
             className={`min-w-0 ${mobileDrawerOpen
               ? `fixed inset-y-0 right-0 z-50 w-[88vw] max-w-[380px] bg-slate-50 shadow-2xl flex flex-col overflow-hidden ${sidebarCollapsed
                 ? showRightSidebar
-                  ? 'lg:static lg:inset-auto lg:z-auto lg:w-auto lg:max-w-none lg:bg-transparent lg:shadow-none lg:overflow-visible lg:space-y-3.5'
+                  ? 'lg:sticky lg:top-[var(--td-sticky-top)] lg:max-h-[var(--td-sticky-max-h)] lg:inset-auto lg:z-10 lg:w-auto lg:max-w-none lg:bg-transparent lg:shadow-none lg:flex lg:flex-col lg:overflow-hidden lg:gap-3'
                   : 'lg:hidden'
                 : showRightSidebar
-                  ? 'xl:static xl:inset-auto xl:z-auto xl:w-auto xl:max-w-none xl:bg-transparent xl:shadow-none xl:overflow-visible xl:space-y-3.5'
+                  ? 'xl:sticky xl:top-[var(--td-sticky-top)] xl:max-h-[var(--td-sticky-max-h)] xl:inset-auto xl:z-10 xl:w-auto xl:max-w-none xl:bg-transparent xl:shadow-none xl:flex xl:flex-col xl:overflow-hidden xl:gap-3'
                   : 'xl:hidden'
               }`
-              : `hidden space-y-3.5 ${sidebarCollapsed ? 'lg:block' : 'xl:block'}`
+              : `hidden ${sidebarCollapsed ? 'lg:flex lg:flex-col lg:sticky lg:top-[var(--td-sticky-top)] lg:max-h-[var(--td-sticky-max-h)] lg:overflow-hidden lg:gap-3' : 'xl:flex xl:flex-col xl:sticky xl:top-[var(--td-sticky-top)] xl:max-h-[var(--td-sticky-max-h)] xl:overflow-hidden xl:gap-3'}`
               }`}
           >
             <div className="flex items-center justify-between px-4 py-3 lg:px-3 lg:py-2 bg-white border-b lg:border border-slate-200 lg:rounded-xl shadow-xs shrink-0">
@@ -2701,7 +2706,7 @@ export default function TicketDetail() {
               </button>
             </div>
 
-            <div className={`flex-1 overflow-y-auto p-3.5 space-y-3.5 ${sidebarCollapsed ? 'lg:p-0 lg:overflow-visible' : 'xl:p-0 xl:overflow-visible'}`}>
+            <div className={`flex-1 min-h-0 overflow-y-auto overscroll-contain mention-scroll p-3.5 space-y-3.5 ${sidebarCollapsed ? 'lg:p-0 lg:pr-1 lg:pb-2' : 'xl:p-0 xl:pr-1 xl:pb-2'}`}>
 
               {/* 1. Quick Actions */}
               <TicketActions
@@ -3184,7 +3189,7 @@ export default function TicketDetail() {
       </div>
 
       {/* CLEAN FLOATING SCROLL HELPERS (Mobile/compact only when outer page scrolls) */}
-      <div className="fixed bottom-20 right-4 z-30 flex flex-col gap-2 lg:hidden">
+      <div className="fixed bottom-20 right-4 z-20 flex flex-col gap-2 lg:hidden">
         {showScrollTop && (
           <button
             type="button"
