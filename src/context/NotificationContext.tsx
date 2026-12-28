@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { io, Socket } from 'socket.io-client';
 import { useAuth } from './AuthContext';
+import { getAuthToken } from 'utils/authStorage';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   enableWebPushForUser,
@@ -654,7 +655,9 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         return;
       }
 
+    const authToken = getAuthToken();
     const socket = io(SOCKET_URL, {
+      auth: authToken ? { token: authToken } : undefined,
       transports: ['polling', 'websocket'],
       withCredentials: true,
       reconnection: true,

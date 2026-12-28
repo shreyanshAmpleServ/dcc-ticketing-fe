@@ -26,9 +26,8 @@ const getSlaBadgeClasses = (sla?: string | null) => {
 
 const htmlToPlainText = (html: string = ''): string => {
   if (!html) return '';
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  return (div.textContent || '').replace(/\s+/g, ' ').trim();
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
 };
 
 const truncateWords = (text: string, maxWords: number) => {

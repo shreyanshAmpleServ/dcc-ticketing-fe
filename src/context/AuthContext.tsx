@@ -64,7 +64,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   });
 
   useEffect(() => {
-    if (error && hasToken) {
+    if (error && hasToken && (error as any)?.status === 401) {
       clearAuthSession();
       queryClient.clear();
       navigate('/login', { replace: true });

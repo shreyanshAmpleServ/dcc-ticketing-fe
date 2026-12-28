@@ -15,6 +15,7 @@ import CustomTable, { CustomTableColumn } from 'shared/CustomTable';
 import SignatureEditor from 'shared/SignatureEditor';
 import { MicroService } from 'types';
 import { isAdminUser } from 'utils/isAdminUser';
+import { sanitizeHtml } from 'utils/sanitizeHtml';
 
 const stripHtml = (html: string) =>
   (html || '')
@@ -427,7 +428,7 @@ const MicroServicesSettings: React.FC = () => {
 
           <div
             className="prose prose-sm max-w-none p-3.5 rounded-lg border border-gray-200 bg-gray-50/70 text-sm text-gray-800"
-            dangerouslySetInnerHTML={{ __html: previewItem?.description || '' }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(previewItem?.description) }}
           />
 
           <div className="flex justify-end pt-3">

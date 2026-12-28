@@ -28,7 +28,7 @@ const EmailConfigurationsManagement = () => {
   const pagination = data?.pagination;
 
   // Delete mutation
-  const { mutate: deleteConfig } = useMutation({
+  const { mutateAsync: deleteConfig } = useMutation({
     mutationFn: deleteEmailConfigurationFn,
     onSuccess: res => {
       toast.success(res.message || 'Deleted successfully');

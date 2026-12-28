@@ -16,6 +16,7 @@ import {
 import React, { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { userReportFn } from 'services/users';
+import { sanitizeHtml } from 'utils/sanitizeHtml';
 
 const UserDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -255,7 +256,7 @@ const UserDetail: React.FC = () => {
               (user.signature.replace(/<[^>]*>/g, '').trim() || /<img\s/i.test(user.signature)) ? (
                 <div
                   className="prose prose-sm max-w-none text-xs text-slate-700"
-                  dangerouslySetInnerHTML={{ __html: user.signature }}
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(user.signature) }}
                 />
               ) : (
                 <p className="text-xs text-slate-400 italic">No email signature configured.</p>

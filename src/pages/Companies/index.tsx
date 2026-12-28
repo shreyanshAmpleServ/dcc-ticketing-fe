@@ -16,6 +16,7 @@ import { useState } from 'react';
 import { companiesFn } from 'services/Companies';
 import { Company } from 'types/Companies';
 import ManageCompany from './ManageCompany';
+import { sanitizeHtml } from 'utils/sanitizeHtml';
 
 const isCompanyActive = (val: boolean | string | undefined) =>
   val === true || val === 'Y' || val === 'true';
@@ -250,7 +251,7 @@ const CompanyManagement = () => {
                 {hasSignatureHtml(company.signature) ? (
                   <div
                     className="prose prose-sm max-w-none p-3.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-700 overflow-x-auto"
-                    dangerouslySetInnerHTML={{ __html: company.signature || '' }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(company.signature) }}
                   />
                 ) : (
                   <div className="p-4 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-400 text-center">
@@ -272,7 +273,7 @@ const CompanyManagement = () => {
                 {hasSignatureHtml(company.footer) ? (
                   <div
                     className="prose prose-sm max-w-none p-3.5 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-700 overflow-x-auto"
-                    dangerouslySetInnerHTML={{ __html: company.footer || '' }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(company.footer) }}
                   />
                 ) : (
                   <div className="p-4 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-400 text-center">

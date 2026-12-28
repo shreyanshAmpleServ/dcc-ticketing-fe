@@ -1,6 +1,7 @@
 import { User } from 'lucide-react';
 import moment from 'moment';
 import { supportLevelOptions } from 'pages/Ticket/ManageTickets';
+import { sanitizeHtml, sanitizeSafeHref } from 'utils/sanitizeHtml';
 
 interface PrintTicketProps {
   ticket: any;
@@ -15,8 +16,15 @@ interface PrintTicketProps {
 //     .trim();
 
 export default function PrintTicket({ ticket, conversations, includeInternal = false }: PrintTicketProps) {
-  const printableComments = conversations
-    .filter(c => c?.comment_type !== 'System' && (includeInternal || !c.is_internal))
+  if (!ticket) return null;
+
+  const isInternalComment = (c: any) =>
+    c?.is_internal === true || (c?.comment_type || '').toLowerCase() === 'internal';
+  const isSystemComment = (c: any) =>
+    (c?.comment_type || '').toLowerCase() === 'system';
+
+  const printableComments = (conversations || [])
+    .filter(c => !isSystemComment(c) && (includeInternal || !isInternalComment(c)))
     .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
   const parseAttachments = (data: any): string[] => {
@@ -390,7 +398,7 @@ export default function PrintTicket({ ticket, conversations, includeInternal = f
           <h2>Description</h2>
           <div
             className="description-content comment-body mail-description "
-            dangerouslySetInnerHTML={{ __html: ticket?.description || 'No description provided.' }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(ticket?.description || 'No description provided.') }}
           />
         </section>
 
@@ -405,8 +413,8 @@ export default function PrintTicket({ ticket, conversations, includeInternal = f
           ) : (
             printableComments.map(
               (c: any, idx: number) =>
-                c?.comment_type !== 'System' && (
-                  <div key={idx} className={`comment ${c.is_internal ? 'internal' : 'public'}`}>
+                !isSystemComment(c) && (
+                  <div key={idx} className={`comment ${isInternalComment(c) ? 'internal' : 'public'}`}>
                     <div className="comment-header">
                       <div className="comment-header-user">
                         {c?.ticket_comment_customers ? (
@@ -429,7 +437,7 @@ export default function PrintTicket({ ticket, conversations, includeInternal = f
                         </span>
                         <span className="comment-date">{moment(c.created_at).calendar()}</span>
                       </div>
-                      {c.is_internal ? (
+                      {isInternalComment(c) ? (
                         <span className="badge">Internal</span>
                       ) : (
                         <span className="badge-public">Public</span>
@@ -438,17 +446,17 @@ export default function PrintTicket({ ticket, conversations, includeInternal = f
 
                     <div
                       className="comment-body mail-description hide-scroller"
-                      dangerouslySetInnerHTML={{ __html: c?.comment_text || '' }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeHtml(c?.comment_text || '') }}
                     />
 
                     {/* Attachments */}
-                    {parseAttachments(c.attachment_urls) && parseAttachments(c.attachment_urls) && (
+                    {parseAttachments(c.attachment_urls).length > 0 && (
                       <div className="attachments">
                         <strong>📎 Attachments:</strong>
                         <ul>
                           {parseAttachments(c.attachment_urls).map((url: string, i: number) => (
                             <li key={i}>
-                              <a href={url}>{url.split('/').pop()}</a>
+                              <a href={sanitizeSafeHref(url)} rel="noopener noreferrer">{url.split('/').pop()}</a>
                             </li>
                           ))}
                         </ul>

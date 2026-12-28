@@ -116,12 +116,15 @@ export default function CustomEditor({
     }
   });
 
-  // Update editor height when expanded state toggles
+  // Update editor height when expanded state toggles while preserving handleKeyDown/handlePaste
   useEffect(() => {
     if (!editor) return;
+    const prevProps = editor.options.editorProps || {};
     editor.setOptions({
       editorProps: {
+        ...prevProps,
         attributes: {
+          ...(typeof prevProps.attributes === 'object' ? prevProps.attributes : {}),
           class: `${
             expanded ? 'min-h-[190px] max-h-[360px]' : 'min-h-[52px] max-h-[115px]'
           } overflow-y-auto px-3 py-2 outline-none focus:outline-none prose prose-sm max-w-none text-xs sm:text-sm text-slate-800 leading-relaxed transition-all`

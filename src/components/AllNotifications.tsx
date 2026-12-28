@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowUpRight, Bell, Check, CheckCheck, ChevronLeft, ChevronR
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
-import { getStoredUser } from 'utils/isAdminUser';
+import { useAuth } from 'context/AuthContext';
 import Loader from './Loader';
 import {
   formatNotificationFullDateTime,
@@ -36,7 +36,8 @@ interface PaginationData {
 
 const NotificationsPage = () => {
   const navigate = useNavigate();
-  const userId = getStoredUser()?.id ?? 1;
+  const { user: authUser } = useAuth();
+  const userId = authUser?.id;
   const {
     markAsRead: contextMarkAsRead,
     markTicketNotificationsRead,
@@ -69,6 +70,10 @@ const NotificationsPage = () => {
 
   const fetchNotifications = useCallback(
     async (page: number, filterType: string, silent = false) => {
+      if (!userId) {
+        setLoading(false);
+        return;
+      }
       if (!silent) setLoading(true);
       try {
         const url = `/notifications/${userId}?page=${page}&pageSize=20&filter=${filterType}`;

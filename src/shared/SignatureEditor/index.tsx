@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
 import { Code2, Eye, Maximize2, RotateCcw } from 'lucide-react';
+import { sanitizeHtml } from 'utils/sanitizeHtml';
 
 interface SignatureEditorProps {
   value: string;
@@ -112,7 +113,7 @@ const SignatureEditor: React.FC<SignatureEditorProps> = ({
         {label && <label className="block text-sm font-medium text-gray-700">{label}</label>}
         <div className="w-full min-h-[72px] px-3 py-2.5 border border-gray-200 rounded-md bg-gray-50 text-sm text-gray-700 overflow-x-auto">
           {value && value.replace(/<[^>]*>/g, '').trim() || /<img\s/i.test(value || '') ? (
-            <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: value }} />
+            <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(value) }} />
           ) : (
             <span className="text-gray-400 text-xs">No email signature configured.</span>
           )}
@@ -234,7 +235,7 @@ const SignatureEditor: React.FC<SignatureEditorProps> = ({
               <span className="block text-[10px] font-semibold uppercase tracking-wide text-gray-400 mb-1">
                 Live Preview
               </span>
-              <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: value }} />
+              <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(value) }} />
             </div>
           )}
         </div>

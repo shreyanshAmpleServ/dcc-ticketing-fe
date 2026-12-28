@@ -78,11 +78,14 @@ export const updateRoleFn = async (body: Role) => {
 export const deleteRoleFn = async (data: { ids: number[] }) => {
   try {
     if (data.ids.length >= 1) {
-      const response = await withToast(() => axiosInstance.delete(`/role/${data.ids[0]}`));
+      const response = await withToast(async () => {
+        const results = await Promise.all(data.ids.map(id => axiosInstance.delete(`/role/${id}`)));
+        return results[results.length - 1];
+      });
       return response.data;
     } else {
-      toast.error('Please delete roles one by one.');
-      throw new Error('Please delete roles one by one.');
+      toast.error('Please select at least one role to delete.');
+      throw new Error('Please select at least one role to delete.');
     }
   } catch (error) {
     throw error;

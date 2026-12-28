@@ -4,7 +4,7 @@ import ProtectedRoute from 'components/ProtectedRoute';
 import PublicRoute from 'components/PublicRoute';
 import ScrollToTop from 'components/ScrollToTop';
 // import SharedTicketViews from 'components/SharedTicketViews';
-import { AuthProvider, useAuth } from 'context/AuthContext';
+import { useAuth } from 'context/AuthContext';
 import { getAuthToken } from 'utils/authStorage';
 import Analytics from 'pages/Analytics';
 import CustomerManagement from 'pages/Customers';
@@ -308,7 +308,7 @@ const RootRedirect = () => {
 
 const Routers = () => {
   return (
-    <AuthProvider>
+    <>
       <ScrollToTop />
       <Routes>
         <Route path="/" element={<RootRedirect />} />
@@ -388,7 +388,7 @@ const Routers = () => {
         {/* Catch all route */}
         <Route path="*" element={<RootRedirect />} />
       </Routes>
-    </AuthProvider>
+    </>
   );
 };
 

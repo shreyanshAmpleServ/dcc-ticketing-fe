@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { departmentsFn } from 'services/Department';
 import { updateProfileFn } from 'services/users';
 import SignatureEditor from 'shared/SignatureEditor';
+import { updateStoredUser } from 'utils/authStorage';
 
 const UserProfile = () => {
   const { user: selected, refetchUser } = useAuth();
@@ -49,12 +50,12 @@ const UserProfile = () => {
     mutationFn: updateProfileFn,
     onSuccess: res => {
       if (res?.user) {
-        localStorage.setItem('user', JSON.stringify(res.user));
+        updateStoredUser(res.user);
       }
       setIsEditing(false);
       refetchUser();
     },
-    onError: (err: any) => toast.error(err?.response?.data?.error || 'Failed to update profile')
+    onError: (err: any) => toast.error(err?.message || err?.data?.error || 'Failed to update profile')
   });
 
   // Avatar change handler

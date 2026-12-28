@@ -26,6 +26,20 @@ const validationSchema = Yup.object({
   priority: Yup.string().required('Priority is required')
 });
 
+const parseTagsSafe = (raw: unknown): string[] => {
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (typeof raw !== 'string' || !raw.trim()) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
+  } catch {
+    return raw
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+};
+
 interface ManageTicketsProps {
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -127,13 +141,13 @@ const ManageTickets: React.FC<ManageTicketsProps> = ({ open, setOpen, selected, 
       category_id: selected?.category_id || '',
       subject: selected?.subject || '',
       description: selected?.description || '',
-      priority: selected?.priority || 'Medium',
+      priority: selected?.priority ? String(selected.priority) : '',
       status: selected?.status || 'New',
       source: selected?.source || 'Email',
       sla_deadline: selected?.sla_deadline || null,
       sla_status: selected?.sla_status || 'Within',
       time_spent_minutes: selected?.time_spent_minutes || 0,
-      tags: selected?.tags ? JSON.parse(selected?.tags) : [],
+      tags: parseTagsSafe(selected?.tags),
       merged_into_ticket_id: selected?.merged_into_ticket_id || null,
       support_level_id: selected?.support_level_id || null
     }),

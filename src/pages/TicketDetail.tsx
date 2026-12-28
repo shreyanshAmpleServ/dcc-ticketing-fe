@@ -1,3 +1,4 @@
+import { sanitizeHtml } from 'utils/sanitizeHtml';
 // TicketDetail.tsx
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AllocateCCUser from 'components/AddCCModal';
@@ -421,6 +422,12 @@ export default function TicketDetail() {
   useEffect(() => {
     setReplyNextStatus('');
     setShowReplyStatusMenu(false);
+    setNewMessage('');
+    setAttachments([]);
+    setMentionedUsers([]);
+    setIsInternal(false);
+    setShowQuickReplyMenu(false);
+    setIsComposerMinimized(true);
   }, [ticket?.id]);
 
   // Measure fixed header height so main content never overlaps on any breakpoint
@@ -643,10 +650,10 @@ export default function TicketDetail() {
       let kind: 'system' | 'internal' | 'customer' | 'agent' = 'agent';
       if (cType === 'system') {
         kind = 'system';
-      } else if (cType === 'email' || cType === 'email_reply' || Boolean(c?.ticket_comment_customers?.id || c?.customer_id)) {
-        kind = 'customer';
       } else if (explicitInternal === true || (explicitInternal === null && cType === 'internal')) {
         kind = 'internal';
+      } else if (cType === 'email' || cType === 'email_reply' || Boolean(c?.ticket_comment_customers?.id || c?.customer_id)) {
+        kind = 'customer';
       }
       return { ...c, _kind: kind };
     });
@@ -833,7 +840,10 @@ export default function TicketDetail() {
 
   function buildConversation(allComments: any[]): string[] {
     const raw = (allComments || [])
-      .filter(c => (c?.comment_type || '').toLowerCase() !== 'system')
+      .filter(c => {
+        const cType = (c?.comment_type || '').toLowerCase();
+        return cType !== 'system' && cType !== 'internal' && c?.is_internal !== true;
+      })
       .map(c =>
         c.comment_type !== 'email_reply' && c.comment_type !== 'Email'
           ? 'Agent-' + (c?.email_body_text ?? c?.comment_text ?? '')
@@ -869,15 +879,15 @@ export default function TicketDetail() {
   }
 
   const handleStatusChange = (newStatus: string, remark: string) => {
-    const updatedTicket = {
-      ...ticket,
+    if (!ticket?.id) return;
+    const payload = {
+      id: ticket.id,
       status: newStatus as any,
-      updatedAt: new Date().toISOString(),
       ...(remark && { reason: remark }),
       ...(newStatus === 'Resolved' && { resolved_at: new Date().toISOString() }),
       ...(newStatus === 'Closed' && { closed_at: new Date().toISOString() })
     };
-    updateTicketProgress(updatedTicket);
+    updateTicketProgress(payload as any);
   };
 
   const handleResolveWithRemark = async (remark: string) => {
@@ -1572,7 +1582,7 @@ export default function TicketDetail() {
                         if (src) setPreviewImage(src);
                       }
                     }}
-                    dangerouslySetInnerHTML={{ __html: ticket.description }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(ticket.description) }}
                   />
                 ) : (
                   <p className="text-sm text-slate-400 italic">No description provided.</p>
@@ -1799,7 +1809,7 @@ export default function TicketDetail() {
                                 <div
                                   className="text-xs leading-relaxed text-slate-700 break-words"
                                   dangerouslySetInnerHTML={{
-                                    __html: response.comment_text || response.email_body_text || ''
+                                    __html: sanitizeHtml(response.comment_text || response.email_body_text || '')
                                   }}
                                 />
                                 {authorName !== 'System' && (
@@ -1898,7 +1908,7 @@ export default function TicketDetail() {
                               }
                             }}
                             dangerouslySetInnerHTML={{
-                              __html: response.comment_text || response.email_body_text || ''
+                              __html: sanitizeHtml(response.comment_text || response.email_body_text || '')
                             }}
                           />
 
@@ -2332,7 +2342,7 @@ export default function TicketDetail() {
                           {showSignaturePreview && (
                             <div
                               className="mt-1.5 pt-1.5 border-t border-slate-200 prose prose-sm max-w-none text-xs text-slate-600 max-h-[85px] overflow-y-auto"
-                              dangerouslySetInnerHTML={{ __html: userSignature }}
+                              dangerouslySetInnerHTML={{ __html: sanitizeHtml(userSignature) }}
                             />
                           )}
                         </div>
