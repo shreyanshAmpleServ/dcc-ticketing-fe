@@ -704,8 +704,8 @@ const TicketManagement = () => {
       dataIndex: 'ticket_number',
       sortable: true,
       alwaysVisible: true,
-      width: 124,
-      minWidth: 116,
+      width: 136,
+      minWidth: 124,
       render: (ticket_number: string, record: Ticket) => {
         const isUnseen = isNewTicket(record.id);
         const isNewReply = hasNewComment(record.id);
@@ -722,6 +722,11 @@ const TicketManagement = () => {
               <Link
                 className="text-[12.5px] font-semibold text-blue-700 hover:text-indigo-600 hover:underline shrink-0 whitespace-nowrap"
                 to={`/tickets/${record.id}`}
+                title={
+                  record.zendesk_ticket_id
+                    ? `Imported from Zendesk #${record.zendesk_ticket_id}`
+                    : undefined
+                }
                 onClick={() => markTicketAsSeen(record.id)}
                 onMouseEnter={e => handleHoverShow(e, record)}
                 onMouseLeave={handleHoverHide}

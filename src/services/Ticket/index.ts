@@ -215,28 +215,83 @@ export const deleteTicketFn = async (data: { ids: number[] }) => {
   }
 };
 
+export interface ZendeskEmailJobStatus {
+  status: 'idle' | 'running' | 'completed' | 'failed';
+  startedAt?: string;
+  finishedAt?: string;
+  totalEligible: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  includeHistory: 'latest' | 'full';
+  error?: string;
+}
+
 export interface ZendeskImportStatus {
   isImporting: boolean;
+  isSendingEmails?: boolean;
   status: 'idle' | 'running' | 'completed' | 'failed';
   startedAt?: string;
   finishedAt?: string;
   imported: number;
+  updatedExisting?: number;
   skipped: number;
   failed: number;
   totalScanned: number;
+  totalExpected?: number | null;
+  commentsImported?: number;
+  attachmentsUploaded?: number;
+  attachmentsFailed?: number;
+  emailsSent?: number;
+  emailsSkipped?: number;
+  emailsFailed?: number;
   createdFrom?: string | null;
   excludedStatuses?: string[];
+  syncExistingNumbers?: boolean;
+  sendCustomerEmail?: boolean;
+  emailIncludeHistory?: 'latest' | 'full';
+  emailJob?: ZendeskEmailJobStatus;
   error?: string;
+}
+
+export interface ZendeskContinuationSummary {
+  totalZendeskTickets: number;
+  legacyNumberCount: number;
+  activeZendeskTickets: number;
+  alreadyNotifiedCount: number;
+  eligibleCount: number;
+  skippedNoOrInvalidEmailCount: number;
+  skippedBlockedByWhitelistCount: number;
+  customerEmailsDisabled: boolean;
+  whitelistActive: boolean;
+  whitelistCount: number;
+  supportEmail: string;
+  sampleEligible: Array<{
+    id: number;
+    ticket_number: string;
+    zendesk_ticket_id: number;
+    subject: string;
+    customer_email: string;
+    status: string;
+  }>;
 }
 
 export const importZendeskTicketsFn = async (options?: {
   createdFrom?: string | null;
   excludedStatuses?: string[];
+  syncExistingNumbers?: boolean;
+  sendCustomerEmail?: boolean;
+  emailIncludeHistory?: 'latest' | 'full';
+  customEmailMessage?: string | null;
 }) => {
   const response = await withToast(() =>
     axiosInstance.post('/import-zendesk-tickets', {
       createdFrom: options?.createdFrom || null,
-      excludedStatuses: options?.excludedStatuses
+      excludedStatuses: options?.excludedStatuses,
+      syncExistingNumbers: options?.syncExistingNumbers ?? true,
+      sendCustomerEmail: options?.sendCustomerEmail ?? false,
+      emailIncludeHistory: options?.emailIncludeHistory ?? 'latest',
+      customEmailMessage: options?.customEmailMessage || null
     })
   );
   return response.data;
@@ -247,6 +302,36 @@ export const zendeskImportStatusFn = async (): Promise<{
   data: ZendeskImportStatus;
 }> => {
   const response = await axiosInstance.get('/import-zendesk-tickets/status');
+  return response.data;
+};
+
+export const zendeskContinuationSummaryFn = async (): Promise<{
+  success: boolean;
+  data: ZendeskContinuationSummary;
+}> => {
+  const response = await axiosInstance.get('/import-zendesk-tickets/continuation-summary');
+  return response.data;
+};
+
+export const sendZendeskContinuationEmailsFn = async (options?: {
+  includeHistory?: 'latest' | 'full';
+  customMessage?: string | null;
+  ticketIds?: number[];
+}) => {
+  const response = await withToast(() =>
+    axiosInstance.post('/import-zendesk-tickets/send-continuation-emails', {
+      includeHistory: options?.includeHistory ?? 'latest',
+      customMessage: options?.customMessage || null,
+      ticketIds: options?.ticketIds
+    })
+  );
+  return response.data;
+};
+
+export const backfillZendeskTicketNumbersFn = async () => {
+  const response = await withToast(() =>
+    axiosInstance.post('/import-zendesk-tickets/backfill-numbers')
+  );
   return response.data;
 };
 

@@ -2,6 +2,7 @@ export interface Ticket {
   id: number;
   attachment_urls?: any; // Array of attachment URLs
   ticket_number: string;
+  zendesk_ticket_id?: number | string | null;
   customer_id: number;
   assigned_agent_id?: number | null;
   category_id?: number | null;

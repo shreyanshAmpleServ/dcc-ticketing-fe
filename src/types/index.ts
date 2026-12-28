@@ -244,6 +244,7 @@ export interface SLAConfiguration {
 export interface Ticket {
   id: number;
   ticket_number: string;
+  zendesk_ticket_id?: number | string | null;
   customer_id: number;
   customer_name: string;
   customer_email: string;
