@@ -1,7 +1,7 @@
 import { Avatar, Button, Chip, IconButton, Input, Modal, ModalClose, ModalDialog, Option, Select, Sheet, Stack, Typography } from '@mui/joy';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import PopConfirm from 'components/PopConfirm';
-import { CheckCircle2, Edit, Eye, Layers, Mail, Plus, Search, Trash2, Users } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Edit, Eye, Layers, Mail, Plus, Search, Trash2, Users } from 'lucide-react';
 import moment from 'moment';
 import React, { useMemo, useState } from 'react';
 import { deleteGroupFn, groupPurposesFn, groupsFn, updateGroupFn } from 'services/Groups';
@@ -24,13 +24,28 @@ const GroupByManagement: React.FC = () => {
   const [prefillPurpose, setPrefillPurpose] = useState('');
   const [membersModalGroup, setMembersModalGroup] = useState<NotificationGroup | null>(null);
 
-  const { data: purposesRes } = useQuery({
+  const {
+    data: purposesRes,
+    isLoading: isLoadingPurposes,
+    isError: isPurposesError,
+    error: purposesError,
+    refetch: refetchPurposes
+  } = useQuery({
     queryKey: ['group-purposes'],
     queryFn: groupPurposesFn
   });
-  const purposes: GroupPurposeOption[] = purposesRes?.data || [];
+  const purposes: GroupPurposeOption[] = Array.isArray(purposesRes?.data) ? purposesRes.data : [];
+  const purposesErrorMessage = isPurposesError
+    ? (purposesError as any)?.message || 'Failed to load operation purposes.'
+    : '';
 
-  const { data: groupsRes, isLoading } = useQuery({
+  const {
+    data: groupsRes,
+    isLoading,
+    isError: isGroupsError,
+    error: groupsError,
+    refetch: refetchGroups
+  } = useQuery({
     queryKey: ['groups', currentPage, pageSize, search, purposeFilter, statusFilter],
     queryFn: () =>
       groupsFn({
@@ -43,7 +58,10 @@ const GroupByManagement: React.FC = () => {
       })
   });
 
-  const groups: NotificationGroup[] = groupsRes?.data || [];
+  const groups: NotificationGroup[] = Array.isArray(groupsRes?.data) ? groupsRes.data : [];
+  const groupsErrorMessage = isGroupsError
+    ? (groupsError as any)?.message || 'Failed to load groups.'
+    : '';
   const pagination = groupsRes?.pagination;
 
   const invalidateAll = async () => {
@@ -303,8 +321,46 @@ const GroupByManagement: React.FC = () => {
         </Button>
       </div>
 
+      {/* Error Banner */}
+      {(isPurposesError || isGroupsError) && (
+        <div className="bg-red-50 border border-red-200 text-red-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-sm">
+            <AlertCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              {isPurposesError && (
+                <p>
+                  <span className="font-semibold">Unable to load operation purposes:</span>{' '}
+                  {purposesErrorMessage}
+                </p>
+              )}
+              {isGroupsError && (
+                <p>
+                  <span className="font-semibold">Unable to load groups:</span>{' '}
+                  {groupsErrorMessage}
+                </p>
+              )}
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="outlined"
+            color="danger"
+            onClick={() => {
+              if (isPurposesError) refetchPurposes();
+              if (isGroupsError) refetchGroups();
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      )}
+
       {/* Operation Purpose Coverage Strip */}
-      {purposes.length > 0 && (
+      {isLoadingPurposes && purposes.length === 0 ? (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 text-sm text-gray-500">
+          Loading supported operations...
+        </div>
+      ) : purposes.length > 0 && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -439,6 +495,9 @@ const GroupByManagement: React.FC = () => {
         selected={selectedGroup}
         purposes={purposes}
         initialPurpose={prefillPurpose}
+        isLoadingPurposes={isLoadingPurposes}
+        purposesError={purposesErrorMessage}
+        onRetryPurposes={() => refetchPurposes()}
       />
 
       {/* Members Preview Modal */}

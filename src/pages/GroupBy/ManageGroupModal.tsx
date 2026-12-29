@@ -13,6 +13,9 @@ interface ManageGroupModalProps {
   selected: NotificationGroup | null;
   purposes: GroupPurposeOption[];
   initialPurpose?: string;
+  isLoadingPurposes?: boolean;
+  purposesError?: string;
+  onRetryPurposes?: () => void;
 }
 
 interface SystemUserItem {
@@ -31,7 +34,10 @@ const ManageGroupModal: React.FC<ManageGroupModalProps> = ({
   onClose,
   selected,
   purposes,
-  initialPurpose = ''
+  initialPurpose = '',
+  isLoadingPurposes = false,
+  purposesError = '',
+  onRetryPurposes
 }) => {
   const isEdit = Boolean(selected?.id);
   const queryClient = useQueryClient();
@@ -79,7 +85,18 @@ const ManageGroupModal: React.FC<ManageGroupModalProps> = ({
       setSelectedUserIds([]);
     }
     setUserSearch('');
-  }, [open, selected, initialPurpose, purposes]);
+  }, [open, selected, initialPurpose]);
+
+  useEffect(() => {
+    if (!open || selected || purpose || purposes.length === 0) return;
+    const validInitial =
+      initialPurpose && !purposes.find(p => p.key === initialPurpose)?.is_assigned
+        ? initialPurpose
+        : purposes.find(p => !p.is_assigned)?.key || '';
+    if (validInitial) {
+      setPurpose(validInitial);
+    }
+  }, [open, selected, initialPurpose, purpose, purposes]);
 
   const selectedPurposeMeta = useMemo(
     () => purposes.find(p => p.key === purpose) || null,
@@ -256,31 +273,61 @@ const ManageGroupModal: React.FC<ManageGroupModalProps> = ({
                 <Select
                   value={purpose || null}
                   onChange={(_, val) => setPurpose(val || '')}
-                  placeholder="Select operation purpose..."
+                  placeholder={
+                    isLoadingPurposes && purposes.length === 0
+                      ? 'Loading operation purposes...'
+                      : 'Select operation purpose...'
+                  }
                   renderValue={selectedOption => {
                     const matched = purposes.find(p => p.key === selectedOption?.value);
                     return matched ? matched.label : selectedOption?.label || 'Select operation purpose...';
                   }}
                   sx={{ width: '100%', minHeight: '38px' }}
                 >
-                  {purposes.map(p => {
-                    const takenByOther = p.is_assigned && p.assigned_group_id !== selected?.id;
-                    return (
-                      <Option key={p.key} value={p.key} disabled={takenByOther}>
-                        <div className="flex items-center justify-between gap-2 w-full">
-                          <span className="truncate">{p.label}</span>
-                          {takenByOther ? (
-                            <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded shrink-0">
-                              Used ({p.assigned_group_name})
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-slate-400 shrink-0">{p.category}</span>
-                          )}
-                        </div>
-                      </Option>
-                    );
-                  })}
+                  {purposes.length === 0 ? (
+                    <Option value="__empty__" disabled>
+                      {isLoadingPurposes
+                        ? 'Loading operation purposes...'
+                        : purposesError
+                          ? 'Failed to load operation purposes'
+                          : 'No operation purposes available'}
+                    </Option>
+                  ) : (
+                    purposes.map(p => {
+                      const takenByOther = p.is_assigned && p.assigned_group_id !== selected?.id;
+                      return (
+                        <Option key={p.key} value={p.key} disabled={takenByOther}>
+                          <div className="flex items-center justify-between gap-2 w-full">
+                            <span className="truncate">{p.label}</span>
+                            {takenByOther ? (
+                              <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded shrink-0">
+                                Used ({p.assigned_group_name})
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-slate-400 shrink-0">{p.category}</span>
+                            )}
+                          </div>
+                        </Option>
+                      );
+                    })
+                  )}
                 </Select>
+                {purposesError && purposes.length === 0 && (
+                  <div className="mt-1 flex items-center justify-between gap-2 text-xs text-red-600">
+                    <span className="truncate" title={purposesError}>
+                      {purposesError}
+                    </span>
+                    {onRetryPurposes && (
+                      <button
+                        type="button"
+                        onClick={onRetryPurposes}
+                        className="font-semibold text-blue-600 hover:underline shrink-0"
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
