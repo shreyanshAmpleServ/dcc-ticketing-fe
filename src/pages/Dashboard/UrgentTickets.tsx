@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Clock, X, Zap } from 'lucide-react';
+import { ArrowRight, Clock, MessageSquare, X, Zap } from 'lucide-react';
 import moment from 'moment';
 import { Ticket as TicketType } from 'types';
 import { useQuery } from '@tanstack/react-query';
@@ -31,7 +31,7 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
   const [isModalOpen, setIsModalOpen] = useState(false);
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
-  const { isNewTicket, markTicketAsSeen, syncKnownTickets } = useNotifications();
+  const { isNewTicket, hasNewComment, markTicketAsSeen, syncKnownTickets } = useNotifications();
 
   const activeUser = authUser || getStoredUser();
   const isAdmin = isAdminUser(activeUser);
@@ -60,6 +60,7 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
 
   const renderTicketItem = (ticket: TicketType, compact = false) => {
     const isUnseen = isNewTicket(ticket.id);
+    const isNewReply = hasNewComment(ticket.id) || Boolean((ticket as any).has_customer_reply);
     const createdLabel = ticket.created_at
       ? moment(ticket.created_at).format('DD MMM, hh:mm A')
       : '—';
@@ -73,13 +74,15 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
           navigate(`/tickets/${ticket.id}`);
         }}
         className={`rounded-[13px] ${compact ? 'px-3 py-2.5' : 'p-3.5'} transition-all cursor-pointer border ${
-          isUnseen
-            ? 'bg-blue-50/90 border-blue-200 hover:bg-blue-100/80'
-            : 'bg-white/75 hover:bg-white/95 border-white/90 shadow-[0_2px_10px_rgba(190,24,93,0.06)]'
+          isNewReply
+            ? 'bg-amber-50/90 border-amber-300/80 border-l-[3px] border-l-amber-500 hover:bg-amber-100/80'
+            : isUnseen
+              ? 'bg-blue-50/90 border-blue-200 hover:bg-blue-100/80'
+              : 'bg-white/75 hover:bg-white/95 border-white/90 shadow-[0_2px_10px_rgba(190,24,93,0.06)]'
         }`}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
             <span
               className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold whitespace-nowrap ${getUrgentStatusPill(
                 ticket.status
@@ -90,6 +93,15 @@ const UrgentTicketCard = ({ limit = 3, emptyIllustration }: UrgentTicketCardProp
             {isUnseen && (
               <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold bg-blue-600 text-white shrink-0">
                 NEW
+              </span>
+            )}
+            {isNewReply && (
+              <span
+                title="Customer reply / new comment"
+                className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full text-[9.5px] font-bold bg-amber-100 text-amber-800 border border-amber-300/80 leading-none shrink-0"
+              >
+                <MessageSquare className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                <span>REPLY</span>
               </span>
             )}
           </div>

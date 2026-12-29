@@ -347,6 +347,8 @@ export interface UnsolvedTicketItem {
   created_at: string;
   updated_at: string;
   is_unassigned: boolean;
+  has_customer_reply?: boolean;
+  last_customer_reply_at?: string | null;
 }
 
 export interface UnsolvedUserGroup {

@@ -42,6 +42,8 @@ export interface Ticket {
   reason: string;
   action: string;
   support_level_id: string | number | null;
+  has_customer_reply?: boolean;
+  last_customer_reply_at?: string | null;
 }
 
 export interface TicketComment {

@@ -52,9 +52,19 @@ const TicketPreviewPopover: React.FC<TicketPreviewPopoverProps> = ({ ticket }) =
   const rawDescription = ticket.sort_description || ticket.email_body_text || ticket.description || '';
   const descriptionText = truncateWords(htmlToPlainText(rawDescription), 40);
 
-  const rawComment = ticket.sort_comment || ticket.ticket_comments?.[0]?.comment_text || '';
+  const latestComment = ticket.ticket_comments?.[0];
+  const rawComment = ticket.sort_comment || latestComment?.comment_text || '';
   const commentText = truncateWords(htmlToPlainText(rawComment), 32);
-  const commentDate = ticket.ticket_comments?.[0]?.created_at;
+  const commentDate = latestComment?.created_at;
+  const latestCommentType = String(latestComment?.comment_type || '').trim().toLowerCase();
+  const isLatestCommentFromCustomer =
+    Boolean(latestComment) &&
+    latestComment?.is_internal !== true &&
+    latestCommentType !== 'system' &&
+    latestCommentType !== 'internal' &&
+    (Boolean(latestComment?.customer_id || latestComment?.ticket_comment_customers?.id) ||
+      ((latestCommentType === 'email' || latestCommentType === 'email_reply') &&
+        !latestComment?.user_id));
 
   const priorityLabel = ticket.sla_priority?.priority;
 
@@ -107,11 +117,21 @@ const TicketPreviewPopover: React.FC<TicketPreviewPopoverProps> = ({ ticket }) =
 
         {/* Latest Comment */}
         {commentText && (
-          <div className="rounded-lg bg-sky-50/70 border border-sky-100 px-3 py-2 space-y-1">
+          <div
+            className={`rounded-lg border px-3 py-2 space-y-1 ${
+              isLatestCommentFromCustomer
+                ? 'bg-amber-50/80 border-amber-200'
+                : 'bg-sky-50/70 border-sky-100'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sky-700">
+              <span
+                className={`inline-flex items-center gap-1.5 text-[11px] font-semibold ${
+                  isLatestCommentFromCustomer ? 'text-amber-800' : 'text-sky-700'
+                }`}
+              >
                 <MessageSquare className="w-3 h-3" />
-                Latest comment
+                {isLatestCommentFromCustomer ? 'Customer reply' : 'Latest comment'}
               </span>
               {commentDate && (
                 <span className="text-[11px] text-slate-400">

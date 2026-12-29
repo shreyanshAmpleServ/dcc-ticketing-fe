@@ -198,8 +198,9 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
     } catch {
       seenTicketIdsRef.current = new Set();
       setUnseenTicketIds([]);
+      setUnreadCommentTicketIds([]);
     }
-  }, [userId]);
+  }, [storageKeys]);
 
   const persistUnseen = useCallback(
     (ids: number[]) => {
@@ -508,6 +509,9 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       queryClient.invalidateQueries({ queryKey: ['tickets'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['ticket-list'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['ticket-search'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-recent-tickets'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['dashboard-urgent-tickets'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['ticket-unsolved-by-user'] }, { cancelRefetch: false });
       if (ticketId) {
         queryClient.invalidateQueries(
           { queryKey: ['tickets-details', String(ticketId)], exact: true },

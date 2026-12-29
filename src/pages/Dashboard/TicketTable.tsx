@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Copy, ExternalLink, MoreVertical } from 'lucide-react';
+import { Copy, ExternalLink, MessageSquare, MoreVertical } from 'lucide-react';
 import moment from 'moment';
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -152,7 +152,7 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
           <tbody className="divide-y divide-slate-100/90 dash-divider">
             {displayedTickets.map((row: any, idx: number) => {
               const isUnseen = isNewTicket(row.id);
-              const isNewReply = hasNewComment(row.id);
+              const isNewReply = hasNewComment(row.id) || Boolean(row.has_customer_reply);
               const customerName = row.customers
                 ? [row.customers.first_name, row.customers.last_name].filter(Boolean).join(' ')
                 : row.customer_name || '—';
@@ -188,15 +188,23 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
                     </span>
                   </td>
                   <td className="py-[10px] px-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                       <span className="dash-text-primary text-[12.5px] font-semibold text-slate-900 tabular-nums truncate">
                         {row.ticket_number}
                       </span>
                       {isUnseen && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-indigo-600 shrink-0" title="New ticket" />
+                        <span className="inline-flex items-center px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200 leading-none shrink-0" title="New ticket">
+                          NEW
+                        </span>
                       )}
                       {isNewReply && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" title="New comment" />
+                        <span
+                          title="Customer reply / new comment"
+                          className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300/80 leading-none shrink-0"
+                        >
+                          <MessageSquare className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                          <span>REPLY</span>
+                        </span>
                       )}
                     </div>
                   </td>
@@ -279,7 +287,7 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
       <div className="md:hidden divide-y divide-slate-100 dash-divider">
         {displayedTickets.map((row: any) => {
           const isUnseen = isNewTicket(row.id);
-          const isNewReply = hasNewComment(row.id);
+          const isNewReply = hasNewComment(row.id) || Boolean(row.has_customer_reply);
           const customerName = row.customers
             ? [row.customers.first_name, row.customers.last_name].filter(Boolean).join(' ')
             : row.customer_name || '—';
@@ -314,6 +322,20 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
                   <span className="dash-text-primary text-xs font-bold text-slate-900 tabular-nums">
                     {row.ticket_number}
                   </span>
+                  {isUnseen && (
+                    <span className="inline-flex items-center px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200 leading-none shrink-0">
+                      NEW
+                    </span>
+                  )}
+                  {isNewReply && (
+                    <span
+                      title="Customer reply / new comment"
+                      className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300/80 leading-none shrink-0"
+                    >
+                      <MessageSquare className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                      <span>REPLY</span>
+                    </span>
+                  )}
                 </div>
                 {row.sla_status && (
                   <span

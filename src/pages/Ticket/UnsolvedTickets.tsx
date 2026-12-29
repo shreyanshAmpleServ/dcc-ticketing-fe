@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
+  MessageSquare,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -15,6 +16,7 @@ import moment from 'moment';
 import { useEffect, useMemo, useState } from 'react';
 import Loader from 'components/Loader';
 import { useNavigate } from 'react-router-dom';
+import { useNotifications } from 'context/NotificationContext';
 import { unsolvedTicketsByUserFn, UnsolvedUserGroup } from 'services/Ticket';
 import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
 
@@ -27,6 +29,7 @@ const getInitials = (name: string) => {
 
 export default function UnsolvedTicketsPage() {
   const navigate = useNavigate();
+  const { hasNewComment, markTicketAsSeen } = useNotifications();
   const [search, setSearch] = useState('');
   const [expandedUserIds, setExpandedUserIds] = useState<Record<number, boolean>>({});
 
@@ -324,116 +327,156 @@ export default function UnsolvedTicketsPage() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {group.tickets.map(t => (
-                            <tr
-                              key={t.id}
-                              onClick={() => navigate(`/tickets/${t.id}`)}
-                              className="hover:bg-blue-50/40 cursor-pointer transition-colors"
-                            >
-                              <td className="py-2.5 px-4 whitespace-nowrap">
-                                <span
-                                  className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${getZendeskStatusBadgeClass(
-                                    t.status,
-                                    { isTable: true }
-                                  )}`}
-                                >
-                                  {formatTableTicketStatus(t.status)}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3 font-mono font-semibold text-blue-700 whitespace-nowrap">
-                                <span className="inline-flex items-center gap-1">
-                                  #{t.ticket_number}
-                                  <ExternalLink className="h-3 w-3 opacity-60" />
-                                </span>
-                                {t.is_unassigned && (
-                                  <span className="block text-[10px] font-sans font-medium text-amber-700">
-                                    Unassigned → Head
+                          {group.tickets.map(t => {
+                            const isNewReply = hasNewComment(t.id) || Boolean(t.has_customer_reply);
+                            return (
+                              <tr
+                                key={t.id}
+                                onClick={() => {
+                                  markTicketAsSeen(t.id);
+                                  navigate(`/tickets/${t.id}`);
+                                }}
+                                className={`cursor-pointer transition-colors ${
+                                  isNewReply
+                                    ? 'bg-amber-50/80 hover:bg-amber-100/70'
+                                    : 'hover:bg-blue-50/40'
+                                }`}
+                              >
+                                <td className={`py-2.5 px-4 whitespace-nowrap ${isNewReply ? 'border-l-[3px] border-l-amber-500' : ''}`}>
+                                  <span
+                                    className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${getZendeskStatusBadgeClass(
+                                      t.status,
+                                      { isTable: true }
+                                    )}`}
+                                  >
+                                    {formatTableTicketStatus(t.status)}
                                   </span>
-                                )}
-                              </td>
-                              <td className="py-2.5 px-3 text-slate-900 font-medium max-w-[300px] truncate">
-                                {t.subject}
-                              </td>
-                              <td className="py-2.5 px-3 text-slate-600 max-w-[200px] truncate">
-                                {t.customer_name}
-                              </td>
-                              <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
-                                {t.priority}
-                              </td>
-                              <td className="py-2.5 px-3 whitespace-nowrap">
-                                <Chip
-                                  size="sm"
-                                  variant="soft"
-                                  color={t.sla_status === 'Breached' ? 'danger' : 'success'}
-                                >
-                                  {t.sla_status}
-                                </Chip>
-                              </td>
-                              <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
-                                {t.created_at ? moment(t.created_at).format('DD MMM, hh:mm A') : '—'}
-                              </td>
-                              <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
-                                {t.updated_at ? moment(t.updated_at).format('DD MMM, hh:mm A') : '—'}
-                              </td>
-                            </tr>
-                          ))}
+                                </td>
+                                <td className="py-2.5 px-3 font-mono font-semibold text-blue-700 whitespace-nowrap">
+                                  <div className="inline-flex items-center gap-1.5 flex-wrap">
+                                    <span className="inline-flex items-center gap-1">
+                                      #{t.ticket_number}
+                                      <ExternalLink className="h-3 w-3 opacity-60" />
+                                    </span>
+                                    {isNewReply && (
+                                      <span
+                                        title="Customer reply / new comment"
+                                        className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full text-[9px] font-sans font-bold bg-amber-100 text-amber-800 border border-amber-300/80 leading-none shrink-0"
+                                      >
+                                        <MessageSquare className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                                        <span>REPLY</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  {t.is_unassigned && (
+                                    <span className="block text-[10px] font-sans font-medium text-amber-700">
+                                      Unassigned → Head
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-900 font-medium max-w-[300px] truncate">
+                                  {t.subject}
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-600 max-w-[200px] truncate">
+                                  {t.customer_name}
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-700 whitespace-nowrap">
+                                  {t.priority}
+                                </td>
+                                <td className="py-2.5 px-3 whitespace-nowrap">
+                                  <Chip
+                                    size="sm"
+                                    variant="soft"
+                                    color={t.sla_status === 'Breached' ? 'danger' : 'success'}
+                                  >
+                                    {t.sla_status}
+                                  </Chip>
+                                </td>
+                                <td className="py-2.5 px-3 text-slate-500 whitespace-nowrap">
+                                  {t.created_at ? moment(t.created_at).format('DD MMM, hh:mm A') : '—'}
+                                </td>
+                                <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap">
+                                  {t.updated_at ? moment(t.updated_at).format('DD MMM, hh:mm A') : '—'}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
 
                     {/* Phone / Mobile Card View */}
                     <div className="md:hidden divide-y divide-slate-100">
-                      {group.tickets.map(t => (
-                        <div
-                          key={t.id}
-                          onClick={() => navigate(`/tickets/${t.id}`)}
-                          className="p-3.5 hover:bg-blue-50/40 active:bg-blue-50 cursor-pointer space-y-2"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${getZendeskStatusBadgeClass(
-                                  t.status,
-                                  { isTable: true }
-                                )}`}
-                              >
-                                {formatTableTicketStatus(t.status)}
-                              </span>
-                              <span className="font-mono text-xs font-bold text-blue-700">
-                                #{t.ticket_number}
-                              </span>
-                              {t.is_unassigned && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-semibold">
-                                  Unassigned → Head
+                      {group.tickets.map(t => {
+                        const isNewReply = hasNewComment(t.id) || Boolean(t.has_customer_reply);
+                        return (
+                          <div
+                            key={t.id}
+                            onClick={() => {
+                              markTicketAsSeen(t.id);
+                              navigate(`/tickets/${t.id}`);
+                            }}
+                            className={`p-3.5 active:bg-blue-50 cursor-pointer space-y-2 ${
+                              isNewReply
+                                ? 'bg-amber-50/80 border-l-[3.5px] border-l-amber-500 hover:bg-amber-100/70'
+                                : 'hover:bg-blue-50/40'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium ${getZendeskStatusBadgeClass(
+                                    t.status,
+                                    { isTable: true }
+                                  )}`}
+                                >
+                                  {formatTableTicketStatus(t.status)}
                                 </span>
-                              )}
+                                <span className="font-mono text-xs font-bold text-blue-700">
+                                  #{t.ticket_number}
+                                </span>
+                                {isNewReply && (
+                                  <span
+                                    title="Customer reply / new comment"
+                                    className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300/80 leading-none shrink-0"
+                                  >
+                                    <MessageSquare className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                                    <span>REPLY</span>
+                                  </span>
+                                )}
+                                {t.is_unassigned && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-semibold">
+                                    Unassigned → Head
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-slate-400 shrink-0 text-right leading-tight">
+                                <div>Req: {t.created_at ? moment(t.created_at).format('DD MMM, hh:mm A') : '—'}</div>
+                                <div>Upd: {t.updated_at ? moment(t.updated_at).format('DD MMM, hh:mm A') : '—'}</div>
+                              </div>
                             </div>
-                            <div className="text-[10px] text-slate-400 shrink-0 text-right leading-tight">
-                              <div>Req: {t.created_at ? moment(t.created_at).format('DD MMM, hh:mm A') : '—'}</div>
-                              <div>Upd: {t.updated_at ? moment(t.updated_at).format('DD MMM, hh:mm A') : '—'}</div>
+
+                            <p className="text-xs font-semibold text-slate-900 line-clamp-2">
+                              {t.subject}
+                            </p>
+
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="text-[11px] text-slate-500 truncate max-w-[170px]">
+                                {t.customer_name}
+                              </span>
+                              <div className="flex items-center gap-1 flex-wrap">
+                                <Chip
+                                  size="sm"
+                                  variant="soft"
+                                  color={t.sla_status === 'Breached' ? 'danger' : 'neutral'}
+                                >
+                                  {t.sla_status}
+                                </Chip>
+                              </div>
                             </div>
                           </div>
-
-                          <p className="text-xs font-semibold text-slate-900 line-clamp-2">
-                            {t.subject}
-                          </p>
-
-                          <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <span className="text-[11px] text-slate-500 truncate max-w-[170px]">
-                              {t.customer_name}
-                            </span>
-                            <div className="flex items-center gap-1 flex-wrap">
-                              <Chip
-                                size="sm"
-                                variant="soft"
-                                color={t.sla_status === 'Breached' ? 'danger' : 'neutral'}
-                              >
-                                {t.sla_status}
-                              </Chip>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}

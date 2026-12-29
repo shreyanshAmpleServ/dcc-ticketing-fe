@@ -1084,6 +1084,9 @@ export default function TicketDetail() {
       await client.refetchQueries({ queryKey: targetQueryKey, exact: true }, { cancelRefetch: true });
       void client.invalidateQueries({ queryKey: ['ticket'] }, { cancelRefetch: false });
       void client.invalidateQueries({ queryKey: ['ticket-list'] }, { cancelRefetch: false });
+      void client.invalidateQueries({ queryKey: ['dashboard-recent-tickets'] }, { cancelRefetch: false });
+      void client.invalidateQueries({ queryKey: ['dashboard-urgent-tickets'] }, { cancelRefetch: false });
+      void client.invalidateQueries({ queryKey: ['ticket-unsolved-by-user'] }, { cancelRefetch: false });
     } catch (err: any) {
       const errMsg = err?.response?.data?.message || err?.message || 'Something went wrong.';
       if (commentSent) {

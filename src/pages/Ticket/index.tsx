@@ -679,6 +679,9 @@ const TicketManagement = () => {
     }, 180);
   };
 
+  const hasReplyIndication = (ticket: Ticket) =>
+    hasNewComment(ticket.id) || Boolean((ticket as any).has_customer_reply);
+
   const columns: CustomTableColumn<Ticket>[] = [
     {
       key: 'status',
@@ -708,7 +711,7 @@ const TicketManagement = () => {
       minWidth: 124,
       render: (ticket_number: string, record: Ticket) => {
         const isUnseen = isNewTicket(record.id);
-        const isNewReply = hasNewComment(record.id);
+        const isNewReply = hasReplyIndication(record);
         const showBothBadges = isUnseen && isNewReply;
         return (
           <div
@@ -953,7 +956,7 @@ const TicketManagement = () => {
   // Mobile card view
   const MobileTicketCard: React.FC<{ ticket: Ticket }> = ({ ticket }) => {
     const isUnseen = isNewTicket(ticket.id);
-    const isNewReply = hasNewComment(ticket.id);
+    const isNewReply = hasReplyIndication(ticket);
     const customerName = ticket.customers?.first_name
       ? `${ticket.customers.first_name} ${ticket.customers.last_name || ''}`.trim()
       : ticket.customer_name || '—';
@@ -1198,7 +1201,7 @@ const TicketManagement = () => {
           ? 'Assigned Only'
           : 'Assigned To';
 
-  const hasUnseenLegend = tickets.some((t: Ticket) => isNewTicket(t.id) || hasNewComment(t.id));
+  const hasUnseenLegend = tickets.some((t: Ticket) => isNewTicket(t.id) || hasReplyIndication(t));
 
   const renderTicketToolbar = (ctx: CustomTableToolbarContext<Ticket>) => (
     <div className="px-3.5 py-2.5 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5 rounded-t-2xl">
@@ -1236,7 +1239,7 @@ const TicketManagement = () => {
                 <span className="font-medium text-blue-800">New ticket</span>
               </span>
             )}
-            {tickets.some((t: Ticket) => hasNewComment(t.id)) && (
+            {tickets.some((t: Ticket) => hasReplyIndication(t)) && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-amber-100 border border-amber-400" />
                 <span className="font-medium text-amber-800">New comment / reply</span>
@@ -2273,7 +2276,7 @@ const TicketManagement = () => {
             setCurrentPage(1);
           }}
           onRow={(record: Ticket) => {
-            if (hasNewComment(record.id)) {
+            if (hasReplyIndication(record)) {
               return { className: 'ticket-row-new-comment' };
             }
             if (isNewTicket(record.id)) {
