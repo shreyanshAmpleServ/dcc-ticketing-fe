@@ -278,6 +278,7 @@ export interface Ticket {
   customer_satisfaction_rating?: number | null;
   customer_feedback?: string | null;
   tags?: any;
+  isSpam?: 'Y' | 'N' | string | null;
   merged_into_ticket_id?: number | null;
   email_body_text?: string | null;
   sort_comment?: string | null;

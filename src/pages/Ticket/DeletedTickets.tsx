@@ -141,7 +141,7 @@ const DeletedTicketsPage = () => {
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
-  const [spamOnly, setSpamOnly] = useState(false);
+  const [spamFilter, setSpamFilter] = useState<'all' | 'Y' | 'N'>('all');
   const [sortBy, setSortBy] = useState<string>('deleted_at');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc' | ''>('desc');
   const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([]);
@@ -163,16 +163,16 @@ const DeletedTicketsPage = () => {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, spamOnly]);
+  }, [search, spamFilter]);
 
   const { data, isLoading, isFetching, refetch } = useQuery({
-    queryKey: ['deleted-tickets', currentPage, pageSize, search, spamOnly, sortBy, sortOrder],
+    queryKey: ['deleted-tickets', currentPage, pageSize, search, spamFilter, sortBy, sortOrder],
     queryFn: () =>
       deletedTicketsFn({
         page: currentPage,
         limit: pageSize,
         search: search || undefined,
-        tags: spamOnly ? 'Spam' : undefined,
+        isSpam: spamFilter !== 'all' ? spamFilter : undefined,
         sort_by: sortBy || undefined,
         sort_order: sortOrder || undefined
       }),
@@ -227,7 +227,7 @@ const DeletedTicketsPage = () => {
 
   const handleResetFilters = () => {
     setSearch('');
-    setSpamOnly(false);
+    setSpamFilter('all');
     setSortBy('deleted_at');
     setSortOrder('desc');
     setCurrentPage(1);
@@ -573,20 +573,34 @@ const DeletedTicketsPage = () => {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSpamOnly(prev => !prev)}
-          className={`h-[40px] px-3 rounded-[10px] border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-            spamOnly
-              ? 'bg-rose-50 border-rose-300 text-rose-700'
-              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          <ShieldAlert size={14} className={spamOnly ? 'text-rose-600' : 'text-slate-400'} />
-          <span>Spam-tagged only</span>
-        </button>
+        <div className="inline-flex items-center h-[40px] rounded-[10px] border border-slate-200 bg-slate-50 p-0.5 shrink-0">
+          {([
+            { key: 'all', label: 'All' },
+            { key: 'Y', label: 'Spam' },
+            { key: 'N', label: 'Non-Spam' }
+          ] as const).map(opt => {
+            const active = spamFilter === opt.key;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setSpamFilter(opt.key)}
+                className={`h-[34px] px-2.5 rounded-[8px] text-xs font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap ${
+                  active
+                    ? opt.key === 'Y'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'bg-white text-indigo-700 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {opt.key === 'Y' && <ShieldAlert size={13} />}
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
 
-        {(search || spamOnly) && (
+        {(search || spamFilter !== 'all') && (
           <button
             type="button"
             onClick={handleResetFilters}
@@ -612,6 +626,9 @@ const DeletedTicketsPage = () => {
             boxShadow: '0 2px 12px -4px rgba(15, 23, 42, 0.05)'
           }}
           renderToolbar={renderToolbar}
+          onRow={(record: Ticket) =>
+            isSpamTicket(record) ? { className: 'ticket-row-spam' } : {}
+          }
           onSortChange={(field, order) => {
             setSortBy(order ? field : 'deleted_at');
             setSortOrder(order || 'desc');
@@ -649,7 +666,7 @@ const DeletedTicketsPage = () => {
             <Trash2 className="mx-auto h-10 w-10 text-slate-300" />
             <h3 className="mt-2 text-sm font-semibold text-slate-800">Trash is empty</h3>
             <p className="mt-1 text-xs text-slate-500">
-              {search || spamOnly
+              {search || spamFilter !== 'all'
                 ? 'No deleted tickets match your filters.'
                 : 'Deleted tickets will appear here so you can restore or permanently remove them.'}
             </p>
@@ -664,7 +681,11 @@ const DeletedTicketsPage = () => {
               return (
                 <div
                   key={ticket.id}
-                  className="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs space-y-2.5"
+                  className={`rounded-xl border p-3.5 shadow-xs space-y-2.5 ${
+                    isSpamTicket(ticket)
+                      ? 'bg-rose-50/90 border-rose-200 border-l-[3.5px] border-l-rose-600'
+                      : 'bg-white border-slate-200'
+                  }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-1.5 flex-wrap min-w-0">

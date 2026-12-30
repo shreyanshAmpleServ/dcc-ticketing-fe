@@ -46,6 +46,7 @@ export const ticketsFn = async (params: {
   customer_id?: number;
   support_level_id?: string;
   tags?: string; // supports single or comma-separated tags (e.g., 'Spam')
+  isSpam?: string; // 'Y' (spam only) | 'N' (non-spam only)
   start_date?: any;
   end_date?: any;
   sort_by?: string;
@@ -221,10 +222,18 @@ export const deletedTicketsFn = async (params: {
   limit?: number;
   search?: string;
   tags?: string;
+  isSpam?: string; // 'Y' | 'N'
   sort_by?: string;
   sort_order?: 'asc' | 'desc' | '';
 }) => {
   const response = await axiosInstance.get('/deleted-tickets', { params });
+  return response.data;
+};
+
+export const unspamTicketFn = async (id: number) => {
+  const response = await withToast(() =>
+    axiosInstance.put(`/ticket/${id}/unspam`)
+  );
   return response.data;
 };
 
@@ -369,6 +378,7 @@ export interface UnsolvedTicketItem {
   status: string;
   sla_status: string;
   tags?: string | null;
+  isSpam?: string | null;
   priority: string;
   customer_name: string;
   customer_email: string;

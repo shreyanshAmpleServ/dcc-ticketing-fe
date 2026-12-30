@@ -48,6 +48,7 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
+  ShieldCheck,
   Square,
   Star,
   Tag,
@@ -78,6 +79,7 @@ import {
   restoreTicketFn,
   ticketFn,
   ticketsFn,
+  unspamTicketFn,
   updateTicketActionFn,
   updateTicketFn
 } from 'services/Ticket';
@@ -116,7 +118,6 @@ const PriorityBadge: React.FC<PriorityBadgeProps> = ({ priority = '' }) => {
 
 const STATUS_OPTIONS = [
   'New',
-  'Spam',
   'Open',
   'In Progress',
   'Waiting for Customer Response',
@@ -363,6 +364,13 @@ export default function TicketDetail() {
       setShowPermanentDeleteModal(false);
       invalidateTrashAndTickets();
       navigate('/deleted-tickets');
+    }
+  });
+
+  const { mutate: unspamCurrentTicket, isPending: isUnspammingTicket } = useMutation({
+    mutationFn: () => unspamTicketFn(Number(id)),
+    onSuccess: () => {
+      invalidateTrashAndTickets();
     }
   });
 
@@ -1367,7 +1375,6 @@ export default function TicketDetail() {
               {!isTicketDeleted && ticket?.status !== 'Closed' && ticket?.status !== 'Merged' && (
                 <>
                   {(ticket?.status === 'New' ||
-                    ticket?.status === 'Spam' ||
                     ticket?.status === 'Open' ||
                     ticket?.status === 'Waiting for Customer Response' ||
                     ticket?.status === 'Waiting for Technical Team Response') && (
@@ -1376,10 +1383,10 @@ export default function TicketDetail() {
                         disabled={isUpdatingProgress || isFetching}
                         onClick={() => handleStatusChange('In Progress', '')}
                         className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-xs whitespace-nowrap"
-                        title={ticket?.status === 'New' || ticket?.status === 'Spam' || ticket?.status === 'Open' ? 'Start work' : 'Resume work'}
+                        title={ticket?.status === 'New' || ticket?.status === 'Open' ? 'Start work' : 'Resume work'}
                       >
                         <Play className="h-3.5 w-3.5" />
-                        <span>{ticket?.status === 'New' || ticket?.status === 'Spam' || ticket?.status === 'Open' ? 'Start' : 'Resume'}</span>
+                        <span>{ticket?.status === 'New' || ticket?.status === 'Open' ? 'Start' : 'Resume'}</span>
                       </button>
                     )}
 
@@ -1642,11 +1649,32 @@ export default function TicketDetail() {
                 )}
 
                 {ticketFromSpam && (
-                  <div className="mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200/80 text-xs text-rose-800">
-                    <ShieldAlert className="h-3.5 w-3.5 text-rose-600 shrink-0" />
-                    <span>
-                      <strong>Fetched from Spam:</strong> This email was retrieved from the mailbox&apos;s Spam/Junk folder. Please verify the sender before responding.
-                    </span>
+                  <div className="mb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-rose-50 border border-rose-200/80 text-xs text-rose-800">
+                    <div className="flex items-start sm:items-center gap-2 min-w-0">
+                      <ShieldAlert className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5 sm:mt-0" />
+                      <span>
+                        <strong>Marked as Spam:</strong> This ticket was received from the mailbox&apos;s Spam/Junk folder or flagged as spam. Please verify the sender before responding.
+                      </span>
+                    </div>
+                    {!isTicketDeleted && (
+                      <PopConfirm
+                        title="Unspam Ticket"
+                        description={`Remove the Spam flag from ticket #${ticket?.ticket_number}?`}
+                        okText="Unspam"
+                        cancelText="Cancel"
+                        placement="bottom"
+                        onConfirm={() => unspamCurrentTicket()}
+                      >
+                        <button
+                          type="button"
+                          disabled={isUnspammingTicket}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 font-semibold whitespace-nowrap shrink-0 disabled:opacity-60 transition-colors"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          {isUnspammingTicket ? 'Updating...' : 'Unspam'}
+                        </button>
+                      </PopConfirm>
+                    )}
                   </div>
                 )}
 

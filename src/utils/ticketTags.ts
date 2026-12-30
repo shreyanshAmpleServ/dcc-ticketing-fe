@@ -46,8 +46,8 @@ export const hasTicketTag = (tags: unknown, targetTag: string): boolean => {
 };
 
 export const isSpamTicket = (
-  ticket?: { tags?: unknown; is_spam?: boolean; status?: string | null } | null
+  ticket?: { tags?: unknown; is_spam?: boolean; isSpam?: string | null } | null
 ): boolean =>
+  String(ticket?.isSpam || '').trim().toUpperCase() === 'Y' ||
   Boolean(ticket?.is_spam) ||
-  (ticket?.status || '').trim().toLowerCase() === 'spam' ||
   hasTicketTag(ticket?.tags, SPAM_TAG);

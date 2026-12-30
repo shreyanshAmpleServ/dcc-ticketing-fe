@@ -28,9 +28,6 @@ const getDashboardStatusPill = (status?: string | null) => {
   if (normalized === 'new') {
     return 'bg-[#dbeafe] text-[#2563eb]';
   }
-  if (normalized === 'spam') {
-    return 'bg-rose-600 text-white';
-  }
   if (normalized === 'in progress' || normalized === 'in-progress') {
     return 'bg-[#ede9fe] text-[#7c3aed]';
   }

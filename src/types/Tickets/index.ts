@@ -34,6 +34,7 @@ export interface Ticket {
   customer_satisfaction_rating?: number | null;
   customer_feedback?: string | null;
   tags?: string | null;
+  isSpam?: 'Y' | 'N' | string | null;
   created_at: string;
   updated_at: string;
   ticket_id: number;

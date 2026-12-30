@@ -58,7 +58,6 @@ export const supportLevelOptions = [
 // const statuses = ['Open', 'In Progress', 'Resolved', 'Closed'];
 const statuses = [
   'New',
-  'Spam',
   'Open',
   'In Progress',
   'Waiting for Customer Response',
