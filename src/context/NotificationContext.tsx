@@ -24,6 +24,7 @@ import {
 import { isPhoneView } from 'utils/mobileView';
 import NotificationToast from 'components/NotificationToast';
 import { formatNotificationMessage } from 'components/NotificationMeta';
+import { isSpamTicket } from 'utils/ticketTags';
 
 // Types
 interface Notification {
@@ -512,6 +513,9 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       queryClient.invalidateQueries({ queryKey: ['dashboard-recent-tickets'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['dashboard-urgent-tickets'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['ticket-unsolved-by-user'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['deleted-tickets'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['deleted-tickets-count'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['tickets-unassigned-count'] }, { cancelRefetch: false });
       if (ticketId) {
         queryClient.invalidateQueries(
           { queryKey: ['tickets-details', String(ticketId)], exact: true },
@@ -710,6 +714,7 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         const ticketNo = payload.ticket_number || ticketId;
         const ticketTitle = payload.subject || 'New Support Request';
         const customerLabel = payload.customer_name || payload.customer_email || undefined;
+        const isSpam = isSpamTicket(payload);
         const openTicket = () => {
           markTicketAsSeenRef.current(ticketId);
           navigateRef.current(`/tickets/${ticketId}`);
@@ -717,11 +722,11 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
 
         showNotificationToastRef.current({
           type: 'new_ticket',
-          title: ticketTitle,
+          title: isSpam ? `[Spam] ${ticketTitle}` : ticketTitle,
           ticketId,
           ticketNumber: ticketNo,
           customer: customerLabel,
-          source: payload.source || 'Inbound Ticket',
+          source: isSpam ? `${payload.source || 'Email'} · Spam` : payload.source || 'Inbound Ticket',
           createdAt: payload.created_at,
           actionLabel: 'View ticket',
           duration: 6000,
@@ -729,8 +734,10 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
         });
 
         showDesktopNotification({
-          title: `New Ticket #${ticketNo}`,
-          body: customerLabel ? `${customerLabel}: ${ticketTitle}` : ticketTitle,
+          title: isSpam ? `New Ticket #${ticketNo} [Spam]` : `New Ticket #${ticketNo}`,
+          body: customerLabel
+            ? `${customerLabel}: ${ticketTitle}${isSpam ? ' (from Spam folder)' : ''}`
+            : `${ticketTitle}${isSpam ? ' (from Spam folder)' : ''}`,
           tag: `ticket-created-${ticketId}`,
           url: `/tickets/${ticketId}`,
           durationMs: 5500,

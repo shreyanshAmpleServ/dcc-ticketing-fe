@@ -1,4 +1,5 @@
 import { sanitizeHtml } from 'utils/sanitizeHtml';
+import { isSpamTag, isSpamTicket, parseTicketTags } from 'utils/ticketTags';
 // TicketDetail.tsx
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import AllocateCCUser from 'components/AddCCModal';
@@ -50,6 +51,7 @@ import {
   Square,
   Star,
   Tag,
+  Trash2,
   User,
   UserCheck,
   X,
@@ -70,7 +72,10 @@ import { slaFn } from 'services/SLAConfiguration';
 import {
   createCommentFn,
   createTicketAttachmentFn,
+  deleteTicketFn,
   mergeTicketFn,
+  permanentlyDeleteTicketFn,
+  restoreTicketFn,
   ticketFn,
   ticketsFn,
   updateTicketActionFn,
@@ -79,7 +84,10 @@ import {
 import { usersOptionFn } from 'services/users';
 import { MicroService, Ticket } from 'types/index';
 import { getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
+import { isAdminUser } from 'utils/isAdminUser';
+import PopConfirm from '../components/PopConfirm';
 import TicketActions from '../components/TicketActions';
+import { PermanentDeleteModal } from './Ticket/DeletedTickets';
 import { supportLevelOptions } from './Ticket/ManageTickets';
 import TicketDetailSkeleton from './Ticket/TicketDetailSkeleton';
 import './print.css';
@@ -319,6 +327,42 @@ export default function TicketDetail() {
 
   const client = useQueryClient();
   const { markTicketAsSeen } = useNotifications();
+  const isAdmin = isAdminUser(authUser);
+  const [showPermanentDeleteModal, setShowPermanentDeleteModal] = useState(false);
+
+  const invalidateTrashAndTickets = () => {
+    client.invalidateQueries({ queryKey: ['ticket'] });
+    client.invalidateQueries({ queryKey: ['ticket', Number(id)] });
+    client.invalidateQueries({ queryKey: ['deleted-tickets'] });
+    client.invalidateQueries({ queryKey: ['deleted-tickets-count'] });
+    client.invalidateQueries({ queryKey: ['tickets-unassigned-count'] });
+    client.invalidateQueries({ queryKey: ['ticket-unsolved-by-user'] });
+    client.invalidateQueries({ queryKey: ['dashboard-recent-tickets'] });
+  };
+
+  const { mutate: moveTicketToTrash, isPending: isMovingToTrash } = useMutation({
+    mutationFn: () => deleteTicketFn({ ids: [Number(id)] }),
+    onSuccess: () => {
+      invalidateTrashAndTickets();
+      navigate('/tickets');
+    }
+  });
+
+  const { mutate: restoreDeletedTicket, isPending: isRestoringTicket } = useMutation({
+    mutationFn: () => restoreTicketFn({ id: Number(id) }),
+    onSuccess: () => {
+      invalidateTrashAndTickets();
+    }
+  });
+
+  const { mutate: confirmPermanentDelete, isPending: isPermanentlyDeleting } = useMutation({
+    mutationFn: () => permanentlyDeleteTicketFn({ id: Number(id) }),
+    onSuccess: () => {
+      setShowPermanentDeleteModal(false);
+      invalidateTrashAndTickets();
+      navigate('/deleted-tickets');
+    }
+  });
 
   useEffect(() => {
     if (id) {
@@ -1144,8 +1188,12 @@ export default function TicketDetail() {
   const ticketAttachments = parseAttachmentUrls(ticket?.attachment_urls);
   const responseSLA = ticket?.ticket_sla_history?.find((s: any) => s.sla_type === 'Response');
   const resolutionSLA = ticket?.ticket_sla_history?.find((s: any) => s.sla_type === 'Resolution');
+  const isTicketDeleted = Boolean(ticket?.is_deleted);
   const isTicketStopped =
-    ticket?.status === 'Resolved' || ticket?.status === 'Closed' || ticket?.status === 'Merged';
+    isTicketDeleted ||
+    ticket?.status === 'Resolved' ||
+    ticket?.status === 'Closed' ||
+    ticket?.status === 'Merged';
   const isSLAPaused =
     ticket?.sla_status === 'Paused' || ticket?.status === 'Waiting for Customer Response';
 
@@ -1160,23 +1208,8 @@ export default function TicketDetail() {
     : '';
   const ccCount = Array.isArray(ticket?.cc_of_ticket) ? ticket.cc_of_ticket.length : 0;
 
-  const ticketTags = (() => {
-    if (!ticket?.tags) return [];
-    if (Array.isArray(ticket.tags)) return ticket.tags.filter(Boolean);
-    if (typeof ticket.tags === 'string') {
-      try {
-        const parsed = JSON.parse(ticket.tags);
-        if (Array.isArray(parsed)) return parsed.filter(Boolean);
-      } catch {
-        // comma-separated fallback
-      }
-      return ticket.tags
-        .split(',')
-        .map((t: string) => t.trim())
-        .filter(Boolean);
-    }
-    return [];
-  })();
+  const ticketTags = parseTicketTags(ticket?.tags);
+  const ticketFromSpam = isSpamTicket(ticket);
 
   const csRating = ticket?.customer_satisfaction_rating ?? ticket?.customerSatisfaction;
   const csFeedback = ticket?.customer_feedback ?? ticket?.feedbackComment;
@@ -1253,7 +1286,7 @@ export default function TicketDetail() {
               >
                 <Printer className="h-4 w-4" />
               </button>
-              <EditTicketButton ticket={ticket} size={15} />
+              {!isTicketDeleted && <EditTicketButton ticket={ticket} size={15} />}
               <button
                 type="button"
                 onClick={handlePanelButtonClick}
@@ -1275,7 +1308,7 @@ export default function TicketDetail() {
               <InlineSelectBadge
                 value={ticket?.status}
                 options={STATUS_OPTIONS}
-                disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
+                disabled={isTicketDeleted || ticket?.status === 'Closed' || ticket?.status === 'Merged'}
                 className={getStatusColor(ticket?.status || '')}
                 onChange={(newStatus: any) => {
                   if (newStatus === 'Resolved') {
@@ -1296,7 +1329,7 @@ export default function TicketDetail() {
               <InlineSelectBadge
                 value={ticket?.sla_priority?.priority || '—'}
                 options={slaData?.data?.map((p: any) => p.priority) || []}
-                disabled={ticket?.status === 'Closed' || ticket?.status === 'Merged'}
+                disabled={isTicketDeleted || ticket?.status === 'Closed' || ticket?.status === 'Merged'}
                 className={getPriorityColor(ticket?.sla_priority?.priority || '')}
                 onChange={(priorityLabel: any) => {
                   const selected = slaData?.data?.find((p: any) => p.priority === priorityLabel);
@@ -1329,7 +1362,7 @@ export default function TicketDetail() {
             />
 
             <div className="flex items-center gap-1.5 shrink-0">
-              {ticket?.status !== 'Closed' && ticket?.status !== 'Merged' && (
+              {!isTicketDeleted && ticket?.status !== 'Closed' && ticket?.status !== 'Merged' && (
                 <>
                   {(ticket?.status === 'New' ||
                     ticket?.status === 'Open' ||
@@ -1424,8 +1457,28 @@ export default function TicketDetail() {
                   <Printer className="h-4 w-4" />
                 </button>
                 <div className={sidebarCollapsed ? 'hidden lg:inline-flex' : 'hidden xl:inline-flex'}>
-                  <EditTicketButton ticket={ticket} size={15} />
+                  {!isTicketDeleted && <EditTicketButton ticket={ticket} size={15} />}
                 </div>
+                {isAdmin && !isTicketDeleted && (
+                  <PopConfirm
+                    title="Move to Deleted Tickets"
+                    description={`Move ticket #${ticket?.ticket_number} to Deleted Tickets? You can restore it or permanently delete it later.`}
+                    okText="Move to Trash"
+                    cancelText="Cancel"
+                    placement="bottom"
+                    onConfirm={() => moveTicketToTrash()}
+                  >
+                    <button
+                      type="button"
+                      disabled={isMovingToTrash}
+                      className={`${sidebarCollapsed ? 'hidden lg:inline-flex' : 'hidden xl:inline-flex'
+                        } h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:text-rose-700 hover:bg-rose-50 hover:border-rose-200 transition-colors disabled:opacity-50`}
+                      title="Move to Deleted Tickets"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </PopConfirm>
+                )}
               </div>
             </div>
           </div>
@@ -1510,16 +1563,89 @@ export default function TicketDetail() {
                       Reopened {ticket.reopen_count}×
                     </span>
                   )}
-                  {ticketTags.map((tag: string, idx: number) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium"
-                    >
-                      <Tag className="h-3 w-3 text-slate-400" />
-                      {tag}
-                    </span>
-                  ))}
+                  {ticketTags.map((tag: string, idx: number) => {
+                    const spamTag = isSpamTag(tag);
+                    return (
+                      <span
+                        key={idx}
+                        title={
+                          spamTag
+                            ? 'This email was fetched from the Spam folder'
+                            : undefined
+                        }
+                        className={
+                          spamTag
+                            ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold'
+                            : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium'
+                        }
+                      >
+                        {spamTag ? (
+                          <ShieldAlert className="h-3 w-3 text-rose-600" />
+                        ) : (
+                          <Tag className="h-3 w-3 text-slate-400" />
+                        )}
+                        {tag}
+                      </span>
+                    );
+                  })}
                 </div>
+
+                {isTicketDeleted && (
+                  <div className="mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Trash2 className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div className="min-w-0">
+                        <strong className="text-rose-900">This ticket is in Deleted Tickets (read-only).</strong>{' '}
+                        {ticket?.deleted_at && (
+                          <span>
+                            Deleted {moment(ticket.deleted_at).format('DD MMM YYYY, h:mm A')}
+                            {ticket?.deleted_by_user
+                              ? ` by ${`${ticket.deleted_by_user.first_name || ''} ${ticket.deleted_by_user.last_name || ''}`.trim() || ticket.deleted_by_user.email || ''}`
+                              : ''}.
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {isAdmin && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <PopConfirm
+                          title="Restore Ticket"
+                          description={`Restore ticket #${ticket?.ticket_number} back to active tickets?`}
+                          okText="Restore"
+                          cancelText="Cancel"
+                          placement="bottom"
+                          onConfirm={() => restoreDeletedTicket()}
+                        >
+                          <button
+                            type="button"
+                            disabled={isRestoringTicket}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold disabled:opacity-60 transition-colors"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Restore
+                          </button>
+                        </PopConfirm>
+                        <button
+                          type="button"
+                          onClick={() => setShowPermanentDeleteModal(true)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition-colors"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete Permanently
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {ticketFromSpam && (
+                  <div className="mb-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200/80 text-xs text-rose-800">
+                    <ShieldAlert className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                    <span>
+                      <strong>Fetched from Spam:</strong> This email was retrieved from the mailbox&apos;s Spam/Junk folder. Please verify the sender before responding.
+                    </span>
+                  </div>
+                )}
 
                 <h2 className="text-base sm:text-lg font-bold text-slate-900 leading-snug break-words">
                   {ticket?.subject || 'No Subject'}
@@ -2012,7 +2138,7 @@ export default function TicketDetail() {
               }`}
           >
             <div ref={composerRef}>
-              {ticket.status !== 'Closed' && ticket.status !== 'Merged' ? (
+              {!isTicketDeleted && ticket.status !== 'Closed' && ticket.status !== 'Merged' ? (
                 isComposerMinimized ? (
                   <div
                     className={`px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 transition-colors ${isInternal ? 'bg-amber-50/70' : 'bg-white'
@@ -2646,12 +2772,23 @@ export default function TicketDetail() {
               ) : (
                 <div className="px-5 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-600">
-                    <Lock className="h-4 w-4 text-slate-400 shrink-0" />
-                    <span>
-                      This ticket is <strong>{ticket.status}</strong>. Replies are disabled until reopened.
-                    </span>
+                    {isTicketDeleted ? (
+                      <>
+                        <Trash2 className="h-4 w-4 text-rose-500 shrink-0" />
+                        <span>
+                          This ticket is in <strong>Deleted Tickets</strong>. Restore it to reply or make changes.
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-4 w-4 text-slate-400 shrink-0" />
+                        <span>
+                          This ticket is <strong>{ticket.status}</strong>. Replies are disabled until reopened.
+                        </span>
+                      </>
+                    )}
                   </div>
-                  {ticket.status === 'Closed' && (
+                  {!isTicketDeleted && ticket.status === 'Closed' && (
                     <button
                       type="button"
                       onClick={() => handleReopenTicket(ticket.id, 'Reopened to add follow-up reply')}
@@ -3169,6 +3306,14 @@ export default function TicketDetail() {
           </div>
         </div>
       )}
+
+      <PermanentDeleteModal
+        open={showPermanentDeleteModal}
+        tickets={ticket ? [ticket] : []}
+        loading={isPermanentlyDeleting}
+        onClose={() => setShowPermanentDeleteModal(false)}
+        onConfirm={() => confirmPermanentDelete()}
+      />
 
       <PrintOptionsModal
         open={showPrintModal}

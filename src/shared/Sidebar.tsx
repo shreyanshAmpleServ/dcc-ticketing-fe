@@ -17,6 +17,7 @@ import {
   Shield,
   Sparkles,
   Ticket,
+  Trash2,
   User2,
   Users,
   X
@@ -33,12 +34,14 @@ import {
   Stack
 } from '@mui/joy';
 import { QuestionMarkRounded } from '@mui/icons-material';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAuth } from 'context/AuthContext';
 import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useLocation } from 'react-router-dom';
 import { changeUserPasswordFn } from 'services/users';
+import { deletedTicketsFn } from 'services/Ticket';
+import { isAdminUser } from 'utils/isAdminUser';
 import ticketingLogo from '../assets/ticketing_logo.jpg';
 import sidebarPromoBg from '../assets/sidebar-promo-bg.jpg';
 
@@ -48,11 +51,13 @@ interface NavItem {
   icon: LucideIcon;
   sectionKey?: string;
   hasChevron?: boolean;
+  adminOnly?: boolean;
 }
 
 const navigation: NavItem[] = [
   { name: 'Dashboard', href: '/dashboard', icon: Home, sectionKey: 'dashboard' },
   { name: 'Ticket', href: '/tickets', icon: Ticket, sectionKey: 'tickets', hasChevron: true },
+  { name: 'Deleted Tickets', href: '/deleted-tickets', icon: Trash2, sectionKey: 'tickets', adminOnly: true },
   { name: 'Analytics', href: '/analytics', icon: BarChart3, sectionKey: 'analytics' },
   { name: 'AI Assistant', href: '/ai-assistant', icon: Sparkles },
   { name: 'Users', href: '/users', icon: User2, sectionKey: 'users' },
@@ -76,8 +81,19 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
   const location = useLocation();
   const { user, hasSectionPermission, logout, isLoading } = useAuth();
-  const visibleDesktopNavigation = navigation.filter(item => hasSectionPermission(item.sectionKey));
+  const isAdmin = isAdminUser(user);
+  const visibleDesktopNavigation = navigation.filter(
+    item => (!item.adminOnly || isAdmin) && hasSectionPermission(item.sectionKey)
+  );
   const visibleMobileNavigation = visibleDesktopNavigation;
+
+  const { data: deletedCountData } = useQuery({
+    queryKey: ['deleted-tickets-count'],
+    queryFn: () => deletedTicketsFn({ page: 1, limit: 1 }),
+    enabled: isAdmin,
+    staleTime: 30_000
+  });
+  const deletedTicketsCount: number = deletedCountData?.pagination?.total_count ?? 0;
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -268,6 +284,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
                     {!isCollapsed && (
                       <>
                         <span className="truncate flex-1">{item.name}</span>
+                        {item.href === '/deleted-tickets' && deletedTicketsCount > 0 && (
+                          <span className="px-1.5 py-[1px] rounded-full text-[10px] font-bold bg-rose-500/25 text-rose-200 border border-rose-400/30 tabular-nums shrink-0">
+                            {deletedTicketsCount}
+                          </span>
+                        )}
                         {item.hasChevron && (
                           <ChevronRight
                             className={`h-3.5 w-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 ${
@@ -425,6 +446,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
                     >
                       <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={isActive ? 2.15 : 1.9} />
                       <span className="truncate flex-1">{item.name}</span>
+                      {item.href === '/deleted-tickets' && deletedTicketsCount > 0 && (
+                        <span className="px-1.5 py-[1px] rounded-full text-[10px] font-bold bg-rose-500/25 text-rose-200 border border-rose-400/30 tabular-nums shrink-0">
+                          {deletedTicketsCount}
+                        </span>
+                      )}
                       {item.hasChevron && <ChevronRight className="h-3.5 w-3.5 opacity-70" />}
                     </Link>
                   </li>

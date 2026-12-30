@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Copy, ExternalLink, MessageSquare, MoreVertical } from 'lucide-react';
+import { Copy, ExternalLink, MessageSquare, MoreVertical, ShieldAlert } from 'lucide-react';
 import moment from 'moment';
 import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -11,6 +11,7 @@ import { useNotifications } from 'context/NotificationContext';
 import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
 import { useAuth } from 'context/AuthContext';
 import { formatTableTicketStatus } from 'utils/formatTicketStatus';
+import { isSpamTicket } from 'utils/ticketTags';
 
 interface TicketTableProps {
   tickets?: TicketType[];
@@ -197,6 +198,15 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
                           NEW
                         </span>
                       )}
+                      {isSpamTicket(row) && (
+                        <span
+                          title="Fetched from Spam folder"
+                          className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-300/80 leading-none shrink-0"
+                        >
+                          <ShieldAlert className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                          <span>SPAM</span>
+                        </span>
+                      )}
                       {isNewReply && (
                         <span
                           title="Customer reply / new comment"
@@ -325,6 +335,15 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
                   {isUnseen && (
                     <span className="inline-flex items-center px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-700 border border-indigo-200 leading-none shrink-0">
                       NEW
+                    </span>
+                  )}
+                  {isSpamTicket(row) && (
+                    <span
+                      title="Fetched from Spam folder"
+                      className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-300/80 leading-none shrink-0"
+                    >
+                      <ShieldAlert className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                      <span>SPAM</span>
                     </span>
                   )}
                   {isNewReply && (

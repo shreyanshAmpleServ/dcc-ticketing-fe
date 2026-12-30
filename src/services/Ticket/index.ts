@@ -45,6 +45,7 @@ export const ticketsFn = async (params: {
   assigned_to?: string; // e.g., 'unassigned' | 'assigned'
   customer_id?: number;
   support_level_id?: string;
+  tags?: string; // supports single or comma-separated tags (e.g., 'Spam')
   start_date?: any;
   end_date?: any;
   sort_by?: string;
@@ -215,6 +216,32 @@ export const deleteTicketFn = async (data: { ids: number[] }) => {
   }
 };
 
+export const deletedTicketsFn = async (params: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  tags?: string;
+  sort_by?: string;
+  sort_order?: 'asc' | 'desc' | '';
+}) => {
+  const response = await axiosInstance.get('/deleted-tickets', { params });
+  return response.data;
+};
+
+export const restoreTicketFn = async (data: { id?: number; ids?: number[] }) => {
+  const response = await withToast(() =>
+    axiosInstance.post('/deleted-tickets/restore', data)
+  );
+  return response.data;
+};
+
+export const permanentlyDeleteTicketFn = async (data: { id?: number; ids?: number[] }) => {
+  const response = await withToast(() =>
+    axiosInstance.delete('/deleted-tickets/permanent', { data })
+  );
+  return response.data;
+};
+
 export interface ZendeskEmailJobStatus {
   status: 'idle' | 'running' | 'completed' | 'failed';
   startedAt?: string;
@@ -341,6 +368,7 @@ export interface UnsolvedTicketItem {
   subject: string;
   status: string;
   sla_status: string;
+  tags?: string | null;
   priority: string;
   customer_name: string;
   customer_email: string;

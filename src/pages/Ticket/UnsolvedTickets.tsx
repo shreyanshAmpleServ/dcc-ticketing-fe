@@ -19,6 +19,7 @@ import { useNavigate } from 'react-router-dom';
 import { useNotifications } from 'context/NotificationContext';
 import { unsolvedTicketsByUserFn, UnsolvedUserGroup } from 'services/Ticket';
 import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
+import { isSpamTicket } from 'utils/ticketTags';
 
 const getInitials = (name: string) => {
   const parts = (name || 'U').trim().split(/\s+/).filter(Boolean);
@@ -69,6 +70,7 @@ export default function UnsolvedTicketsPage() {
             (t.customer_name || '').toLowerCase().includes(q) ||
             (t.customer_email || '').toLowerCase().includes(q) ||
             (t.status || '').toLowerCase().includes(q) ||
+            (t.tags || '').toLowerCase().includes(q) ||
             formatTableTicketStatus(t.status).toLowerCase().includes(q)
         );
 
@@ -358,6 +360,15 @@ export default function UnsolvedTicketsPage() {
                                       #{t.ticket_number}
                                       <ExternalLink className="h-3 w-3 opacity-60" />
                                     </span>
+                                    {isSpamTicket(t) && (
+                                      <span
+                                        title="Fetched from Spam folder"
+                                        className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-full text-[9px] font-sans font-bold bg-rose-100 text-rose-700 border border-rose-300/80 leading-none shrink-0"
+                                      >
+                                        <ShieldAlert className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                                        <span>SPAM</span>
+                                      </span>
+                                    )}
                                     {isNewReply && (
                                       <span
                                         title="Customer reply / new comment"
@@ -435,6 +446,15 @@ export default function UnsolvedTicketsPage() {
                                 <span className="font-mono text-xs font-bold text-blue-700">
                                   #{t.ticket_number}
                                 </span>
+                                {isSpamTicket(t) && (
+                                  <span
+                                    title="Fetched from Spam folder"
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-300/80 leading-none shrink-0"
+                                  >
+                                    <ShieldAlert className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                                    <span>SPAM</span>
+                                  </span>
+                                )}
                                 {isNewReply && (
                                   <span
                                     title="Customer reply / new comment"

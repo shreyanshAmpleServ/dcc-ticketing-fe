@@ -44,6 +44,20 @@ export interface Ticket {
   support_level_id: string | number | null;
   has_customer_reply?: boolean;
   last_customer_reply_at?: string | null;
+  is_deleted?: boolean;
+  deleted_at?: string | null;
+  deleted_by?: number | null;
+  deleted_by_user?: {
+    id: number;
+    first_name?: string | null;
+    last_name?: string | null;
+    email?: string | null;
+    username?: string | null;
+  } | null;
+  _count?: {
+    ticket_comments?: number;
+    ticket_attachments?: number;
+  };
 }
 
 export interface TicketComment {

@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  ShieldAlert,
   SlidersHorizontal,
   Ticket as TicketIcon,
   Trash2,
@@ -49,6 +50,7 @@ import { useNotifications } from 'context/NotificationContext';
 import { Ticket } from 'types';
 import { getStoredUser, isAdminUser } from 'utils/isAdminUser';
 import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
+import { isSpamTicket, parseTicketTags } from 'utils/ticketTags';
 import ManageTickets, { supportLevelOptions } from './ManageTickets.tsx';
 
 const BASE_STATUSES = [
@@ -322,6 +324,7 @@ const TicketManagement = () => {
   const [dateRange, setDateRange] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
   const [datePresetKey, setDatePresetKey] = useState<string>('all');
   const [isReOpened, setIsReOpened] = useState('');
+  const [spamOnly, setSpamOnly] = useState(false);
 
   // Sort & table view states
   const [sortBy, setSortBy] = useState<string>('');
@@ -458,6 +461,7 @@ const TicketManagement = () => {
       customerFilter,
       dateRange,
       isReOpened,
+      spamOnly,
       supportLevelFilters,
       sortBy,
       sortOrder
@@ -480,6 +484,7 @@ const TicketManagement = () => {
         sla_status: slaStatusFilters.length > 0 ? slaStatusFilters.join(',') : undefined,
         customer_id: customerFilter ? Number(customerFilter?.value) : undefined,
         support_level_id: supportLevelFilters.length > 0 ? supportLevelFilters.join(',') : undefined,
+        tags: spamOnly ? 'Spam' : undefined,
         start_date: dateRange[0] ? dateRange[0].startOf('day').toISOString() : undefined,
         end_date: dateRange[1] ? dateRange[1].endOf('day').toISOString() : undefined,
         sort_by: sortBy || undefined,
@@ -500,6 +505,7 @@ const TicketManagement = () => {
     customerFilter,
     dateRange,
     isReOpened,
+    spamOnly,
     supportLevelFilters
   ]);
 
@@ -540,6 +546,9 @@ const TicketManagement = () => {
       client.refetchQueries({ queryKey: ['ticket'] });
       client.invalidateQueries({ queryKey: ['tickets-unassigned-count'] });
       client.invalidateQueries({ queryKey: ['ticket-unsolved-by-user'] });
+      client.invalidateQueries({ queryKey: ['deleted-tickets'] });
+      client.invalidateQueries({ queryKey: ['deleted-tickets-count'] });
+      client.invalidateQueries({ queryKey: ['dashboard-recent-tickets'] });
     }
   });
 
@@ -594,6 +603,7 @@ const TicketManagement = () => {
     setDateRange([null, null]);
     setDatePresetKey('all');
     setIsReOpened('');
+    setSpamOnly(false);
     setCurrentPage(1);
     setSearchParams({ page: '1', size: String(pageSize) });
   };
@@ -604,6 +614,7 @@ const TicketManagement = () => {
     setDateRange([null, null]);
     setDatePresetKey('all');
     setIsReOpened('');
+    setSpamOnly(false);
   };
 
   const handleExportCsv = () => {
@@ -621,6 +632,7 @@ const TicketManagement = () => {
       'SLA Status',
       'Priority',
       'Level',
+      'Tags',
       'Created At',
       'Updated At'
     ];
@@ -632,6 +644,7 @@ const TicketManagement = () => {
         ? `${t.agents_user.first_name} ${t.agents_user.last_name || ''}`.trim()
         : 'Unassigned';
       const level = supportLevelOptions.find(opt => opt.id == t.support_level_id)?.lavel_name || 'N/A';
+      const tagsLabel = parseTicketTags(t.tags).join(', ');
       return [
         t.ticket_number,
         formatTableTicketStatus(t.status),
@@ -642,6 +655,7 @@ const TicketManagement = () => {
         t.sla_status || '',
         t.sla_priority?.priority || '',
         level,
+        tagsLabel,
         t.created_at ? moment(t.created_at).format('YYYY-MM-DD HH:mm') : '',
         t.updated_at ? moment(t.updated_at).format('YYYY-MM-DD HH:mm') : ''
       ]
@@ -712,7 +726,8 @@ const TicketManagement = () => {
       render: (ticket_number: string, record: Ticket) => {
         const isUnseen = isNewTicket(record.id);
         const isNewReply = hasReplyIndication(record);
-        const showBothBadges = isUnseen && isNewReply;
+        const isSpam = isSpamTicket(record);
+        const showBothBadges = isUnseen && (isNewReply || isSpam);
         return (
           <div
             className={`flex min-w-0 ${
@@ -728,7 +743,9 @@ const TicketManagement = () => {
                 title={
                   record.zendesk_ticket_id
                     ? `Imported from Zendesk #${record.zendesk_ticket_id}`
-                    : undefined
+                    : isSpam
+                      ? 'Fetched from Spam folder'
+                      : undefined
                 }
                 onClick={() => markTicketAsSeen(record.id)}
                 onMouseEnter={e => handleHoverShow(e, record)}
@@ -742,14 +759,27 @@ const TicketManagement = () => {
                 </span>
               )}
             </div>
-            {isNewReply && (
-              <span
-                title="New comment / reply"
-                className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300/80 leading-none shrink-0 shadow-2xs"
-              >
-                <MessageSquare className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
-                <span>REPLY</span>
-              </span>
+            {(isSpam || isNewReply) && (
+              <div className="flex items-center gap-1 flex-wrap">
+                {isSpam && (
+                  <span
+                    title="This email was fetched from the Spam folder"
+                    className="inline-flex items-center gap-0.5 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-300/80 leading-none shrink-0"
+                  >
+                    <ShieldAlert className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                    <span>SPAM</span>
+                  </span>
+                )}
+                {isNewReply && (
+                  <span
+                    title="New comment / reply"
+                    className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded-full text-[9px] font-bold bg-amber-100 text-amber-800 border border-amber-300/80 leading-none shrink-0 shadow-2xs"
+                  >
+                    <MessageSquare className="h-2.5 w-2.5 shrink-0" strokeWidth={2.4} />
+                    <span>REPLY</span>
+                  </span>
+                )}
+              </div>
             )}
           </div>
         );
@@ -929,9 +959,9 @@ const TicketManagement = () => {
 
           {isAdmin && (
             <PopConfirm
-              title="Delete Ticket"
-              description={`Are you sure you want to delete ticket "${record.subject}"?`}
-              okText="Delete"
+              title="Move to Deleted Tickets"
+              description={`Move ticket "${record.subject}" to Deleted Tickets? You can restore it or permanently delete it later.`}
+              okText="Move to Trash"
               cancelText="Cancel"
               placement="top"
               onConfirm={() => handleDeleteTicket(record)}
@@ -940,7 +970,7 @@ const TicketManagement = () => {
                 size="sm"
                 variant="plain"
                 color="danger"
-                title="Delete ticket"
+                title="Move to Deleted Tickets"
                 sx={{ '--IconButton-size': '26px', minHeight: 26, minWidth: 26 }}
                 onClick={e => e.stopPropagation()}
               >
@@ -992,6 +1022,15 @@ const TicketManagement = () => {
                 NEW
               </span>
             )}
+            {isSpamTicket(ticket) && (
+              <span
+                title="This email was fetched from the Spam folder"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 border border-rose-300/80"
+              >
+                <ShieldAlert className="h-2.5 w-2.5" strokeWidth={2.4} />
+                SPAM
+              </span>
+            )}
             {isNewReply && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500 text-white">
                 <MessageSquare className="h-2.5 w-2.5" strokeWidth={2.3} />
@@ -1022,9 +1061,9 @@ const TicketManagement = () => {
 
             {isAdmin && (
               <PopConfirm
-                title="Delete Ticket"
-                description={`Delete ticket "${ticket.subject}"?`}
-                okText="Delete"
+                title="Move to Deleted Tickets"
+                description={`Move ticket "${ticket.subject}" to Deleted Tickets? You can restore it or delete it permanently later.`}
+                okText="Move to Trash"
                 cancelText="Cancel"
                 placement="top"
                 onConfirm={(e?: any) => {
@@ -1037,7 +1076,7 @@ const TicketManagement = () => {
                   variant="plain"
                   color="danger"
                   onClick={e => e.stopPropagation()}
-                  aria-label="Delete ticket"
+                  aria-label="Move to Deleted Tickets"
                 >
                   <Trash2 size={15} />
                 </IconButton>
@@ -1180,7 +1219,8 @@ const TicketManagement = () => {
     (slaStatusFilters.length > 0 ? 1 : 0) +
     (supportLevelFilters.length > 0 ? 1 : 0) +
     (dateRange[0] || dateRange[1] ? 1 : 0) +
-    (isReOpened ? 1 : 0);
+    (isReOpened ? 1 : 0) +
+    (spamOnly ? 1 : 0);
 
   const activeMobileFilterCount =
     (statusFilters.length > 0 ? 1 : 0) +
@@ -1201,7 +1241,9 @@ const TicketManagement = () => {
           ? 'Assigned Only'
           : 'Assigned To';
 
-  const hasUnseenLegend = tickets.some((t: Ticket) => isNewTicket(t.id) || hasReplyIndication(t));
+  const hasSpamLegend = tickets.some((t: Ticket) => isSpamTicket(t));
+  const hasUnseenLegend =
+    tickets.some((t: Ticket) => isNewTicket(t.id) || hasReplyIndication(t)) || hasSpamLegend;
 
   const renderTicketToolbar = (ctx: CustomTableToolbarContext<Ticket>) => (
     <div className="px-3.5 py-2.5 border-b border-slate-200/80 bg-white flex flex-wrap items-center justify-between gap-2.5 rounded-t-2xl">
@@ -1214,9 +1256,9 @@ const TicketManagement = () => {
             </span>
             {ctx.onDelete && (
               <PopConfirm
-                title="Delete Selected Tickets"
-                description={`Delete ${ctx.numSelected} selected ticket(s)?`}
-                okText="Delete"
+                title="Move Selected to Deleted Tickets"
+                description={`Move ${ctx.numSelected} selected ticket(s) to Deleted Tickets? You can restore them or delete them permanently later.`}
+                okText="Move to Trash"
                 cancelText="Cancel"
                 placement="top"
                 onConfirm={() => ctx.onDelete?.()}
@@ -1226,7 +1268,7 @@ const TicketManagement = () => {
                   className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors shadow-xs"
                 >
                   <Trash2 size={13} />
-                  Delete Selected
+                  Move to Trash
                 </button>
               </PopConfirm>
             )}
@@ -1243,6 +1285,12 @@ const TicketManagement = () => {
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-sm bg-amber-100 border border-amber-400" />
                 <span className="font-medium text-amber-800">New comment / reply</span>
+              </span>
+            )}
+            {hasSpamLegend && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm bg-rose-100 border border-rose-400" />
+                <span className="font-medium text-rose-700">From Spam folder</span>
               </span>
             )}
           </div>
@@ -2041,6 +2089,20 @@ const TicketManagement = () => {
                   <span className="text-xs font-medium text-slate-700">Reopened tickets only</span>
                 </label>
 
+                {/* Spam Folder Only */}
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    checked={spamOnly}
+                    onChange={e => setSpamOnly(e.target.checked)}
+                    size="small"
+                    sx={{ p: 0.25, color: '#94a3b8', '&.Mui-checked': { color: '#e11d48' } }}
+                  />
+                  <span className="text-xs font-medium text-slate-700 inline-flex items-center gap-1.5">
+                    <ShieldAlert size={13} className="text-rose-600" />
+                    Spam-tagged tickets only
+                  </span>
+                </label>
+
                 {/* Footer */}
                 <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
                   <button
@@ -2235,6 +2297,22 @@ const TicketManagement = () => {
                   onClick={() => setIsReOpened('')}
                   className="text-slate-400 hover:text-slate-700 ml-0.5"
                   aria-label="Remove reopened filter"
+                >
+                  <X size={12} strokeWidth={2.5} />
+                </button>
+              </span>
+            )}
+
+            {spamOnly && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-rose-50 border border-rose-200 rounded-lg text-xs shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+                <ShieldAlert className="w-3 h-3 text-rose-600" />
+                <span className="text-rose-700 font-medium">Tag:</span>
+                <span className="text-rose-800 font-semibold">Spam</span>
+                <button
+                  type="button"
+                  onClick={() => setSpamOnly(false)}
+                  className="text-rose-400 hover:text-rose-700 ml-0.5"
+                  aria-label="Remove spam tag filter"
                 >
                   <X size={12} strokeWidth={2.5} />
                 </button>

@@ -1,9 +1,10 @@
-import { Clock, MessageSquare, User, UserCheck, ArrowUpRight } from 'lucide-react';
+import { Clock, MessageSquare, ShieldAlert, User, UserCheck, ArrowUpRight } from 'lucide-react';
 import moment from 'moment';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Ticket } from 'types';
 import { getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
+import { isSpamTicket } from 'utils/ticketTags';
 
 interface TicketPreviewPopoverProps {
   ticket: Ticket | null;
@@ -83,6 +84,15 @@ const TicketPreviewPopover: React.FC<TicketPreviewPopoverProps> = ({ ticket }) =
           >
             {ticket.status}
           </span>
+          {isSpamTicket(ticket) && (
+            <span
+              title="Fetched from Spam folder"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200"
+            >
+              <ShieldAlert className="w-3 h-3" />
+              Spam
+            </span>
+          )}
           {ticket.sla_status && (
             <span
               className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${getSlaBadgeClasses(

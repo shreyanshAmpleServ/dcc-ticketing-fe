@@ -300,6 +300,20 @@ export interface Ticket {
   };
   ticket_attachments: any[];
   support_level_id: string | number | null;
+  is_deleted?: boolean;
+  deleted_at?: string | null;
+  deleted_by?: number | null;
+  deleted_by_user?: {
+    id: number;
+    first_name?: string | null;
+    last_name?: string | null;
+    email?: string | null;
+    username?: string | null;
+  } | null;
+  _count?: {
+    ticket_comments?: number;
+    ticket_attachments?: number;
+  };
 }
 export interface TicketsResponse {
   data: Ticket[];
