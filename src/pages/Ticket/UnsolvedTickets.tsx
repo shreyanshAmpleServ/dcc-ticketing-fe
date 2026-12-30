@@ -331,6 +331,7 @@ export default function UnsolvedTicketsPage() {
                         <tbody className="divide-y divide-slate-100">
                           {group.tickets.map(t => {
                             const isNewReply = hasNewComment(t.id) || Boolean(t.has_customer_reply);
+                            const isSpam = isSpamTicket(t);
                             return (
                               <tr
                                 key={t.id}
@@ -339,12 +340,14 @@ export default function UnsolvedTicketsPage() {
                                   navigate(`/tickets/${t.id}`);
                                 }}
                                 className={`cursor-pointer transition-colors ${
-                                  isNewReply
-                                    ? 'bg-amber-50/80 hover:bg-amber-100/70'
-                                    : 'hover:bg-blue-50/40'
+                                  isSpam
+                                    ? 'bg-rose-50/80 hover:bg-rose-100/70'
+                                    : isNewReply
+                                      ? 'bg-amber-50/80 hover:bg-amber-100/70'
+                                      : 'hover:bg-blue-50/40'
                                 }`}
                               >
-                                <td className={`py-2.5 px-4 whitespace-nowrap ${isNewReply ? 'border-l-[3px] border-l-amber-500' : ''}`}>
+                                <td className={`py-2.5 px-4 whitespace-nowrap ${isSpam ? 'border-l-[3px] border-l-rose-600' : isNewReply ? 'border-l-[3px] border-l-amber-500' : ''}`}>
                                   <span
                                     className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium ${getZendeskStatusBadgeClass(
                                       t.status,
@@ -420,6 +423,7 @@ export default function UnsolvedTicketsPage() {
                     <div className="md:hidden divide-y divide-slate-100">
                       {group.tickets.map(t => {
                         const isNewReply = hasNewComment(t.id) || Boolean(t.has_customer_reply);
+                        const isSpam = isSpamTicket(t);
                         return (
                           <div
                             key={t.id}
@@ -428,9 +432,11 @@ export default function UnsolvedTicketsPage() {
                               navigate(`/tickets/${t.id}`);
                             }}
                             className={`p-3.5 active:bg-blue-50 cursor-pointer space-y-2 ${
-                              isNewReply
-                                ? 'bg-amber-50/80 border-l-[3.5px] border-l-amber-500 hover:bg-amber-100/70'
-                                : 'hover:bg-blue-50/40'
+                              isSpam
+                                ? 'bg-rose-50/85 border-l-[3.5px] border-l-rose-600 hover:bg-rose-100/70'
+                                : isNewReply
+                                  ? 'bg-amber-50/80 border-l-[3.5px] border-l-amber-500 hover:bg-amber-100/70'
+                                  : 'hover:bg-blue-50/40'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">

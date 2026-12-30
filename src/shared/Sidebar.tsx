@@ -41,7 +41,6 @@ import toast from 'react-hot-toast';
 import { Link, useLocation } from 'react-router-dom';
 import { changeUserPasswordFn } from 'services/users';
 import { deletedTicketsFn } from 'services/Ticket';
-import { isAdminUser } from 'utils/isAdminUser';
 import ticketingLogo from '../assets/ticketing_logo.jpg';
 import sidebarPromoBg from '../assets/sidebar-promo-bg.jpg';
 
@@ -51,13 +50,11 @@ interface NavItem {
   icon: LucideIcon;
   sectionKey?: string;
   hasChevron?: boolean;
-  adminOnly?: boolean;
 }
 
 const navigation: NavItem[] = [
   { name: 'Dashboard', href: '/dashboard', icon: Home, sectionKey: 'dashboard' },
   { name: 'Ticket', href: '/tickets', icon: Ticket, sectionKey: 'tickets', hasChevron: true },
-  { name: 'Deleted Tickets', href: '/deleted-tickets', icon: Trash2, sectionKey: 'tickets', adminOnly: true },
   { name: 'Analytics', href: '/analytics', icon: BarChart3, sectionKey: 'analytics' },
   { name: 'AI Assistant', href: '/ai-assistant', icon: Sparkles },
   { name: 'Users', href: '/users', icon: User2, sectionKey: 'users' },
@@ -68,7 +65,8 @@ const navigation: NavItem[] = [
   { name: 'Department', href: '/department', icon: Building2, sectionKey: 'department' },
   { name: 'Support Type', href: '/support-type', icon: Layers, sectionKey: 'support-type' },
   { name: 'Company', href: '/companies', icon: Briefcase, sectionKey: 'company' },
-  { name: 'Group By', href: '/group-by', icon: Layers, sectionKey: 'group-by' }
+  { name: 'Group By', href: '/group-by', icon: Layers, sectionKey: 'group-by' },
+  { name: 'Deleted Tickets', href: '/deleted-tickets', icon: Trash2, sectionKey: 'deleted-tickets' }
 ];
 
 interface SidebarProps {
@@ -81,16 +79,14 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
   const location = useLocation();
   const { user, hasSectionPermission, logout, isLoading } = useAuth();
-  const isAdmin = isAdminUser(user);
-  const visibleDesktopNavigation = navigation.filter(
-    item => (!item.adminOnly || isAdmin) && hasSectionPermission(item.sectionKey)
-  );
+  const canViewDeletedTickets = hasSectionPermission('deleted-tickets');
+  const visibleDesktopNavigation = navigation.filter(item => hasSectionPermission(item.sectionKey));
   const visibleMobileNavigation = visibleDesktopNavigation;
 
   const { data: deletedCountData } = useQuery({
     queryKey: ['deleted-tickets-count'],
     queryFn: () => deletedTicketsFn({ page: 1, limit: 1 }),
-    enabled: isAdmin,
+    enabled: canViewDeletedTickets,
     staleTime: 30_000
   });
   const deletedTicketsCount: number = deletedCountData?.pagination?.total_count ?? 0;

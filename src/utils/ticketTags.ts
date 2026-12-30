@@ -45,5 +45,9 @@ export const hasTicketTag = (tags: unknown, targetTag: string): boolean => {
   return parseTicketTags(tags).some(tag => tag.toLowerCase() === normalizedTarget);
 };
 
-export const isSpamTicket = (ticket?: { tags?: unknown; is_spam?: boolean } | null): boolean =>
-  Boolean(ticket?.is_spam) || hasTicketTag(ticket?.tags, SPAM_TAG);
+export const isSpamTicket = (
+  ticket?: { tags?: unknown; is_spam?: boolean; status?: string | null } | null
+): boolean =>
+  Boolean(ticket?.is_spam) ||
+  (ticket?.status || '').trim().toLowerCase() === 'spam' ||
+  hasTicketTag(ticket?.tags, SPAM_TAG);

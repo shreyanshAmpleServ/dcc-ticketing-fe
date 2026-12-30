@@ -116,6 +116,7 @@ const PriorityBadge: React.FC<PriorityBadgeProps> = ({ priority = '' }) => {
 
 const STATUS_OPTIONS = [
   'New',
+  'Spam',
   'Open',
   'In Progress',
   'Waiting for Customer Response',
@@ -197,7 +198,8 @@ const downloadAttachmentFile = async (url: string, preferredName?: string) => {
 
 export default function TicketDetail() {
   const { sidebarCollapsed } = useLayout();
-  const { user: authUser } = useAuth();
+  const { user: authUser, hasSectionPermission } = useAuth();
+  const canManageDeletedTickets = hasSectionPermission('deleted-tickets');
   const { id } = useParams();
   const navigate = useNavigate();
   const mentionRef = useRef<HTMLDivElement | null>(null);
@@ -1365,6 +1367,7 @@ export default function TicketDetail() {
               {!isTicketDeleted && ticket?.status !== 'Closed' && ticket?.status !== 'Merged' && (
                 <>
                   {(ticket?.status === 'New' ||
+                    ticket?.status === 'Spam' ||
                     ticket?.status === 'Open' ||
                     ticket?.status === 'Waiting for Customer Response' ||
                     ticket?.status === 'Waiting for Technical Team Response') && (
@@ -1373,10 +1376,10 @@ export default function TicketDetail() {
                         disabled={isUpdatingProgress || isFetching}
                         onClick={() => handleStatusChange('In Progress', '')}
                         className="h-8 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60 disabled:cursor-wait transition-all shadow-xs whitespace-nowrap"
-                        title={ticket?.status === 'New' || ticket?.status === 'Open' ? 'Start work' : 'Resume work'}
+                        title={ticket?.status === 'New' || ticket?.status === 'Spam' || ticket?.status === 'Open' ? 'Start work' : 'Resume work'}
                       >
                         <Play className="h-3.5 w-3.5" />
-                        <span>{ticket?.status === 'New' || ticket?.status === 'Open' ? 'Start' : 'Resume'}</span>
+                        <span>{ticket?.status === 'New' || ticket?.status === 'Spam' || ticket?.status === 'Open' ? 'Start' : 'Resume'}</span>
                       </button>
                     )}
 
@@ -1606,7 +1609,7 @@ export default function TicketDetail() {
                         )}
                       </div>
                     </div>
-                    {isAdmin && (
+                    {canManageDeletedTickets && (
                       <div className="flex items-center gap-2 shrink-0">
                         <PopConfirm
                           title="Restore Ticket"

@@ -21,7 +21,8 @@ const SECTION_FALLBACK_ROUTES: Array<{ key: string; path: string }> = [
   { key: 'department', path: '/department' },
   { key: 'support-type', path: '/support-type' },
   { key: 'company', path: '/companies' },
-  { key: 'group-by', path: '/group-by' }
+  { key: 'group-by', path: '/group-by' },
+  { key: 'deleted-tickets', path: '/deleted-tickets' }
 ];
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, sectionKey }) => {

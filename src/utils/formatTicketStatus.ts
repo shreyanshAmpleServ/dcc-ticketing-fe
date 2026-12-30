@@ -39,6 +39,8 @@ export const getZendeskStatusBadgeClass = (
   switch (effective) {
     case 'new':
       return 'bg-amber-100 text-amber-800 border border-amber-300';
+    case 'spam':
+      return 'bg-rose-600 text-white border border-rose-700';
     case 'open':
     case 'reopen':
     case 'reopened':

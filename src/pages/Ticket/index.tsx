@@ -55,6 +55,7 @@ import ManageTickets, { supportLevelOptions } from './ManageTickets.tsx';
 
 const BASE_STATUSES = [
   'New',
+  'Spam',
   'Open',
   'In Progress',
   'Waiting for Customer Response',
@@ -705,11 +706,13 @@ const TicketManagement = () => {
       width: 102,
       render: (status: string) => {
         const displayStatus = formatTableTicketStatus(status);
+        const isSpamStatus = (status || '').trim().toLowerCase() === 'spam';
         return (
           <span
-            title={displayStatus}
-            className={`inline-flex items-center max-w-full truncate px-2 py-0.5 rounded-full text-[11px] font-semibold leading-tight whitespace-nowrap ${getStatusColor(status)}`}
+            title={isSpamStatus ? 'Email received from Spam' : displayStatus}
+            className={`inline-flex items-center gap-1 max-w-full truncate px-2 py-0.5 rounded-full text-[11px] font-semibold leading-tight whitespace-nowrap ${getStatusColor(status)}`}
           >
+            {isSpamStatus && <ShieldAlert className="h-3 w-3 shrink-0" strokeWidth={2.4} />}
             {displayStatus}
           </span>
         );
@@ -998,11 +1001,13 @@ const TicketManagement = () => {
     return (
       <div
         className={`rounded-xl border p-3.5 shadow-xs hover:shadow-md transition-all cursor-pointer ${
-          isNewReply
-            ? 'bg-amber-50/85 border-amber-200 border-l-[3.5px] border-l-amber-500'
-            : isUnseen
-              ? 'bg-blue-50/85 border-blue-200 border-l-[3.5px] border-l-blue-600'
-              : 'bg-white border-slate-200/80'
+          isSpamTicket(ticket)
+            ? 'bg-rose-50/90 border-rose-200 border-l-[3.5px] border-l-rose-600'
+            : isNewReply
+              ? 'bg-amber-50/85 border-amber-200 border-l-[3.5px] border-l-amber-500'
+              : isUnseen
+                ? 'bg-blue-50/85 border-blue-200 border-l-[3.5px] border-l-blue-600'
+                : 'bg-white border-slate-200/80'
         }`}
         onClick={() => {
           markTicketAsSeen(ticket.id);
@@ -1663,6 +1668,7 @@ const TicketManagement = () => {
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
             {[
               { label: 'All', value: 'all' },
+              { label: 'Spam', value: 'Spam' },
               { label: 'Open', value: 'Open' },
               { label: 'In Progress', value: 'In Progress' },
               { label: 'SLA Breached', value: 'SLA Breached' }
@@ -2354,6 +2360,9 @@ const TicketManagement = () => {
             setCurrentPage(1);
           }}
           onRow={(record: Ticket) => {
+            if (isSpamTicket(record)) {
+              return { className: 'ticket-row-spam' };
+            }
             if (hasReplyIndication(record)) {
               return { className: 'ticket-row-new-comment' };
             }

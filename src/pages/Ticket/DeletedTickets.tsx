@@ -27,7 +27,6 @@ import {
 import CustomTable, { CustomTableColumn, CustomTableToolbarContext } from 'shared/CustomTable';
 import { Ticket } from 'types';
 import { formatTableTicketStatus, getZendeskStatusBadgeClass } from 'utils/formatTicketStatus';
-import { isAdminUser } from 'utils/isAdminUser';
 import { isSpamTicket } from 'utils/ticketTags';
 
 interface PermanentDeleteModalProps {
@@ -136,8 +135,8 @@ const getPriorityBadgeClass = (priority?: string) => {
 };
 
 const DeletedTicketsPage = () => {
-  const { user: authUser } = useAuth();
-  const isAdmin = isAdminUser(authUser);
+  const { hasSectionPermission, permissionsLoading } = useAuth();
+  const canAccessDeletedTickets = hasSectionPermission('deleted-tickets');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
@@ -177,7 +176,7 @@ const DeletedTicketsPage = () => {
         sort_by: sortBy || undefined,
         sort_order: sortOrder || undefined
       }),
-    enabled: isAdmin
+    enabled: canAccessDeletedTickets && !permissionsLoading
   });
 
   const tickets: Ticket[] = data?.data || [];
@@ -210,7 +209,7 @@ const DeletedTicketsPage = () => {
     }
   });
 
-  if (!isAdmin) {
+  if (!permissionsLoading && !canAccessDeletedTickets) {
     return (
       <div className="min-h-[60vh] flex items-center justify-center p-6">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8 max-w-md w-full text-center space-y-2">
@@ -219,7 +218,7 @@ const DeletedTicketsPage = () => {
           </div>
           <h2 className="text-lg font-semibold text-slate-900">Access Restricted</h2>
           <p className="text-sm text-slate-500">
-            Only administrators can view, restore, or permanently delete tickets in Deleted Tickets.
+            Your role does not have permission to view, restore, or permanently delete tickets in Deleted Tickets.
           </p>
         </div>
       </div>

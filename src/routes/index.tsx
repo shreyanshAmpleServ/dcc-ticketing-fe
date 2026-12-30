@@ -111,7 +111,7 @@ const routes: RouteType[] = [
     title: 'Deleted Tickets',
     status: true,
     requiresAuth: true,
-    sectionKey: 'tickets',
+    sectionKey: 'deleted-tickets',
     icon: 'Trash2'
   },
   {
@@ -289,7 +289,7 @@ const ROUTE_SECTION_MAP: Record<string, string> = {
   '/dashboard': 'dashboard',
   '/tickets': 'tickets',
   '/tickets/:id': 'tickets',
-  '/deleted-tickets': 'tickets',
+  '/deleted-tickets': 'deleted-tickets',
   '/analytics': 'analytics',
   '/users': 'users',
   '/users/:id': 'users',

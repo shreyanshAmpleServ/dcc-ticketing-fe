@@ -28,6 +28,9 @@ const getDashboardStatusPill = (status?: string | null) => {
   if (normalized === 'new') {
     return 'bg-[#dbeafe] text-[#2563eb]';
   }
+  if (normalized === 'spam') {
+    return 'bg-rose-600 text-white';
+  }
   if (normalized === 'in progress' || normalized === 'in-progress') {
     return 'bg-[#ede9fe] text-[#7c3aed]';
   }
@@ -154,6 +157,7 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
             {displayedTickets.map((row: any, idx: number) => {
               const isUnseen = isNewTicket(row.id);
               const isNewReply = hasNewComment(row.id) || Boolean(row.has_customer_reply);
+              const isSpam = isSpamTicket(row);
               const customerName = row.customers
                 ? [row.customers.first_name, row.customers.last_name].filter(Boolean).join(' ')
                 : row.customer_name || '—';
@@ -169,11 +173,13 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
                     navigate(`/tickets/${row.id}`);
                   }}
                   className={`dash-row-hover group cursor-pointer transition-colors ${
-                    isNewReply
-                      ? 'bg-amber-50/90 hover:bg-amber-100/80'
-                      : isUnseen
-                        ? 'bg-indigo-50/50 hover:bg-indigo-50/90'
-                        : 'hover:bg-[#f6f8ff]'
+                    isSpam
+                      ? 'bg-rose-50/90 hover:bg-rose-100/80'
+                      : isNewReply
+                        ? 'bg-amber-50/90 hover:bg-amber-100/80'
+                        : isUnseen
+                          ? 'bg-indigo-50/50 hover:bg-indigo-50/90'
+                          : 'hover:bg-[#f6f8ff]'
                   }`}
                 >
                   <td className="py-[10px] pl-2 pr-3 text-[12.5px] font-medium text-slate-600 dash-text-secondary tabular-nums">
@@ -298,6 +304,7 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
         {displayedTickets.map((row: any) => {
           const isUnseen = isNewTicket(row.id);
           const isNewReply = hasNewComment(row.id) || Boolean(row.has_customer_reply);
+          const isSpam = isSpamTicket(row);
           const customerName = row.customers
             ? [row.customers.first_name, row.customers.last_name].filter(Boolean).join(' ')
             : row.customer_name || '—';
@@ -313,11 +320,13 @@ const TicketTable = ({ tickets, loading, fetchTickets = true, limit = 5 }: Ticke
                 navigate(`/tickets/${row.id}`);
               }}
               className={`py-3 space-y-1.5 cursor-pointer transition-colors ${
-                isNewReply
-                  ? 'bg-amber-50/80 px-2 rounded-xl'
-                  : isUnseen
-                    ? 'bg-indigo-50/40 px-2 rounded-xl'
-                    : ''
+                isSpam
+                  ? 'bg-rose-50/90 px-2 rounded-xl'
+                  : isNewReply
+                    ? 'bg-amber-50/80 px-2 rounded-xl'
+                    : isUnseen
+                      ? 'bg-indigo-50/40 px-2 rounded-xl'
+                      : ''
               }`}
             >
               <div className="flex items-center justify-between gap-2">

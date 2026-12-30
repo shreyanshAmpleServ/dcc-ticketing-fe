@@ -978,6 +978,20 @@ body {
   html.app-dark .MuiTable-root tbody tr.ticket-row-new-comment > th:first-child {
     box-shadow: inset 3.5px 0 0 #fbbf24;
   }
+  html.app-dark .MuiTable-root tbody tr.ticket-row-spam {
+    --TableCell-dataBackground: #321927;
+    --TableCell-headBackground: #321927;
+    background-color: #321927;
+  }
+  html.app-dark .MuiTable-root tbody tr.ticket-row-spam:hover {
+    --TableCell-dataBackground: #422133;
+    --TableCell-headBackground: #422133;
+    background-color: #422133;
+  }
+  html.app-dark .MuiTable-root tbody tr.ticket-row-spam > td:first-child,
+  html.app-dark .MuiTable-root tbody tr.ticket-row-spam > th:first-child {
+    box-shadow: inset 3.5px 0 0 #fb7185;
+  }
 
   /* Skeleton Shimmers */
   html.app-dark .skeleton-shimmer {
@@ -1860,6 +1874,24 @@ img {
 .MuiTable-root tbody tr.ticket-row-new-comment > td:first-child,
 .MuiTable-root tbody tr.ticket-row-new-comment > th:first-child {
   box-shadow: inset 3.5px 0 0 #f59e0b;
+}
+
+.MuiTable-root tbody tr.ticket-row-spam {
+  --TableCell-dataBackground: #fff1f2;
+  --TableCell-headBackground: #fff1f2;
+  background-color: #fff1f2;
+  transition: background-color 0.15s ease;
+}
+
+.MuiTable-root tbody tr.ticket-row-spam:hover {
+  --TableCell-dataBackground: #ffe4e6;
+  --TableCell-headBackground: #ffe4e6;
+  background-color: #ffe4e6;
+}
+
+.MuiTable-root tbody tr.ticket-row-spam > td:first-child,
+.MuiTable-root tbody tr.ticket-row-spam > th:first-child {
+  box-shadow: inset 3.5px 0 0 #e11d48;
 }
 
 /* Ticket Filter Autocomplete Dropdown (Agent & Customer) */

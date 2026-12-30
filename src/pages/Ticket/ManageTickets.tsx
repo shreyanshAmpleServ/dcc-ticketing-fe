@@ -58,6 +58,7 @@ export const supportLevelOptions = [
 // const statuses = ['Open', 'In Progress', 'Resolved', 'Closed'];
 const statuses = [
   'New',
+  'Spam',
   'Open',
   'In Progress',
   'Waiting for Customer Response',
@@ -66,7 +67,7 @@ const statuses = [
   'Closed'
 ];
 const sources = ['Email', 'Phone', 'Chat', 'Web'];
-const tagsList = ['Bug', 'Feature', 'Urgent', 'Customer', 'Backend', 'UI'];
+const tagsList = ['Bug', 'Feature', 'Urgent', 'Customer', 'Backend', 'UI', 'Spam'];
 
 const ManageTickets: React.FC<ManageTicketsProps> = ({ open, setOpen, selected, setSelected }) => {
   const isEdit = !!selected;
