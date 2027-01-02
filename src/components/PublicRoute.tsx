@@ -1,6 +1,7 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { resolvePostLoginRedirect } from '../utils/authRedirect';
 import { getAuthToken } from '../utils/authStorage';
 import { PageLoader } from './Loader';
 
@@ -11,6 +12,7 @@ interface PublicRouteProps {
 
 const PublicRoute: React.FC<PublicRouteProps> = ({ children, redirectTo = '/dashboard' }) => {
   const { isAuthenticated, isLoading } = useAuth();
+  const location = useLocation();
   const hasToken = !!getAuthToken();
 
   if (isLoading && hasToken) {
@@ -18,7 +20,7 @@ const PublicRoute: React.FC<PublicRouteProps> = ({ children, redirectTo = '/dash
   }
 
   if (isAuthenticated) {
-    return <Navigate to={redirectTo} replace />;
+    return <Navigate to={resolvePostLoginRedirect(location, redirectTo)} replace />;
   }
 
   return <>{children}</>;

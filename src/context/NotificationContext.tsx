@@ -513,6 +513,8 @@ export const NotificationProvider = ({ children }: NotificationProviderProps) =>
       queryClient.invalidateQueries({ queryKey: ['dashboard-recent-tickets'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['dashboard-urgent-tickets'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['ticket-unsolved-by-user'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['suspended-tickets'] }, { cancelRefetch: false });
+      queryClient.invalidateQueries({ queryKey: ['suspended-tickets-count'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['deleted-tickets'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['deleted-tickets-count'] }, { cancelRefetch: false });
       queryClient.invalidateQueries({ queryKey: ['tickets-unassigned-count'] }, { cancelRefetch: false });

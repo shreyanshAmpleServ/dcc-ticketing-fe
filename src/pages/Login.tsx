@@ -26,7 +26,7 @@ const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 const Login: React.FC = () => {
   const { login, isLoading } = useAuth();
   const savedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY) || '';
-  const [rememberMe, setRememberMe] = useState<boolean>(Boolean(savedEmail));
+  const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string>('');
   const [captchaError, setCaptchaError] = useState<string>('');

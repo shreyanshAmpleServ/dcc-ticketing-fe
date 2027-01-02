@@ -15,6 +15,7 @@ import {
   LucideIcon,
   Settings,
   Shield,
+  ShieldAlert,
   Sparkles,
   Ticket,
   Trash2,
@@ -40,7 +41,7 @@ import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Link, useLocation } from 'react-router-dom';
 import { changeUserPasswordFn } from 'services/users';
-import { deletedTicketsFn } from 'services/Ticket';
+import { deletedTicketsFn, suspendedTicketsFn } from 'services/Ticket';
 import ticketingLogo from '../assets/ticketing_logo.jpg';
 import sidebarPromoBg from '../assets/sidebar-promo-bg.jpg';
 
@@ -66,6 +67,7 @@ const navigation: NavItem[] = [
   { name: 'Support Type', href: '/support-type', icon: Layers, sectionKey: 'support-type' },
   { name: 'Company', href: '/companies', icon: Briefcase, sectionKey: 'company' },
   { name: 'Group By', href: '/group-by', icon: Layers, sectionKey: 'group-by' },
+  { name: 'Suspended Tickets', href: '/suspended-tickets', icon: ShieldAlert, sectionKey: 'suspended-tickets' },
   { name: 'Deleted Tickets', href: '/deleted-tickets', icon: Trash2, sectionKey: 'deleted-tickets' }
 ];
 
@@ -79,9 +81,18 @@ interface SidebarProps {
 const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggleCollapse }) => {
   const location = useLocation();
   const { user, hasSectionPermission, logout, isLoading } = useAuth();
+  const canViewSuspendedTickets = hasSectionPermission('suspended-tickets');
   const canViewDeletedTickets = hasSectionPermission('deleted-tickets');
   const visibleDesktopNavigation = navigation.filter(item => hasSectionPermission(item.sectionKey));
   const visibleMobileNavigation = visibleDesktopNavigation;
+
+  const { data: suspendedCountData } = useQuery({
+    queryKey: ['suspended-tickets-count'],
+    queryFn: () => suspendedTicketsFn({ page: 1, limit: 1 }),
+    enabled: canViewSuspendedTickets,
+    staleTime: 30_000
+  });
+  const suspendedTicketsCount: number = suspendedCountData?.pagination?.total_count ?? 0;
 
   const { data: deletedCountData } = useQuery({
     queryKey: ['deleted-tickets-count'],
@@ -280,6 +291,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
                     {!isCollapsed && (
                       <>
                         <span className="truncate flex-1">{item.name}</span>
+                        {item.href === '/suspended-tickets' && suspendedTicketsCount > 0 && (
+                          <span className="px-1.5 py-[1px] rounded-full text-[10px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/30 tabular-nums shrink-0">
+                            {suspendedTicketsCount}
+                          </span>
+                        )}
                         {item.href === '/deleted-tickets' && deletedTicketsCount > 0 && (
                           <span className="px-1.5 py-[1px] rounded-full text-[10px] font-bold bg-rose-500/25 text-rose-200 border border-rose-400/30 tabular-nums shrink-0">
                             {deletedTicketsCount}
@@ -442,6 +458,11 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCollapsed, onToggl
                     >
                       <Icon className="h-[17px] w-[17px] shrink-0" strokeWidth={isActive ? 2.15 : 1.9} />
                       <span className="truncate flex-1">{item.name}</span>
+                      {item.href === '/suspended-tickets' && suspendedTicketsCount > 0 && (
+                        <span className="px-1.5 py-[1px] rounded-full text-[10px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/30 tabular-nums shrink-0">
+                          {suspendedTicketsCount}
+                        </span>
+                      )}
                       {item.href === '/deleted-tickets' && deletedTicketsCount > 0 && (
                         <span className="px-1.5 py-[1px] rounded-full text-[10px] font-bold bg-rose-500/25 text-rose-200 border border-rose-400/30 tabular-nums shrink-0">
                           {deletedTicketsCount}

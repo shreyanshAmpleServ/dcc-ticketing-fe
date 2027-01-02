@@ -4,6 +4,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { getCurrentUserFn, loginFn, logoutFn, type LoginCredentials } from 'services/authentication';
 import { myPermissionsFn } from 'services/Roles';
 import { User } from 'types/index';
+import { buildLoginRedirectUrl, resolvePostLoginRedirect } from 'utils/authRedirect';
 import { clearAuthSession, getAuthToken, setAuthSession, updateStoredUser } from 'utils/authStorage';
 import { isAdminUser } from 'utils/isAdminUser';
 import { unregisterWebPushToken } from 'utils/webPush';
@@ -20,7 +21,8 @@ const ALL_DEFAULT_SECTIONS = [
   'department',
   'support-type',
   'company',
-  'group-by'
+  'group-by',
+  'suspended-tickets'
 ];
 const STANDARD_DEFAULT_SECTIONS = ['dashboard', 'tickets', 'analytics', 'customers'];
 
@@ -45,7 +47,8 @@ const authKeys = {
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const queryClient = useQueryClient();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname, search, hash } = location;
   const navigate = useNavigate();
 
   const hasToken = !!getAuthToken();
@@ -67,9 +70,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (error && hasToken && (error as any)?.status === 401) {
       clearAuthSession();
       queryClient.clear();
-      navigate('/login', { replace: true });
+      const loginUrl = buildLoginRedirectUrl({ pathname, search, hash });
+      navigate(loginUrl, {
+        replace: true,
+        state: { from: { pathname, search, hash } }
+      });
     }
-  }, [error, hasToken, queryClient, navigate]);
+  }, [error, hasToken, queryClient, navigate, pathname, search, hash]);
 
   const loginMutation = useMutation({
     mutationFn: ({ credentials }: { credentials: LoginCredentials; rememberMe: boolean }) => loginFn(credentials),
@@ -77,7 +84,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setAuthSession(data.token, data.user, variables.rememberMe);
       queryClient.setQueryData(authKeys.user(), { user: data.user });
       queryClient.invalidateQueries({ queryKey: authKeys.user() });
-      navigate('/dashboard', { replace: true });
+      const redirectTarget = resolvePostLoginRedirect(location, '/dashboard');
+      navigate(redirectTarget, { replace: true });
     },
     onError: error => {
       console.error('Login failed:', error);
@@ -160,7 +168,14 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/reset-password');
 
   if (!hasToken && !isPublicRoute) {
-    return <Navigate to="/login" replace />;
+    const loginUrl = buildLoginRedirectUrl({ pathname, search, hash });
+    return (
+      <Navigate
+        to={loginUrl}
+        state={{ from: { pathname, search, hash } }}
+        replace
+      />
+    );
   }
   // if (!hasToken && pathname !== '/login') {
   //   return <Navigate to="/login" />;

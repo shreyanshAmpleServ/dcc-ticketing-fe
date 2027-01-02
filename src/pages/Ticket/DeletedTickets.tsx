@@ -33,6 +33,7 @@ interface PermanentDeleteModalProps {
   open: boolean;
   tickets: Ticket[];
   loading: boolean;
+  mode?: 'deleted' | 'suspended';
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -41,6 +42,7 @@ export const PermanentDeleteModal: React.FC<PermanentDeleteModalProps> = ({
   open,
   tickets,
   loading,
+  mode = 'deleted',
   onClose,
   onConfirm
 }) => {
@@ -48,6 +50,9 @@ export const PermanentDeleteModal: React.FC<PermanentDeleteModalProps> = ({
 
   const isBulk = tickets.length > 1;
   const single = tickets[0];
+  const isSuspended = mode === 'suspended';
+  const noun = isSuspended ? 'suspended' : 'deleted';
+  const recoveryAction = isSuspended ? 'Recover' : 'Restore';
 
   return (
     <div
@@ -76,7 +81,9 @@ export const PermanentDeleteModal: React.FC<PermanentDeleteModalProps> = ({
                 {isBulk ? (
                   <>
                     You are about to permanently remove{' '}
-                    <strong className="text-slate-900">{tickets.length} deleted tickets</strong>.
+                    <strong className="text-slate-900">
+                      {tickets.length} {noun} tickets
+                    </strong>.
                   </>
                 ) : (
                   <>
@@ -89,7 +96,7 @@ export const PermanentDeleteModal: React.FC<PermanentDeleteModalProps> = ({
               </p>
               <div className="mt-3 rounded-lg bg-amber-50 border border-amber-200/90 px-3 py-2 text-xs text-amber-800">
                 Tip: If you only want to bring {isBulk ? 'these tickets' : 'this ticket'} back to the
-                main queue, click <strong>Cancel</strong> and use <strong>Restore</strong> instead.
+                main queue, click <strong>Cancel</strong> and use <strong>{recoveryAction}</strong> instead.
               </div>
             </div>
           </div>
@@ -184,6 +191,8 @@ const DeletedTicketsPage = () => {
   const totalCount = pagination?.total_count ?? tickets.length;
 
   const invalidateAllTicketQueries = () => {
+    queryClient.invalidateQueries({ queryKey: ['suspended-tickets'] });
+    queryClient.invalidateQueries({ queryKey: ['suspended-tickets-count'] });
     queryClient.invalidateQueries({ queryKey: ['deleted-tickets'] });
     queryClient.invalidateQueries({ queryKey: ['deleted-tickets-count'] });
     queryClient.invalidateQueries({ queryKey: ['ticket'] });

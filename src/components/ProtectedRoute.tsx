@@ -22,6 +22,7 @@ const SECTION_FALLBACK_ROUTES: Array<{ key: string; path: string }> = [
   { key: 'support-type', path: '/support-type' },
   { key: 'company', path: '/companies' },
   { key: 'group-by', path: '/group-by' },
+  { key: 'suspended-tickets', path: '/suspended-tickets' },
   { key: 'deleted-tickets', path: '/deleted-tickets' }
 ];
 

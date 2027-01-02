@@ -336,6 +336,8 @@ export default function TicketDetail() {
   const invalidateTrashAndTickets = () => {
     client.invalidateQueries({ queryKey: ['ticket'] });
     client.invalidateQueries({ queryKey: ['ticket', Number(id)] });
+    client.invalidateQueries({ queryKey: ['suspended-tickets'] });
+    client.invalidateQueries({ queryKey: ['suspended-tickets-count'] });
     client.invalidateQueries({ queryKey: ['deleted-tickets'] });
     client.invalidateQueries({ queryKey: ['deleted-tickets-count'] });
     client.invalidateQueries({ queryKey: ['tickets-unassigned-count'] });
@@ -2583,7 +2585,6 @@ export default function TicketDetail() {
                             <input
                               type="file"
                               multiple
-                              accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip"
                               onChange={handleFileSelect}
                               className="hidden"
                             />
@@ -4251,19 +4252,27 @@ export default function TicketDetail() {
                 )}
  
                 <div className="mt-2">
-                  <input type="file" multiple accept="image/*" onChange={handleFileSelect} />
+                  <input type="file" multiple onChange={handleFileSelect} />
                   {attachments.length > 0 && (
                     <div className="mt-2 space-y-2">
                       {attachments.map((file, index) => (
                         <div key={index} className="flex justify-between items-center bg-gray-100 p-2 rounded">
                           <div
-                            className="flex gap-2 cursor-pointer"
-                            onClick={() => setPreviewImage(URL.createObjectURL(file))}
+                            className={`flex gap-2 items-center ${file.type.startsWith('image/') ? 'cursor-pointer' : ''}`}
+                            onClick={() => {
+                              if (file.type.startsWith('image/')) {
+                                setPreviewImage(URL.createObjectURL(file));
+                              }
+                            }}
                           >
-                            <img src={URL.createObjectURL(file)} className="h-8 w-8 rounded object-contain bg-white" />
+                            {file.type.startsWith('image/') ? (
+                              <img src={URL.createObjectURL(file)} className="h-8 w-8 rounded object-contain bg-white" />
+                            ) : (
+                              <File className="h-5 w-5 text-slate-500 shrink-0" />
+                            )}
                             <span className="text-sm">{file.name}</span>
                           </div>
- 
+
                           <button onClick={() => removeAttachment(index)} className="text-red-500 text-lg">
                             ×
                           </button>

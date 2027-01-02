@@ -19,6 +19,7 @@ import UserDetail from 'pages/Users/UserDetail';
 // import Tickets from 'pages/Tickets';
 import TicketManagement from 'pages/Ticket';
 import DeletedTicketsPage from 'pages/Ticket/DeletedTickets';
+import SuspendedTicketsPage from 'pages/Ticket/SuspendedTickets';
 import UnsolvedTicketsPage from 'pages/Ticket/UnsolvedTickets';
 import NotificationsPage from 'components/AllNotifications';
 import ForgotPasswordOtp from 'components/forgetPasswordOTP';
@@ -104,6 +105,15 @@ const routes: RouteType[] = [
     requiresAuth: true,
     sectionKey: 'tickets',
     icon: 'AlertCircle'
+  },
+  {
+    path: '/suspended-tickets',
+    element: <SuspendedTicketsPage />,
+    title: 'Suspended Tickets',
+    status: true,
+    requiresAuth: true,
+    sectionKey: 'suspended-tickets',
+    icon: 'ShieldAlert'
   },
   {
     path: '/deleted-tickets',
@@ -289,6 +299,7 @@ const ROUTE_SECTION_MAP: Record<string, string> = {
   '/dashboard': 'dashboard',
   '/tickets': 'tickets',
   '/tickets/:id': 'tickets',
+  '/suspended-tickets': 'suspended-tickets',
   '/deleted-tickets': 'deleted-tickets',
   '/analytics': 'analytics',
   '/users': 'users',

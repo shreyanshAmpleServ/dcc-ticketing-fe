@@ -365,7 +365,6 @@ const ManageTickets: React.FC<ManageTicketsProps> = ({ open, setOpen, selected, 
                   key={fileInputKey.current}
                   label="Attachment"
                   name="attachment_urls"
-                  accept="image/*"
                   formik={formik}
                 />
               </div>

@@ -217,6 +217,31 @@ export const deleteTicketFn = async (data: { ids: number[] }) => {
   }
 };
 
+export const suspendedTicketsFn = async (params: {
+  page?: number;
+  limit?: number;
+  search?: string;
+  sort_by?: string;
+  sort_order?: 'asc' | 'desc' | '';
+}) => {
+  const response = await axiosInstance.get('/suspended-tickets', { params });
+  return response.data;
+};
+
+export const recoverSuspendedTicketsFn = async (data: { id?: number; ids?: number[] }) => {
+  const response = await withToast(() =>
+    axiosInstance.post('/suspended-tickets/recover', data)
+  );
+  return response.data;
+};
+
+export const permanentlyDeleteSuspendedTicketsFn = async (data: { id?: number; ids?: number[] }) => {
+  const response = await withToast(() =>
+    axiosInstance.delete('/suspended-tickets/permanent', { data })
+  );
+  return response.data;
+};
+
 export const deletedTicketsFn = async (params: {
   page?: number;
   limit?: number;

@@ -547,6 +547,8 @@ const TicketManagement = () => {
       client.refetchQueries({ queryKey: ['ticket'] });
       client.invalidateQueries({ queryKey: ['tickets-unassigned-count'] });
       client.invalidateQueries({ queryKey: ['ticket-unsolved-by-user'] });
+      client.invalidateQueries({ queryKey: ['suspended-tickets'] });
+      client.invalidateQueries({ queryKey: ['suspended-tickets-count'] });
       client.invalidateQueries({ queryKey: ['deleted-tickets'] });
       client.invalidateQueries({ queryKey: ['deleted-tickets-count'] });
       client.invalidateQueries({ queryKey: ['dashboard-recent-tickets'] });
@@ -557,6 +559,8 @@ const TicketManagement = () => {
     mutationFn: (ticketId: number) => unspamTicketFn(ticketId),
     onSuccess: () => {
       client.refetchQueries({ queryKey: ['ticket'] });
+      client.invalidateQueries({ queryKey: ['suspended-tickets'] });
+      client.invalidateQueries({ queryKey: ['suspended-tickets-count'] });
       client.invalidateQueries({ queryKey: ['tickets-unassigned-count'] });
       client.invalidateQueries({ queryKey: ['ticket-unsolved-by-user'] });
       client.invalidateQueries({ queryKey: ['dashboard-recent-tickets'] });
